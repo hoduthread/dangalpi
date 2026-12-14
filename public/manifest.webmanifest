@@ -1,0 +1,23 @@
+{
+  "name": "단갈피 · 도안 작업실",
+  "short_name": "단갈피",
+  "description": "PDF와 사진 도안을 한 단씩 읽고, 뜨던 곳부터 이어가는 뜨개 도안 작업실",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#faf9f6",
+  "theme_color": "#faf9f6",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

@@ -1,0 +1,270 @@
+import { test, expect, type Page } from '@playwright/test'
+import { existsSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
+const sheet = (p: Page) => p.locator('.page canvas')
+const ready = async (p: Page) => {
+  await expect(sheet(p)).toBeVisible({ timeout: 15000 })
+}
+const read = (p: Page) =>
+  p.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve) => {
+      const op = indexedDB.open('knit:' + location.pathname)
+      op.onsuccess = () => resolve(op.result)
+    })
+    const get = (store: string, key: string) =>
+      new Promise<any>((resolve) => {
+        const op = db.transaction(store).objectStore(store).get(key)
+        op.onsuccess = () => resolve(op.result)
+      })
+    const b = await get('books', await get('settings', 'last'))
+    db.close()
+    return b
+  })
+const drag = async (p: Page, x: number, y: number, endX: number, endY: number) => {
+  const r = (await sheet(p).boundingBox())!
+  await p.mouse.move(r.x + r.width * x, r.y + r.height * y)
+  await p.mouse.down()
+  await p.mouse.move(r.x + r.width * endX, r.y + r.height * endY, { steps: 7 })
+  await p.mouse.up()
+}
+test.beforeEach(async ({ page }) => {
+  page.on('pageerror', (e) => console.error('pageerror', e))
+  page.on('console', (m) => {
+    if (['warning', 'error'].includes(m.type())) console.log(m.text().slice(0, 290))
+  })
+  await page.goto('./')
+  await ready(page)
+})
+test('progress, focus, ink, reference, memo and persistence', async ({ page: p }) => {
+  await button(p, '12단 완료').click()
+  await expect(button(p, '13단 완료')).toBeVisible()
+  await p.keyboard.press('Backspace')
+  await button(p, '집중 모드').click()
+  await button(p, '5줄').click()
+  const active = (await p.getByTestId('active-row').boundingBox())!
+  const frame = (await p.locator('.crop').boundingBox())!
+  expect(Math.abs(frame.height / active.height - 5)).toBeLessThan(0.1)
+  await button(p, '펜').click()
+  await p.mouse.move(active.x + 80, active.y + 4)
+  await p.mouse.down()
+  await p.mouse.move(active.x + 100, active.y + 12, { steps: 10 })
+  await p.mouse.up()
+  await button(p, '체크').click()
+  await p.mouse.click(active.x + 140, active.y + 3)
+  await expect.poll(async () => (await read(p)).ink[0]?.length).toBe(2)
+  await button(p, '지우개').click()
+  await p.mouse.click(active.x + 140, active.y + 3)
+  expect((await read(p)).ink[0].length).toBe(1)
+  await p.keyboard.press('Control+z')
+  await button(p, '원문 보기').click()
+  await button(p, '참고 고정').click()
+  await drag(p, 0.14, 0.18, 0.7, 0.3)
+  await expect(p.locator('.reference canvas')).toBeVisible()
+  await button(p, '메모 편집').click()
+  await p.locator('textarea[name=note]').fill('여기서 색상 변경')
+  await button(p, '저장').click()
+  await expect(p.locator('.alerts')).toContainText('여기서 색상 변경')
+  await p.reload()
+  await ready(p)
+  const b = await read(p)
+  expect(b.regions[0].notes['11']).toBe('여기서 색상 변경')
+  expect(b.ink[0].length).toBe(2)
+  expect(b.reference.page).toBe(0)
+})
+test('local book on mobile, add text project and piece', async ({ page: p }) => {
+  await p.setViewportSize({ width: 390, height: 844 })
+  await button(p, '도안 추가').click()
+  await button(p, '글 도안 입력').click()
+  await button(p, '예시 불러오기').click()
+  await button(p, '해석 결과 검토').click()
+  await button(p, '확정하고 시작').click()
+  await button(p, '코잡기 완료').click()
+  await button(p, '1단 완료').click()
+  await button(p, '작업 패널 열기').click()
+  await button(p, '부위 추가').click()
+  await button(p, '예시 불러오기').click()
+  await button(p, '해석 결과 검토').click()
+  await p.getByLabel('부위', { exact: true }).fill('소매')
+  await button(p, '확정하고 시작').click()
+  await expect.poll(async () => (await read(p)).pieces.length).toBe(2)
+  await button(p, '내 도안').click()
+  await p.locator('.libraryItem').filter({ hasText: '모스 스웨터' }).click()
+  await ready(p)
+  expect(await p.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(390)
+})
+test('offline restart and backup round trip', async ({ page: p, context }, info) => {
+  await button(p, '12단 완료').click()
+  await p.evaluate(async () => {
+    await navigator.serviceWorker.ready
+  })
+  await context.setOffline(true)
+  await p.reload()
+  await ready(p)
+  await expect(button(p, '13단 완료')).toBeVisible()
+  await button(p, '도안 관리').click()
+  await button(p, '백업 및 복원').click()
+  const pending = p.waitForEvent('download')
+  await button(p, '현재 도안 백업').click()
+  const file = info.outputPath('a.knit.zip')
+  await (await pending).saveAs(file)
+  await p.getByLabel('백업 파일').setInputFiles(file)
+  await expect(p.locator('dialog')).toHaveCount(0)
+  expect((await read(p)).id).not.toBe('sample')
+  await expect(button(p, '13단 완료')).toBeVisible()
+})
+test('desktop photo migration preserves row and ink, rejects wrong original', async ({ page: p }) => {
+  const original = process.env.BOOK
+  test.skip(!original || !existsSync(original), 'optional local photo')
+  const hash = createHash('sha256').update(readFileSync(original!)).digest('hex')
+  const saved = {
+    version: 1,
+    projects: [],
+    pdfs: [
+      {
+        path: 'D:/book.png',
+        hash,
+        page: 0,
+        pages: 1,
+        index: 0,
+        window: 2,
+        zoom: 100,
+        stitch: true,
+        focus: false,
+        reference: {},
+        pin: { page: 0, x: 0.4, rect: [0, 0.2, 1, 0.03] },
+        marks: [{ page: 0, rect: [0.1, 0.1, 0.4, 0.1], color: 0 }],
+        ink: { 0: [{ tool: 1, weight: 0, color: 2, points: [3000, 2400] }] },
+        regions: [
+          {
+            title: '몸판',
+            page: 0,
+            first: 1,
+            mode: 5,
+            face: 1,
+            initial: 40,
+            counters: [],
+            cursor: 0,
+            rows: 24,
+            done: 8,
+            times: 1,
+            notes: {},
+            bands: [],
+            rect: [0.4, 0.6, 0.25, 0.18],
+          },
+        ],
+      },
+    ],
+  }
+  await p
+    .getByLabel('백업 파일')
+    .setInputFiles({
+      name: 'projects.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(saved)),
+    })
+  const select = p.locator('dialog input[type=file]')
+  await select.setInputFiles('public/icon-192.png')
+  await expect(p.getByRole('status')).toContainText('같은 원본')
+  await select.setInputFiles(original!)
+  await expect(button(p, '9단 완료')).toBeVisible()
+  await ready(p)
+  const b = await read(p)
+  expect(b.ink[0]).toHaveLength(2)
+  expect(b.pin.x).toBe(0.4)
+  expect(b.ink[0][1].pts[0]).toEqual([0.3, 0.24])
+})
+test('touch layout: row button stays under thumb and toggles panel', async ({ browser }) => {
+  const touch = await browser.newContext({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 844 },
+  })
+  const p = await touch.newPage()
+  await p.goto('http://127.0.0.1:4173/')
+  await ready(p)
+  const first = (await button(p, '12단 완료').boundingBox())!
+  await button(p, '12단 완료').tap()
+  const second = (await button(p, '13단 완료').boundingBox())!
+  expect(Math.abs(first.y - second.y)).toBeLessThan(2)
+  await button(p, '작업 패널 열기').tap()
+  await expect(p.getByText('구간 목록')).toBeVisible()
+  await button(p, '작업 패널 접기').tap()
+  await button(p, '코 마커').tap()
+  const row = (await p.getByTestId('active-row').boundingBox())!
+  await p.touchscreen.tap(row.x + 50, row.y + 4)
+  await expect(p.locator('.column')).toBeVisible()
+  await touch.close()
+})
+test('edit repeated actions and step across section boundary', async ({ page: p }) => {
+  await button(p, '반복 작업 설정').click()
+  await button(p, '반복 작업 추가').click()
+  await p.getByLabel('작업 이름').last().fill('양쪽에서 줄임')
+  await p.getByLabel('첫 작업 단').last().fill('12')
+  await p.getByLabel('간격 (단)').last().fill('6')
+  await p.getByLabel('코 증감').last().fill('-2')
+  await button(p, '저장').click()
+  await expect(p.locator('.sideLabel')).toContainText('120코 → 118코')
+  await button(p, '현재 단 설정').click()
+  await p.locator('input[name=value]').fill('24')
+  await button(p, '적용').click()
+  await button(p, '24단 완료').click()
+  await expect(button(p, '1단 완료')).toBeVisible()
+  await expect(p.getByLabel('쪽 선택')).toHaveValue('1')
+  await button(p, '한 단 되돌리기').click()
+  await expect(button(p, '24단 완료')).toBeVisible()
+  await expect(p.getByLabel('쪽 선택')).toHaveValue('0')
+})
+for (const [name, pages] of [
+  ['LULU', 11],
+  ['HOODIE', 19],
+  ['BOOK', 1],
+  ['JPG', 1],
+] as const) {
+  const file = process.env[name]
+  test('real import ' + name, async ({ page: p, context }) => {
+    test.skip(!file || !existsSync(file), 'optional local files')
+    const external: string[] = []
+    p.on('request', (r) => {
+      if (/^https?:/.test(r.url()) && !r.url().startsWith('http://127.0.0.1:4173/')) external.push(r.url())
+    })
+    await p.getByLabel('도안 파일').setInputFiles(file!)
+    await expect(p.locator('.first')).toBeVisible({ timeout: 18000 })
+    await ready(p)
+    expect((await read(p)).pages).toBe(pages)
+    if (pages > 1) {
+      await p.getByLabel('쪽 선택').selectOption('2')
+      await expect.poll(async () => (await read(p)).page).toBe(2)
+      await ready(p)
+    }
+    await button(p, '구간 지정').first().click()
+    const realBook = file === process.env.BOOK
+    if (realBook) await p.locator('.paperScroll').evaluate((node) => (node.scrollTop = 460))
+    if (realBook) await drag(p, 1144 / 2772, 2266 / 3740, 1848 / 2772, 2926 / 3740)
+    else await drag(p, 0.15, 0.13, 0.86, 0.32)
+    await p.getByLabel('진행 방식').selectOption(realBook ? '5' : '2')
+    await p.getByLabel(realBook ? '단수' : '줄 수', { exact: true }).fill(realBook ? '24' : '5')
+    await expect(p.locator('.preview i')).toHaveCount(realBook ? 24 : 5)
+    await p.locator('dialog').getByRole('button', { name: '구간 추가' }).click()
+    await button(p, '집중 모드').click()
+    for (let i = 0; i < 8; i++) await p.keyboard.press('Space')
+    await expect(button(p, '9단 완료')).toBeVisible()
+    if (realBook) {
+      await expect(p.locator('.saveStatus')).toHaveText('기기에 저장됨')
+      await p.locator('.focusBtn').evaluate((el: HTMLElement) => el.blur())
+      await p.locator('.bar span').evaluate(async (el) => {
+        await Promise.all(el.getAnimations().map((a) => a.finished))
+      })
+      await p.screenshot({ path: 'test-results/web-photo.png' })
+    }
+    await p.evaluate(async () => {
+      await navigator.serviceWorker.ready
+    })
+    await context.setOffline(true)
+    await p.reload()
+    await ready(p)
+    await expect(button(p, '9단 완료')).toBeVisible()
+    expect(external).toEqual([])
+  })
+}

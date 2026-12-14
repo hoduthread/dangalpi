@@ -1,0 +1,108 @@
+import { X, type LucideIcon } from 'lucide-react'
+import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import type { Book, Point, Region } from './model'
+export type Edit = (change: (b: Book) => void) => void
+export type Dialog =
+  | {
+      name:
+        | 'add'
+        | 'library'
+        | 'help'
+        | 'backup'
+        | 'note'
+        | 'tasks'
+        | 'text'
+        | 'rename'
+        | 'measure'
+        | 'settings'
+        | 'legacy'
+        | 'jump'
+        | 'delete'
+        | 'guide'
+    }
+  | { name: 'region'; index: number; draft: Region; bands?: Point[]; preview?: string }
+export type Base = { b: Book; edit: Edit; open: (d: Dialog) => void; notice: (s: string) => void }
+export function Icon({
+  icon: Icon,
+  label,
+  size = 19,
+  className = '',
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & { icon: LucideIcon; label: string; size?: number }) {
+  return (
+    <button type="button" className={'ico ' + className} title={label} aria-label={label} {...props}>
+      <Icon size={size} />
+    </button>
+  )
+}
+export function Modal({
+  title,
+  close,
+  children,
+  wide = false,
+}: {
+  title: string
+  close: () => void
+  children: ReactNode
+  wide?: boolean
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const d = ref.current!
+    d.showModal()
+    return () => d.close()
+  }, [])
+  return (
+    <dialog
+      ref={ref}
+      aria-label={title}
+      className={wide ? 'wide' : ''}
+      onCancel={(e) => {
+        e.preventDefault()
+        close()
+      }}
+      onClick={(e) => {
+        if (e.currentTarget === e.target) close()
+      }}
+    >
+      <div className="modal">
+        <div className="spread modalHead">
+          <h2>{title}</h2>
+          <Icon icon={X} label="닫기" onClick={close} />
+        </div>
+        {children}
+        <div id="modalFeedback" />
+      </div>
+    </dialog>
+  )
+}
+export function NumberField({
+  label,
+  n,
+  change,
+  optional = false,
+  min = 1,
+  max = 99999,
+}: {
+  label: string
+  n: number
+  change: (n: number) => void
+  optional?: boolean
+  min?: number
+  max?: number
+}) {
+  return (
+    <label>
+      {label}
+      <input
+        type="number"
+        inputMode={min < 0 ? 'text' : 'numeric'}
+        min={min}
+        max={max}
+        placeholder={optional ? '선택' : ''}
+        value={optional && !n ? '' : n || ''}
+        onChange={(e) => change(+e.target.value)}
+      />
+    </label>
+  )
+}

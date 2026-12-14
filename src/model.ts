@@ -1,0 +1,341 @@
+export type Box = [number, number, number, number]
+export type Point = [number, number]
+export type Task = { label: string; start: number; interval: number; times: number; delta: number }
+export const modes = ['한 줄씩', '영역 고정', '구간 반복', '길이 도달', '수동 이동', '차트 ↑']
+export const faces = ['표시 안 함', '겉면 시작', '안면 시작', '원통뜨기']
+export const sizes = ['1줄', '3줄', '5줄', '전체']
+export type Region = {
+  title: string
+  page: number
+  rect: Box
+  mode: number
+  rows: number
+  first: number
+  times: number
+  done: number
+  cursor: number
+  face: number
+  bands: Point[]
+  notes: Record<string, string>
+  initial: number
+  counters: Task[]
+}
+export type Stroke = { tool: 'pen' | 'check' | 'highlight'; color: string; width: number; pts: Point[] }
+export type Piece = {
+  name: string
+  source: string
+  method: string
+  first_side: string
+  cast_on: number
+  sections: { from: number; to: number; pattern: number; text: string; source: string }[]
+  rules: { start: number; interval: number; times: number; kind: number; amount: number; source: string }[]
+  manual: { after: number; source: string }[]
+  setup_done: boolean
+  completed_rows: number
+  manual_done: number
+  finished: boolean
+  notes: string
+  corrections: { step: number; row: number; manual: number; count: number }[]
+}
+export type Book = {
+  id: string
+  title: string
+  kind: 'pdf' | 'image' | 'demo' | 'text'
+  file: string
+  pages: number
+  page: number
+  zoom: number
+  focus: boolean
+  window: number
+  stitch: boolean
+  regions: Region[]
+  index: number
+  ink: Record<number, Stroke[]>
+  pin?: { page: number; x: number; rect: Box }
+  reference?: { page: number; rect: Box; expanded: boolean }
+  note: string
+  updated: number
+  pieces: Piece[]
+  active: number
+  contrast: boolean
+}
+export const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n))
+export function makeBook(id: string, title: string, kind: Book['kind'], file = '', pages = 1): Book {
+  return {
+    id,
+    title,
+    kind,
+    file,
+    pages,
+    page: 0,
+    zoom: 100,
+    focus: false,
+    window: 2,
+    stitch: false,
+    regions: [],
+    index: 0,
+    ink: {},
+    note: '',
+    updated: Date.now(),
+    pieces: [],
+    active: 0,
+    contrast: false,
+  }
+}
+export function region(page: number, rect: Box, title: string, rows = 1, mode = 0): Region {
+  return {
+    page,
+    rect,
+    title,
+    rows,
+    mode,
+    done: 0,
+    cursor: 0,
+    times: mode === 2 ? 2 : 1,
+    face: 0,
+    first: 1,
+    bands: [],
+    notes: {},
+    initial: 0,
+    counters: [],
+  }
+}
+export const current = (b: Book): Region | undefined => b.regions[b.index]
+export const openEnd = (r: Region) => [3, 4].includes(r.mode)
+export const limit = (r: Region) => r.rows * r.times
+export const hits = (rule: Pick<Task, 'start' | 'interval' | 'times'>, row: number) =>
+  Math.min(rule.times || Infinity, Math.max(0, 1 + Math.floor((row - rule.start) / rule.interval)))
+export const line = (r: Region) =>
+  r.mode === 4 ? r.cursor : r.mode === 5 ? r.rows - 1 - (r.done % r.rows) : r.done % r.rows
+export const face = (r: Region) =>
+  !r.face ? '' : r.face === 3 ? '원통' : (r.done + r.face) % 2 ? '겉면 RS' : '안면 WS'
+export const inside = ([x, y]: Point, [a, b, w, h]: Box) => x >= a && x <= a + w && y >= b && y <= b + h
+export const box = ([a, b]: Point, [x, y]: Point): Box => [
+  Math.min(a, x),
+  Math.min(b, y),
+  Math.abs(a - x),
+  Math.abs(b - y),
+]
+export function band(r: Region, i = line(r)): Box {
+  if ([1, 3].includes(r.mode)) return r.rect
+  const [x, y, w, h] = r.rect
+  const pair = r.bands[i]
+  return pair ? [x, pair[0], w, pair[1] - pair[0]] : [x, y + (h * i) / r.rows, w, h / r.rows]
+}
+export function locate(r: Region, y: number) {
+  if (r.bands.length)
+    return r.bands.reduce(
+      (best, [a, b], i) =>
+        Math.abs((a + b) / 2 - y) < Math.abs((r.bands[best][0] + r.bands[best][1]) / 2 - y) ? i : best,
+      0,
+    )
+  return clamp(Math.floor(((y - r.rect[1]) / r.rect[3]) * r.rows), 0, r.rows - 1)
+}
+export function crop(b: Book): Box | undefined {
+  const r = current(b)
+  if (!r || b.page !== r.page) return b.pin?.page === b.page ? b.pin.rect : undefined
+  if (b.window === 3 || [1, 3].includes(r.mode)) return r.rect
+  const i = line(r),
+    first = band(r, Math.max(0, i - b.window)),
+    last = band(r, Math.min(r.rows - 1, i + b.window))
+  return [first[0], first[1], first[2], last[1] + last[3] - first[1]]
+}
+export function move(b: Book, action: 1 | -1 | 0) {
+  let r = current(b)
+  if (action === -1) {
+    if (!r || !r.done) {
+      if (!b.index) return
+      r = b.regions[--b.index]
+      if (openEnd(r)) {
+        b.page = r.page
+        return
+      }
+    }
+    r.done--
+  } else {
+    if (!r || (!action && !openEnd(r))) return
+    if (action) r.done++
+    if (!action || (!openEnd(r) && r.done === limit(r))) b.index++
+  }
+  const next = current(b)
+  b.page = (next || r).page
+  if (!next) b.focus = false
+}
+export function status(r: Region) {
+  const row = r.first + r.done
+  const before = r.initial + r.counters.reduce((n, t) => n + t.delta * hits(t, row - 1), 0)
+  const due = r.counters.filter((t) => hits(t, row) > hits(t, row - 1))
+  const delta = due.reduce((n, t) => n + t.delta, 0)
+  return { row, before, after: before + delta, due, delta }
+}
+export function validateRegion(r: Region, completed = false) {
+  if (!r.title.trim()) return '구간 이름을 입력하세요.'
+  if (
+    ![r.rows, r.times, r.first].every((n) => Number.isInteger(n) && n >= 1 && n <= 99999) ||
+    limit(r) > 999999
+  )
+    return '단수와 반복 횟수, 시작 단을 확인하세요.'
+  if (r.counters.length > 1000) return '구간당 반복 작업은 최대 1,000개입니다.'
+  if (!openEnd(r) && (completed ? r.done !== limit(r) : r.done >= limit(r)))
+    return '이미 진행한 단수를 확인하세요.'
+  if (!openEnd(r) && Object.keys(r.notes).some((key) => Number(key) >= limit(r)))
+    return '새 범위 밖에 단 메모가 있어요.'
+  if (!Number.isInteger(r.initial) || r.initial < 0 || r.initial > 99999) return '시작 코 수를 확인하세요.'
+  const last = openEnd(r) ? Infinity : r.first + limit(r) - 1
+  for (const t of r.counters) {
+    if (!t.label.trim()) return '반복 작업 이름을 입력하세요.'
+    if (
+      ![t.start, t.interval, t.times, t.delta].every(Number.isSafeInteger) ||
+      t.start < r.first ||
+      t.interval < 1 ||
+      t.times < 0 ||
+      t.start + Math.max(0, t.times - 1) * t.interval > last
+    )
+      return '작업의 첫 단, 간격, 횟수를 구간에 맞춰 주세요.'
+  }
+  if (
+    r.initial &&
+    Number.isFinite(last) &&
+    r.counters.reduce((n, t) => n + Math.min(0, t.delta) * hits(t, last), r.initial) <= 0
+  ) {
+    let n = r.initial
+    const changes = new Int32Array(limit(r))
+    for (const t of r.counters)
+      if (t.delta) {
+        for (let i = 0; i < hits(t, last); i++) changes[t.start - r.first + i * t.interval] += t.delta
+      }
+    for (let i = r.first; i <= last; i++) {
+      n += changes[i - r.first]
+      if (n < 1) return i + '단 후 남은 코가 없어요.'
+    }
+  }
+  return ''
+}
+export const sampleText =
+  '몸판. 평면뜨기. 1단은 겉면에서 시작한다.\n80코를 잡는다.\n1~10단은 2코 고무뜨기한다.\n11~50단은 메리야스뜨기한다.\n42단부터 2단마다 양쪽에서 1코씩 총 5회 줄인다.'
+export function parsePiece(source: string, name: string): Piece {
+  const p: Piece = {
+    name,
+    source,
+    method: 'flat',
+    first_side: 'RS',
+    cast_on: 0,
+    sections: [],
+    rules: [],
+    manual: [],
+    setup_done: false,
+    finished: false,
+    completed_rows: 0,
+    manual_done: 0,
+    corrections: [],
+    notes: '',
+  }
+  for (const raw of source
+    .split(/\.(?!\d)|[;。\n]/)
+    .map((s) => s.trim())
+    .filter(Boolean)) {
+    const s = raw.replace(/\s/g, '')
+    if (/^(몸판|앞판|뒤판|등판|[왼오른쪽]*소매|목둘레)$/.test(s)) {
+      p.name = raw
+      continue
+    }
+    if (s.includes('원통뜨기')) p.method = 'round'
+    if (/^(원통뜨기|평면뜨기)$/.test(s)) continue
+    if (
+      /^(평면뜨기,?|원통뜨기,?)?(1단|첫단|시작면)(은|을|:)?(겉면|안면)(에서|으로)?(시작한다|시작)?$/.test(s)
+    ) {
+      p.first_side = s.includes('겉면') ? 'RS' : 'WS'
+      continue
+    }
+    const cast = s.match(/^(\d+)코[를로]?잡(기|는다|습니다|아준다)?$/)
+    if (cast) {
+      p.cast_on = +cast[1]
+      continue
+    }
+    if (/^코잡기는단수에서제외한다$/.test(s)) continue
+    const rule = s.match(
+      /^(\d+)단(?:부터|에서|에|:)?(?:(\d+)단마다)?(양쪽|양끝)?(?:에서|에)?(\d+)코(?:씩|를)?(?:총?(\d+)(?:회|번))?(줄인다|늘린다|줄이기|늘리기|줄임|늘림)$/,
+    )
+    if (rule) {
+      p.rules.push({
+        start: +rule[1],
+        interval: +rule[2] || 1,
+        kind: (rule[3] ? 0 : 2) + (rule[6].startsWith('늘') ? 1 : 0),
+        amount: +rule[4],
+        times: +rule[5] || (rule[2] ? 0 : 1),
+        source: raw,
+      })
+      continue
+    }
+    const m = s.match(/^(\d+)(?:(?:단)?(?:[~～–-]|부터)(\d+))?단(?!부터|마다)(?:은|도|:)?(.+)$/)
+    if (m) {
+      const text = m[3]
+      const pattern = /^메리야스뜨기(한다|를이어간다|로뜬다)?$/.test(text)
+        ? 0
+        : /^(2코고무뜨기|겉뜨기2코,?안뜨기2코)(한다|를반복한다|반복|로뜬다)?$/.test(text)
+          ? 1
+          : /^겉뜨기(한다|로뜬다)?$/.test(text)
+            ? 2
+            : /^안뜨기(한다|로뜬다)?$/.test(text)
+              ? 3
+              : 4
+      p.sections.push({ from: +m[1], to: +(m[2] || m[1]), pattern, text, source: raw })
+      continue
+    }
+    p.manual.push({ source: raw, after: p.sections.at(-1)?.to || 0 })
+  }
+  return p
+}
+export const total = (p: Piece) => p.sections.at(-1)?.to || 0
+export const step = (p: Piece) => +p.setup_done + p.completed_rows + p.manual_done + +p.finished
+export const phase = (p: Piece) =>
+  !p.setup_done
+    ? 'setup'
+    : p.manual[p.manual_done]?.after === p.completed_rows
+      ? 'manual'
+      : p.completed_rows < total(p)
+        ? 'row'
+        : p.finished
+          ? 'done'
+          : 'finish'
+export function movePiece(p: Piece, forward: boolean) {
+  const now = phase(p)
+  if (forward) {
+    if (now === 'setup') p.setup_done = true
+    if (now === 'manual') p.manual_done++
+    if (now === 'row') p.completed_rows++
+    if (now === 'finish') p.finished = true
+  } else {
+    if (p.finished) p.finished = false
+    else if (p.manual[p.manual_done - 1]?.after === p.completed_rows) p.manual_done--
+    else if (p.completed_rows) p.completed_rows--
+    else p.setup_done = false
+    p.corrections = p.corrections.filter((c) => c.step <= step(p))
+  }
+}
+export function countAt(p: Piece, row: number) {
+  const c = p.corrections.filter((c) => c.row <= row && c.manual <= p.manual_done).at(-1)
+  if ((c?.manual || 0) < p.manual_done) return null
+  const count = c?.count ?? p.cast_on
+  return count
+    ? count +
+        p.rules.reduce(
+          (n, t) => n + t.amount * [-2, 2, -1, 1][t.kind] * (hits(t, row) - hits(t, c?.row || 0)),
+          0,
+        )
+    : null
+}
+export function describe(p: Piece, row: number) {
+  const rs = (p.first_side === 'RS') !== (p.method === 'flat' && row % 2 === 0)
+  const part = p.sections.find((s) => s.from <= row && s.to >= row)
+  const before = countAt(p, row - 1),
+    after = countAt(p, row)
+  const due = p.rules.filter((t) => hits(t, row) > hits(t, row - 1))
+  const rib = before && before % 4 === 0 && !due.length ? ' · ' + before / 4 + '회 반복' : ' · 반복 확인'
+  const work = part
+    ? [rs ? '겉뜨기' : '안뜨기', '겉뜨기 2코, 안뜨기 2코' + rib, '겉뜨기', '안뜨기', part.text][
+        part.pattern
+      ]
+    : ''
+  return { work, rs, due, before, after }
+}

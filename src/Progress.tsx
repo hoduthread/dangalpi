@@ -1,0 +1,406 @@
+import {
+  ArrowUp,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  Circle,
+  Ellipsis,
+  Layers,
+  NotebookPen,
+  Plus,
+  Repeat2,
+  RotateCcw,
+  Scan,
+  SlidersHorizontal,
+  SquarePen,
+  Target,
+} from 'lucide-react'
+import {
+  type Region,
+  countAt,
+  current,
+  describe,
+  face,
+  hits,
+  limit,
+  modes,
+  openEnd,
+  phase,
+  status,
+  step,
+  total,
+} from './model'
+import { type Base, Icon } from './ui'
+type Props = Base & {
+  advance: (action: 1 | 0 | -1) => void
+  select: () => void
+  go: () => void
+  expanded: boolean
+  expand: () => void
+}
+export function Sections({ b, open, select, go }: Props) {
+  return (
+    <div className="sections">
+      <div className="spread">
+        <h3>
+          <Layers />
+          구간 목록 <small>{b.regions.length}</small>
+        </h3>
+        <Icon icon={Plus} label="구간 추가" onClick={select} />
+      </div>
+      {b.regions.map((s, i) => (
+        <div key={i} className={'sectionRow ' + (i === b.index ? 'active' : '')}>
+          <button onClick={() => (i === b.index ? go() : open({ name: 'region', index: i, draft: s }))}>
+            {i < b.index ? <CheckCircle2 /> : i === b.index ? <span className="radio" /> : <Circle />}
+            <span>{s.title}</span>
+            <small>
+              {s.done}
+              {!openEnd(s) && ' / ' + limit(s)}단
+            </small>
+          </button>
+          <Icon
+            size={16}
+            icon={Ellipsis}
+            label={s.title + ' 수정'}
+            onClick={() => open({ name: 'region', index: i, draft: s })}
+          />
+        </div>
+      ))}
+      {!b.regions.length && <p>도안을 드래그해 첫 구간을 지정하세요.</p>}
+    </div>
+  )
+}
+export function Tasks({ r, open }: { r: Region; open: Base['open'] }) {
+  const { row } = status(r)
+  return (
+    <div className="taskList">
+      <div className="spread">
+        <h3>
+          <Repeat2 />
+          반복 작업
+        </h3>
+        <Icon
+          icon={r.counters.length ? SlidersHorizontal : Plus}
+          label="반복 작업 설정"
+          onClick={() => open({ name: 'tasks' })}
+        />
+      </div>
+      {!r.counters.length && (
+        <button className="emptyTask" onClick={() => open({ name: 'tasks' })}>
+          줄임, 늘림 등 반복 작업 추가
+        </button>
+      )}
+      {r.counters.map((t, i) => {
+        const done = hits(t, row - 1),
+          next = t.start + done * t.interval,
+          due = hits(t, row) > done,
+          goal = openEnd(r) ? t.times : hits(t, r.first + limit(r) - 1)
+        return (
+          <button className={'task ' + (due ? 'due' : '')} key={i} onClick={() => open({ name: 'tasks' })}>
+            <span>
+              <b>
+                {t.label} {t.delta !== 0 && (t.delta > 0 ? ' +' : ' ') + t.delta + '코'}
+              </b>
+              <small>
+                {t.interval}단마다 · {done}
+                {goal ? ' / ' + goal : ''}회 완료
+              </small>
+            </span>
+            <em>{due ? '이번 단' : goal && done === goal ? '완료' : next + '단'}</em>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+export function Progress(props: Props) {
+  const { b, edit, open, advance, select, go, expand, expanded } = props
+  const r = current(b),
+    p = b.pieces[b.active],
+    state = p ? phase(p) : ''
+  const complete = p ? state === 'done' : !r && !!b.regions.length
+  const done = p ? p.completed_rows : r?.done || 0
+  const max = p ? total(p) : r && !openEnd(r) ? limit(r) : 0
+  const n = p ? (state === 'row' ? done + 1 : done) : r ? r.first + r.done : 0
+  const info = r ? status(r) : null
+  const taskNames = info?.due
+    .map((t) => t.label + (t.delta ? ' ' + (t.delta > 0 ? '+' : '') + t.delta + '코' : ''))
+    .join(', ')
+  const pieceLabel =
+    state === 'setup'
+      ? '코잡기 완료'
+      : state === 'manual'
+        ? '확인 완료'
+        : state === 'finish'
+          ? '부위 완성'
+          : ''
+  const side = p ? (state === 'row' ? (describe(p, n).rs ? '겉면 RS' : '안면 WS') : '') : r ? face(r) : ''
+  const nextNote = r?.notes[done + 1],
+    nowNote = r?.notes[done]
+  const note = p ? p.notes : b.note
+  const est =
+    info && r!.initial
+      ? info.before > 0
+        ? info.before +
+          '코' +
+          (info.before !== info.after ? ' → ' + (info.after > 0 ? info.after + '코' : '확인 필요') : '')
+        : '코 수 확인 필요'
+      : ''
+  const prevDisabled = p ? !step(p) : !b.index && !done
+  return (
+    <aside className={'progressPane ' + (expanded ? 'expanded' : '')}>
+      <div className="meter">
+        <button
+          className="mobileToggle"
+          onClick={expand}
+          aria-label={expanded ? '작업 패널 접기' : '작업 패널 열기'}
+        >
+          {expanded ? <ChevronDown /> : <ChevronUp />}
+        </button>
+        {r || p || complete ? (
+          <>
+            <div className="spread counterHead">
+              <button
+                onClick={p ? () => open({ name: 'settings' }) : go}
+                title={p ? '부위 선택' : '현재 단으로 이동'}
+              >
+                {complete ? '모두 완료' : p ? p.name : r?.title}
+                {p ? <ChevronDown size={17} /> : r && <Target size={16} />}
+              </button>
+              {r && (
+                <button className="mode" onClick={() => open({ name: 'region', index: b.index, draft: r })}>
+                  {r.mode === 5 ? (
+                    <>
+                      <ArrowUp size={14} />
+                      차트
+                    </>
+                  ) : (
+                    modes[r.mode]
+                  )}
+                  <SlidersHorizontal size={14} />
+                </button>
+              )}
+              {p && (
+                <button onClick={() => open({ name: 'measure' })} className="mode">
+                  코 수 실측
+                </button>
+              )}
+            </div>
+            <div className="countWrap">
+              <div className="numeric">
+                {complete ? (
+                  <strong className="end">완성!</strong>
+                ) : (
+                  <>
+                    <button aria-label="현재 단 설정" disabled={!r} onClick={() => open({ name: 'jump' })}>
+                      {n}
+                    </button>
+                    <b>단</b>
+                    {!!max && <span>/ {r ? r.first + max - 1 : max}단</span>}
+                  </>
+                )}
+              </div>
+              {!complete && (
+                <div className="sideLabel">
+                  {side && <em>{side}</em>}
+                  {!!est && <small>{est}</small>}
+                </div>
+              )}
+            </div>
+            {!complete && max > 0 && (
+              <div className="bar">
+                <span style={{ width: (done / max) * 100 + '%' }} />
+              </div>
+            )}
+            {!complete && (
+              <div className="spread fine">
+                <span>{done}단 완료</span>
+                {r && r.times > 1 ? (
+                  <span>
+                    반복 {Math.floor(done / r.rows) + 1} / {r.times}회
+                  </span>
+                ) : max > 0 ? (
+                  <span>{Math.round((done * 100) / max)}%</span>
+                ) : (
+                  <span>직접 종료</span>
+                )}
+              </div>
+            )}
+            {!complete && (
+              <div className="alertsSlot">
+                {taskNames || nowNote || nextNote ? (
+                  <button
+                    className="alerts"
+                    onClick={() => open({ name: nowNote || nextNote ? 'note' : 'tasks' })}
+                  >
+                    {taskNames && <span>이번 단 · {taskNames}</span>}
+                    {(nowNote || nextNote) && (
+                      <span>
+                        {nowNote ? '메모 · ' : '다음 단 · '}
+                        {nowNote || nextNote}
+                      </span>
+                    )}
+                  </button>
+                ) : (
+                  <button className="emptyNote" onClick={() => open({ name: 'note' })}>
+                    <Plus size={16} />
+                    {p ? '부위 메모' : n + '단 메모'}
+                  </button>
+                )}
+              </div>
+            )}
+            <div className="actions">
+              <Icon
+                icon={RotateCcw}
+                size={21}
+                label="한 단 되돌리기"
+                disabled={prevDisabled}
+                onClick={() => advance(-1)}
+              />
+              <button className="primary" disabled={complete} onClick={() => advance(1)}>
+                <Check />
+                {complete ? '완료됨' : pieceLabel || n + '단 완료'}
+              </button>
+            </div>
+            {r && openEnd(r) && (
+              <div className="row manualTools">
+                {r.mode === 4 && (
+                  <>
+                    <Icon
+                      icon={ChevronUp}
+                      label="이전 줄"
+                      onClick={() => edit((d) => (current(d)!.cursor = Math.max(0, r.cursor - 1)))}
+                    />
+                    {r.cursor + 1} / {r.rows}줄
+                    <Icon
+                      icon={ChevronDown}
+                      label="다음 줄"
+                      onClick={() => edit((d) => (current(d)!.cursor = Math.min(r.cursor + 1, r.rows - 1)))}
+                    />
+                  </>
+                )}
+                <button onClick={() => advance(0)}>
+                  구간 종료 <ChevronRight />
+                </button>
+              </div>
+            )}
+          </>
+        ) : (
+          <div className="first">
+            <h2>어디부터 뜰까요?</h2>
+            <p>도안에서 읽을 범위를 드래그하면 한 단씩 따라갈 수 있어요.</p>
+            <button className="primary" onClick={select}>
+              <Scan />
+              구간 지정
+            </button>
+          </div>
+        )}
+      </div>
+      <div className="detail">
+        {p ? (
+          <div className="sections">
+            <div className="spread">
+              <h3>
+                <Layers />
+                부위 목록
+              </h3>
+              <Icon label="부위 추가" icon={Plus} onClick={() => open({ name: 'text' })} />
+            </div>
+            {b.pieces.map((v, i) => (
+              <div key={i} className={'sectionRow ' + (i === b.active ? 'active' : '')}>
+                <button onClick={() => edit((d) => (d.active = i))}>
+                  <Circle />
+                  {v.name}
+                  <small>
+                    {v.completed_rows} / {total(v)}단
+                  </small>
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <>
+            <Sections {...props} />
+            {r && <Tasks r={r} open={open} />}
+          </>
+        )}
+        <div className="notes">
+          <div className="spread">
+            <h3>
+              <NotebookPen />
+              {p ? '부위' : '작품'} 메모
+            </h3>
+            <Icon label="메모 편집" icon={SquarePen} onClick={() => open({ name: 'note' })} />
+          </div>
+          <button className="note" onClick={() => open({ name: 'note' })}>
+            {note || '바늘 크기, 실 색상 등을 기록해 보세요.'}
+          </button>
+        </div>
+      </div>
+    </aside>
+  )
+}
+export function TextReader({ b, open }: Base) {
+  const p = b.pieces[b.active],
+    now = phase(p),
+    row = p.completed_rows + 1
+  const d = describe(p, row)
+  return (
+    <section className="textDesk">
+      <article>
+        <div className="spread">
+          <h2>{p.name}</h2>
+          <button className="soft" onClick={() => open({ name: 'measure' })}>
+            코 수 실측
+          </button>
+        </div>
+        <div className="instruction">
+          {now === 'row' ? (
+            <>
+              <p>
+                {row}단 · {d.rs ? '겉면 RS' : '안면 WS'}
+              </p>
+              <h1>{d.work}</h1>
+              <p>
+                {d.before === null || d.after === null
+                  ? '실측 코 수를 확인하세요.'
+                  : d.before + '코 → ' + d.after + '코'}
+              </p>
+              {d.due.map((t, i) => (
+                <b key={i}>
+                  {t.source} · {hits(t, row)}회차
+                </b>
+              ))}
+            </>
+          ) : (
+            <h1>
+              {now === 'setup'
+                ? p.cast_on + '코 잡기'
+                : now === 'manual'
+                  ? p.manual[p.manual_done].source
+                  : now === 'finish'
+                    ? '남은 코 확인 · ' + (countAt(p, row - 1) ?? '실측')
+                    : '부위 완성'}
+            </h1>
+          )}
+        </div>
+        <h3>진행표</h3>
+        {p.sections.map((s, i) => (
+          <div
+            className={'instructionRow ' + (now === 'row' && s.from <= row && s.to >= row ? 'active' : '')}
+            key={i}
+          >
+            <b>
+              {s.from}–{s.to}단
+            </b>
+            <span>{s.source}</span>
+          </div>
+        ))}
+        <h3>원문</h3>
+        <p className="source">{p.source}</p>
+      </article>
+    </section>
+  )
+}

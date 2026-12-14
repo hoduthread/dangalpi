@@ -1,0 +1,150 @@
+import { useEffect, useState } from 'react'
+import type { PDFDocumentLoadingTask } from 'pdfjs-dist'
+import { fileFor } from './storage'
+import { sheet } from './sample'
+import { clamp, type Book, type Box, type Point } from './model'
+const root = new URL(import.meta.env.DEV ? './node_modules/pdfjs-dist/' : './pdf/', document.baseURI).href
+async function pdf(file: Blob) {
+  const [lib, worker] = await Promise.all([
+    import('pdfjs-dist/legacy/build/pdf.mjs'),
+    import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'),
+  ])
+  lib.GlobalWorkerOptions.workerSrc = worker.default
+  return lib.getDocument({
+    data: new Uint8Array(await file.arrayBuffer()),
+    cMapUrl: root + 'cmaps/',
+    cMapPacked: true,
+    standardFontDataUrl: root + 'standard_fonts/',
+    wasmUrl: root + 'wasm/',
+    iccUrl: root + 'iccs/',
+    disableWorkerRendering: true,
+  })
+}
+export async function inspect(file: Blob, isPDF: boolean) {
+  if (!isPDF) {
+    const url = URL.createObjectURL(file)
+    try {
+      const image = new Image()
+      image.src = url
+      await image.decode()
+      return 1
+    } finally {
+      URL.revokeObjectURL(url)
+    }
+  }
+  const task = await pdf(file)
+  try {
+    return (await task.promise).numPages
+  } finally {
+    await task.destroy()
+  }
+}
+export function useCanvas(b: Book, page: number) {
+  const key = [b.id, page, b.contrast].join(':')
+  const [state, set] = useState<{ key: string; canvas?: HTMLCanvasElement; error?: string }>({ key: '' })
+  useEffect(() => {
+    if (page < 0 || b.kind === 'text') return
+    let cancelled = false,
+      task: PDFDocumentLoadingTask | undefined
+    async function draw() {
+      const blob = b.kind === 'demo' ? sheet(page) : await fileFor(b.id)
+      if (!blob) throw Error('원본을 찾지 못했습니다.')
+      const canvas = document.createElement('canvas'),
+        ctx = canvas.getContext('2d', { willReadFrequently: true })!
+      if (b.kind === 'pdf') {
+        task = await pdf(blob)
+        const doc = await task.promise
+        if (cancelled) return
+        const p = await doc.getPage(page + 1)
+        const base = p.getViewport({ scale: 1 })
+        const viewport = p.getViewport({ scale: Math.min(2100 / base.width, 3400 / base.height) })
+        canvas.width = Math.ceil(viewport.width)
+        canvas.height = Math.ceil(viewport.height)
+        await p.render({ canvas, canvasContext: ctx, viewport }).promise
+      } else {
+        const url = URL.createObjectURL(blob)
+        try {
+          const im = new Image()
+          im.src = url
+          await im.decode()
+          if (cancelled) return
+          const ratio = Math.min(1, 4096 / Math.max(im.width, im.height))
+          canvas.width = Math.max(1, Math.round(im.width * ratio))
+          canvas.height = Math.max(1, Math.round(im.height * ratio))
+          ctx.fillStyle = 'white'
+          ctx.fillRect(0, 0, canvas.width, canvas.height)
+          ctx.drawImage(im, 0, 0, canvas.width, canvas.height)
+          if (b.contrast) enhance(canvas)
+        } finally {
+          URL.revokeObjectURL(url)
+        }
+      }
+      if (!cancelled) set({ canvas, key })
+    }
+    draw()
+      .catch(() => {
+        if (!cancelled) set({ key, error: '이 쪽을 표시할 수 없어요. 원본 파일을 확인하세요.' })
+      })
+      .finally(() => {
+        void task?.destroy()
+        task = undefined
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [key])
+  return state.key === key ? state : { key }
+}
+// Normalize uneven lighting with a local estimate of paper brightness.
+function enhance(canvas: HTMLCanvasElement) {
+  const w = canvas.width,
+    h = canvas.height,
+    ctx = canvas.getContext('2d')!
+  const small = document.createElement('canvas')
+  small.width = Math.ceil(w / 48)
+  small.height = Math.ceil(h / 48)
+  const low = small.getContext('2d')!
+  low.imageSmoothingQuality = 'high'
+  low.drawImage(canvas, 0, 0, small.width, small.height)
+  const a = ctx.getImageData(0, 0, w, h)
+  ctx.drawImage(small, 0, 0, w, h)
+  const bg = ctx.getImageData(0, 0, w, h).data
+  for (let i = 0; i < a.data.length; i += 4) {
+    const c = (a.data[i] + 2 * a.data[i + 1] + a.data[i + 2]) / 4
+    const paper = Math.max(120, (bg[i] + 2 * bg[i + 1] + bg[i + 2]) / 4)
+    const v = 255 * ((1.7 * c) / paper - 0.61)
+    a.data[i] = a.data[i + 1] = a.data[i + 2] = v
+  }
+  ctx.putImageData(a, 0, 0)
+}
+export function detect(canvas: HTMLCanvasElement, [x, y, w, h]: Box): Point[] {
+  const sample = document.createElement('canvas')
+  const scale = Math.min(1, 900 / canvas.width, 1800 / canvas.height)
+  const W = (sample.width = Math.max(1, Math.round(w * canvas.width * scale))),
+    H = (sample.height = Math.max(1, Math.round(h * canvas.height * scale)))
+  const ctx = sample.getContext('2d')!
+  ctx.drawImage(
+    canvas,
+    x * canvas.width,
+    y * canvas.height,
+    w * canvas.width,
+    h * canvas.height,
+    0,
+    0,
+    W,
+    H,
+  )
+  const data = ctx.getImageData(0, 0, W, H).data
+  const bands: Point[] = []
+  for (let j = 0; j < H; j++) {
+    let ink = 0
+    for (let i = 0; i < W; i++) if (data[(j * W + i) * 4 + 1] < 165 && ++ink >= 3) break
+    if (ink < 3) continue
+    const last = bands.at(-1)
+    if (!last || j - last[1] > 3) bands.push([j, j])
+    else last[1] = j
+  }
+  return bands
+    .filter(([a, b]) => b - a >= 3)
+    .map(([a, b]) => [y + h * clamp((a - 2) / H, 0, 1), y + h * clamp((b + 2) / H, 0, 1)])
+}

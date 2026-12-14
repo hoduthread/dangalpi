@@ -1,0 +1,711 @@
+import {
+  Bookmark,
+  ChevronLeft,
+  ChevronRight,
+  CircleCheck,
+  Columns2,
+  Eraser,
+  Hand,
+  Highlighter,
+  Maximize2,
+  Minimize2,
+  Minus,
+  PanelRightOpen,
+  PanelsTopLeft,
+  PenLine,
+  Plus,
+  Redo2,
+  Scan,
+  SunMedium,
+  Undo2,
+  X,
+} from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
+import {
+  band,
+  box,
+  clamp,
+  crop,
+  current,
+  inside,
+  locate,
+  region,
+  sizes,
+  type Box,
+  type Point,
+  type Stroke,
+} from './model'
+import { detect, useCanvas } from './render'
+import { Icon, type Base } from './ui'
+const tools = {
+  pan: ['이동 · 책갈피', Hand],
+  select: ['구간 지정', Scan],
+  stitch: ['코 마커', Columns2],
+  highlight: ['형광펜', Highlighter],
+  pen: ['펜', PenLine],
+  check: ['체크', CircleCheck],
+  eraser: ['지우개', Eraser],
+  reference: ['참고 고정', PanelsTopLeft],
+} as const
+export type Tool = keyof typeof tools
+type Action = Tool | 'column'
+type Props = Base & {
+  tool: Tool
+  setTool: (t: Tool) => void
+  follow: number
+  pinJump: number
+  redraw?: number
+}
+const palette = ['#d04f35', '#2f6399', '#26846a', '#8359a5', '#252823']
+const highlights = ['#ffc43a', '#ff7e88', '#50cbbd', '#82b6fd', '#cf9dff']
+function rect([x, y, w, h]: Box) {
+  return { left: x * 100 + '%', top: y * 100 + '%', width: w * 100 + '%', height: h * 100 + '%' }
+}
+function dist([x, y]: Point, [a, b]: Point, [c, d]: Point, ratio: number) {
+  const dx = c - a,
+    dy = (d - b) * ratio,
+    px = x - a,
+    py = (y - b) * ratio
+  const t = clamp((px * dx + py * dy) / (dx * dx + dy * dy || 1), 0, 1)
+  return Math.hypot(px - t * dx, py - t * dy)
+}
+function erase(items: Stroke[], p: Point, radius: number, ratio: number) {
+  return items.filter((s) => {
+    if (s.tool === 'highlight') return !inside(p, box(s.pts[0], s.pts.at(-1)!))
+    return !s.pts.some((v, i) => dist(p, v, s.pts[i + 1] || v, ratio) < radius + s.width)
+  })
+}
+function Marks({ items, ratio }: { items: Stroke[]; ratio: number }) {
+  return (
+    <svg className="marks" viewBox={'0 0 1000 ' + 1000 * ratio} preserveAspectRatio="none">
+      {items.map(({ tool, color, width, pts }, i) => {
+        const [x, y] = pts[0],
+          w = width * 1000
+        if (tool === 'check')
+          return (
+            <g key={i} transform={`translate(${x * 1000} ${y * 1000 * ratio}) scale(${w})`}>
+              <circle r="1" fill={color} stroke="white" strokeWidth=".08" />
+              <path d="M-.5 0l.35.35.64-.72" stroke="white" strokeWidth=".22" fill="none" />
+            </g>
+          )
+        if (tool === 'highlight') {
+          const [a, b, c, d] = box(pts[0], pts.at(-1)!)
+          return (
+            <rect
+              key={i}
+              x={a * 1000}
+              y={b * 1000 * ratio}
+              width={c * 1000}
+              height={d * 1000 * ratio}
+              fill={color}
+              opacity=".42"
+            />
+          )
+        }
+        return pts.length === 1 ? (
+          <circle key={i} cx={x * 1000} cy={y * 1000 * ratio} r={w / 2} fill={color} />
+        ) : (
+          <polyline
+            key={i}
+            points={pts.map(([a, b]) => a * 1000 + ',' + b * ratio * 1000).join(' ')}
+            strokeWidth={w}
+            stroke={color}
+            fill="none"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        )
+      })}
+    </svg>
+  )
+}
+function Surface({ image }: { image: HTMLCanvasElement }) {
+  const host = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    host.current?.replaceChildren(image)
+  }, [image])
+  return <div className="image" ref={host} />
+}
+function Reference({ b, edit }: Base) {
+  const ref = b.reference!
+  const { canvas, error } = useCanvas(b, ref.page)
+  const [zoom, set] = useState(1)
+  const [x, y, w, h] = ref.rect
+  return (
+    <aside className="reference">
+      <div className="spread">
+        <b>참고 · {ref.page + 1}쪽</b>
+        <div className="row">
+          <Icon label="참고 축소" icon={Minus} onClick={() => set(Math.max(1, zoom - 0.5))} />
+          <button onClick={() => set(1)}>{zoom * 100}%</button>
+          <Icon label="참고 확대" icon={Plus} onClick={() => set(Math.min(6, zoom + 0.5))} />
+          <Icon label="참고 해제" icon={X} onClick={() => edit((d) => delete d.reference)} />
+        </div>
+      </div>
+      {canvas ? (
+        <div className="refScroll">
+          <div
+            style={{
+              position: 'relative',
+              overflow: 'hidden',
+              width: 100 * zoom + '%',
+              aspectRatio: String((canvas.width * w) / (canvas.height * h)),
+            }}
+          >
+            <div style={{ position: 'absolute', ...rect([-x / w, -y / h, 1 / w, 1 / h]) }}>
+              <Surface image={canvas} />
+              <Marks items={b.ink[ref.page] || []} ratio={canvas.height / canvas.width} />
+            </div>
+          </div>
+        </div>
+      ) : (
+        error || '불러오는 중…'
+      )}
+    </aside>
+  )
+}
+type Drag = {
+  id: number
+  action: Action
+  start: Point
+  pts: Point[]
+  at: Point
+  scroll: Point
+  items: Stroke[]
+}
+export function Reader(props: Props) {
+  const { b, edit, open, notice, tool, setTool, follow, redraw } = props
+  const { canvas, error } = useCanvas(b, b.page)
+  const [color, setColor] = useState(0),
+    [weight, setWeight] = useState(1)
+  const [preview, setPreview] = useState<Stroke[]>(),
+    [selection, setSelection] = useState<Box>()
+  const [space, setSpace] = useState({ w: 880, h: 700 })
+  const scroll = useRef<HTMLDivElement>(null),
+    page = useRef<HTMLDivElement>(null)
+  const pointers = useRef(new Map<number, Point>()),
+    drag = useRef<Drag | null>(null),
+    pinch = useRef(0)
+  const histories = useRef(new Map<number, { undo: Stroke[][]; redo: Stroke[][] }>())
+  if (!histories.current.has(b.page)) histories.current.set(b.page, { undo: [], redo: [] })
+  const hist = histories.current.get(b.page)!,
+    inks = b.ink[b.page] || []
+  const r = current(b),
+    here = r?.page === b.page ? r : undefined
+  const guide = b.pin?.page === b.page ? b.pin : undefined
+  const strip = b.focus ? crop(b) : undefined
+  const focus = !!strip
+  const ratio = canvas ? canvas.height / canvas.width : 1.3
+  const mobile = window.matchMedia('(max-width:660px)').matches
+  const base = focus
+    ? Math.min(
+        (space.w - (mobile ? 16 : 102)) / strip[2],
+        Math.max((space.h - 55) / (strip[3] * ratio), (space.w * 0.75) / strip[2]),
+      )
+    : Math.min(space.w - (mobile ? 16 : 146), 790)
+  const width = (Math.max(80, base) * b.zoom) / 100,
+    height = width * ratio
+  const pagePoint = (event: PointerEvent): Point => {
+    const p = page.current!.getBoundingClientRect()
+    return [clamp((event.clientX - p.x) / p.width, 0, 1), clamp((event.clientY - p.y) / p.height, 0, 1)]
+  }
+  const zoomAnchor = useRef<Point | undefined>(undefined)
+  function selectPreview(area: Box) {
+    if (!canvas) return
+    const [x, y, w, h] = area
+    const preview = document.createElement('canvas')
+    const scale = Math.min(1, 900 / (w * canvas.width), 540 / (h * canvas.height))
+    preview.width = Math.max(1, Math.round(w * canvas.width * scale))
+    preview.height = Math.max(1, Math.round(h * canvas.height * scale))
+    preview
+      .getContext('2d')!
+      .drawImage(
+        canvas,
+        x * canvas.width,
+        y * canvas.height,
+        w * canvas.width,
+        h * canvas.height,
+        0,
+        0,
+        preview.width,
+        preview.height,
+      )
+    return preview.toDataURL()
+  }
+  function zoom(val: number) {
+    const view = scroll.current,
+      el = page.current
+    if (view && el) {
+      const a = view.getBoundingClientRect(),
+        p = el.getBoundingClientRect()
+      zoomAnchor.current = [(a.x + a.width / 2 - p.x) / p.width, (a.y + a.height / 2 - p.y) / p.height]
+    }
+    edit((d) => (d.zoom = clamp(Math.round(val), 50, 400)))
+  }
+  function pageTo(n: number) {
+    edit((d) => {
+      d.page = n
+      d.focus = false
+    })
+  }
+  useLayoutEffect(() => {
+    const el = scroll.current!
+    const observer = new ResizeObserver(([e]) =>
+      setSpace({ w: e.contentRect.width, h: e.contentRect.height }),
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+  const last = useRef(''),
+    lastJump = useRef(0),
+    lastFollow = useRef(0)
+  useLayoutEffect(() => {
+    if (!canvas || !page.current) return
+    const view = scroll.current!,
+      p = page.current.getBoundingClientRect(),
+      v = view.getBoundingClientRect()
+    const key = [b.page, r?.page, r?.done, r?.cursor, b.index, follow, focus, b.window].join('/')
+    const center = (x: number, y: number) => {
+      view.scrollLeft += p.x + x * p.width - v.x - v.width / 2
+      view.scrollTop += p.y + y * p.height - v.y - v.height / 2
+    }
+    if (guide && lastJump.current !== props.pinJump) {
+      lastJump.current = props.pinJump
+      last.current = key
+      center(guide.x, guide.rect[1] + guide.rect[3] / 2)
+    } else if (zoomAnchor.current) {
+      center(...zoomAnchor.current)
+      zoomAnchor.current = undefined
+    } else if (key !== last.current) {
+      const isFirst = !last.current
+      last.current = key
+      if (focus) {
+        const [x, y, w, h] = here ? band(here) : strip
+        const pos = p.y + (y + h / 2) * p.height - v.y
+        if (isFirst || pos < 35 || pos > v.height - (mobile ? 115 : 66) || lastFollow.current !== follow)
+          center(x + w / 2, y + h / 2)
+      } else if (
+        here &&
+        (!isFirst || b.kind !== 'demo' || here.done !== 11 || band(here)[1] * height > space.h - 40)
+      ) {
+        const [x, y, w, h] = band(here)
+        const pos = p.y + (y + h / 2) * p.height - v.y
+        if (lastFollow.current !== follow || isFirst) center(x + w / 2, y + h / 2)
+        else if (pos < 55 || pos > v.height - (mobile ? 88 : 55)) view.scrollTop += pos - v.height / 2
+      } else if (guide && !here) center(guide.x, guide.rect[1])
+      else view.scrollTo(0, 0)
+      lastFollow.current = follow
+    }
+  }, [canvas, width, height, focus, r?.done, r?.cursor, b.window, b.index, b.page, follow, props.pinJump])
+  function clearDrag() {
+    drag.current = null
+    setSelection(undefined)
+    setPreview(undefined)
+  }
+  useEffect(() => {
+    clearDrag()
+    pointers.current.clear()
+  }, [b.page, tool])
+  function commit(items: Stroke[]) {
+    hist.undo.push(inks)
+    if (hist.undo.length > 60) hist.undo.shift()
+    hist.redo = []
+    edit((d) => (d.ink[d.page] = items))
+  }
+  function undo(redo = false) {
+    const items = (redo ? hist.redo : hist.undo).pop()
+    if (!items) return
+    ;(redo ? hist.undo : hist.redo).push(inks)
+    edit((d) => (d.ink[d.page] = items))
+  }
+  useEffect(() => {
+    function keys(e: KeyboardEvent) {
+      if (
+        document.querySelector('dialog[open]') ||
+        /INPUT|SELECT|TEXTAREA/.test((e.target as Element)?.tagName)
+      )
+        return
+      if ((e.ctrlKey || e.metaKey) && ['z', 'y'].includes(e.key.toLowerCase())) {
+        e.preventDefault()
+        if (!e.repeat) undo(e.shiftKey || e.key.toLowerCase() === 'y')
+      }
+      if (e.key === 'Escape') {
+        clearDrag()
+        setTool('pan')
+        edit((d) => (d.focus = false))
+      }
+    }
+    const el = scroll.current!
+    function wheel(e: WheelEvent) {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault()
+        zoom(b.zoom - Math.sign(e.deltaY) * 10)
+      }
+    }
+    el.addEventListener('wheel', wheel, { passive: false })
+    window.addEventListener('keydown', keys)
+    return () => {
+      el.removeEventListener('wheel', wheel)
+      window.removeEventListener('keydown', keys)
+    }
+  })
+  function distance() {
+    const [a, b] = [...pointers.current.values()]
+    return Math.hypot(a[0] - b[0], a[1] - b[1])
+  }
+  function start(e: PointerEvent) {
+    if (!canvas || !page.current) return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    const at: Point = [e.clientX, e.clientY]
+    pointers.current.set(e.pointerId, at)
+    if (pointers.current.size > 1) {
+      clearDrag()
+      pinch.current = distance() / b.zoom
+      return
+    }
+    const p = pagePoint(e),
+      view = scroll.current!
+    let action: Action = e.button > 0 ? 'pan' : tool
+    if (
+      (tool === 'pan' || tool === 'stitch') &&
+      guide &&
+      b.stitch &&
+      Math.abs(p[0] - guide.x) * width < 10 &&
+      Math.abs(p[1] - guide.rect[1]) * height > 18
+    )
+      action = 'column'
+    drag.current = {
+      id: e.pointerId,
+      action,
+      start: p,
+      pts: [p],
+      at,
+      scroll: [view.scrollLeft, view.scrollTop],
+      items: inks,
+    }
+    if (['pen', 'check', 'eraser'].includes(action)) paint(drag.current, p)
+  }
+  function paint(d: Drag, p: Point) {
+    if (d.action === 'eraser') {
+      const last = d.pts.at(-1)!
+      const n = Math.max(1, Math.ceil(Math.hypot((p[0] - last[0]) * width, (p[1] - last[1]) * height) / 7))
+      for (let i = 1; i <= n; i++)
+        d.items = erase(
+          d.items,
+          [last[0] + ((p[0] - last[0]) * i) / n, last[1] + ((p[1] - last[1]) * i) / n],
+          [5, 10, 18][weight] / width,
+          ratio,
+        )
+      d.pts.push(p)
+    } else {
+      if (d.action !== 'check' && p !== d.start) d.pts.push(p)
+      const pts = d.pts
+      let items = inks
+      if (d.action === 'check') {
+        const idx = inks.findLastIndex(
+          (v) => v.tool === 'check' && dist(d.start, v.pts[0], v.pts[0], ratio) < v.width + 4 / width,
+        )
+        if (idx >= 0) {
+          d.items = items.filter((_, i) => i !== idx)
+          setPreview(d.items)
+          return
+        }
+      }
+      const marker = d.action === 'highlight'
+      const stroke: Stroke = {
+        tool: d.action as Stroke['tool'],
+        color: (marker ? highlights : palette)[color],
+        width: (d.action === 'check' ? [0.008, 0.014, 0.021] : [0.0018, 0.0035, 0.006])[weight],
+        pts: marker ? [d.start, p] : [...pts],
+      }
+      d.items = [...items, stroke]
+    }
+    setPreview(d.items)
+  }
+  function motion(e: PointerEvent) {
+    if (!pointers.current.has(e.pointerId)) return
+    pointers.current.set(e.pointerId, [e.clientX, e.clientY])
+    if (pointers.current.size === 2 && pinch.current) {
+      const val = clamp(Math.round(distance() / pinch.current / 2) * 2, 50, 400)
+      if (val !== b.zoom) zoom(val)
+      return
+    }
+    const d = drag.current
+    if (!d || d.id !== e.pointerId) return
+    const p = pagePoint(e)
+    if (d.action === 'pan')
+      scroll.current!.scrollTo(d.scroll[0] + d.at[0] - e.clientX, d.scroll[1] + d.at[1] - e.clientY)
+    else if (['select', 'reference'].includes(d.action)) setSelection(box(d.start, p))
+    else if (['pen', 'highlight', 'eraser'].includes(d.action)) paint(d, p)
+  }
+  function end(e: PointerEvent) {
+    pointers.current.delete(e.pointerId)
+    const d = drag.current
+    if (!d || d.id !== e.pointerId || !canvas) return
+    const p = pagePoint(e),
+      tap = Math.hypot(e.clientX - d.at[0], e.clientY - d.at[1]) < 5
+    clearDrag()
+    const area = box(d.start, p)
+    if (d.action === 'select' || d.action === 'reference') {
+      if (area[2] * width < 8 || area[3] * height < 6) {
+        notice('원하는 범위를 사각형으로 드래그하세요.')
+        return
+      }
+      if (d.action === 'reference') {
+        edit((v) => {
+          v.reference = { page: v.page, rect: area, expanded: true }
+          v.page = current(v)?.page ?? v.page
+        })
+        setTool('pan')
+        return
+      }
+      const bands = detect(canvas, area)
+      const draft =
+        redraw !== undefined
+          ? { ...b.regions[redraw], page: b.page, rect: area, bands: [] }
+          : region(b.page, area, '구간 ' + (b.regions.length + 1), Math.max(1, bands.length))
+      if (redraw === undefined) draft.bands = bands
+      open({ name: 'region', index: redraw ?? -1, draft, bands, preview: selectPreview(area) })
+      setTool('pan')
+    } else if (['check', 'pen', 'eraser', 'highlight'].includes(d.action)) {
+      if (d.action === 'highlight' && (tap || !area[3])) return
+      if (d.items !== inks) commit(d.items)
+    } else if (d.action === 'column' && guide) {
+      edit((v) => {
+        v.pin!.x = p[0]
+      })
+    } else if ((tap && e.button === 0) || d.action === 'stitch') {
+      const inGrid = here && inside(p, here.rect)
+      const pair =
+        !inGrid && detect(canvas, [0, 0, 1, 1]).find(([a, z]) => p[1] >= a && p[1] <= z && z - a < 0.05)
+      const i = here ? locate(here, p[1]) : 0
+      const target: Box = inGrid
+        ? band(here, i)
+        : pair
+          ? [0, pair[0], 1, pair[1] - pair[0]]
+          : [0, clamp(p[1] - 0.008, 0, 0.984), 1, 0.016]
+      edit((v) => {
+        v.pin = { page: v.page, x: p[0], rect: target }
+        if (inGrid && here.mode === 4) v.regions[v.index].cursor = i
+        if (d.action === 'stitch') v.stitch = true
+      })
+    }
+  }
+  const drawing = ['highlight', 'pen', 'check', 'eraser'].includes(tool)
+  const choose = (t: Tool) => {
+    if (t === 'stitch' && b.stitch) {
+      edit((d) => (d.stitch = false))
+      setTool('pan')
+      return
+    }
+    if (t === 'select' || t === 'reference') edit((d) => (d.focus = false))
+    if (t === 'stitch') edit((d) => (d.stitch = true))
+    setTool(t === tool ? 'pan' : t)
+  }
+  const clip = strip ?? [0, 0, 1, 1]
+  return (
+    <section className="workspace">
+      <div className="readerBar spread">
+        <div className="row">
+          <Icon
+            label="이전 쪽"
+            icon={ChevronLeft}
+            disabled={b.page === 0}
+            onClick={() => pageTo(b.page - 1)}
+          />
+          <label className="pagePick">
+            {b.page + 1} <span>/ {b.pages}</span>
+            <select aria-label="쪽 선택" value={b.page} onChange={(e) => pageTo(+e.target.value)}>
+              {Array.from({ length: b.pages }, (_, i) => (
+                <option key={i} value={i}>
+                  {i + 1}쪽
+                </option>
+              ))}
+            </select>
+          </label>
+          <Icon
+            label="다음 쪽"
+            icon={ChevronRight}
+            disabled={b.page === b.pages - 1}
+            onClick={() => pageTo(b.page + 1)}
+          />
+        </div>
+        <div className="row zoom">
+          <Icon label="축소" icon={Minus} disabled={b.zoom <= 50} onClick={() => zoom(b.zoom - 10)} />
+          <button title="너비에 맞추기" onClick={() => zoom(100)}>
+            {b.zoom}%
+          </button>
+          <Icon label="확대" icon={Plus} disabled={b.zoom >= 400} onClick={() => zoom(b.zoom + 10)} />
+        </div>
+        <div className="row">
+          {b.kind === 'image' && (
+            <Icon
+              icon={SunMedium}
+              label="사진 대비 보정"
+              aria-pressed={b.contrast}
+              onClick={() => edit((d) => (d.contrast = !d.contrast))}
+            />
+          )}
+          {b.pin && (
+            <Icon
+              label="책갈피 관리"
+              icon={Bookmark}
+              onClick={() => open({ name: 'guide' })}
+              aria-pressed={!!guide}
+            />
+          )}
+          {b.reference && (
+            <Icon
+              label="참고 창"
+              icon={PanelRightOpen}
+              aria-pressed={b.reference.expanded}
+              onClick={() => edit((d) => (d.reference!.expanded = !d.reference!.expanded))}
+            />
+          )}
+          <button
+            className="focusBtn"
+            aria-pressed={focus}
+            aria-label={focus ? '원문 보기' : '집중 모드'}
+            onClick={() => {
+              if (!r && !b.pin) {
+                notice('먼저 구간을 지정하거나 도안을 눌러 책갈피를 놓으세요.')
+                return
+              }
+              edit((d) => {
+                d.focus = !focus
+                d.page = r?.page ?? b.pin!.page
+                d.zoom = 100
+              })
+              setTool('pan')
+            }}
+          >
+            {focus ? <Minimize2 /> : <Maximize2 />}
+            <span>{focus ? '원문 보기' : '집중 모드'}</span>
+          </button>
+        </div>
+      </div>
+      <div className="desk">
+        <div className="paperScroll" ref={scroll}>
+          <div
+            className={'centering ' + (focus ? 'focused' : '')}
+            style={{ minWidth: width * clip[2] + (mobile ? 16 : 105) }}
+          >
+            <div className="crop" style={{ width: width * clip[2], height: height * clip[3] }}>
+              {canvas && (
+                <div
+                  className={'page ' + tool}
+                  ref={page}
+                  style={{ width, height, top: -clip[1] * height, left: -clip[0] * width }}
+                  onContextMenu={(e) => e.preventDefault()}
+                  onPointerDown={start}
+                  onPointerMove={motion}
+                  onPointerUp={end}
+                  onPointerCancel={(e) => {
+                    pointers.current.delete(e.pointerId)
+                    clearDrag()
+                  }}
+                >
+                  <Surface image={canvas} />
+                  <Marks ratio={ratio} items={preview || inks} />
+                  {here && <div className="rowBand" style={rect(band(here))} data-testid="active-row" />}
+                  {guide && (
+                    <>
+                      <div className="pin" style={rect(guide.rect)}>
+                        {!b.stitch && (
+                          <i style={{ left: (100 * (guide.x - guide.rect[0])) / guide.rect[2] + '%' }} />
+                        )}
+                      </div>
+                      {b.stitch && (
+                        <div
+                          className="column"
+                          style={{ left: 100 * guide.x + '%', top: 100 * guide.rect[1] + '%' }}
+                        >
+                          <i />
+                        </div>
+                      )}
+                    </>
+                  )}
+                  {selection && <div className="selection" style={rect(selection)} />}
+                  {tool === 'select' &&
+                    b.regions
+                      .filter((v) => v.page === b.page)
+                      .map((v, i) => <div className="outline" key={i} style={rect(v.rect)} />)}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+        {!canvas && <div className="loading">{error || '도안을 여는 중…'}</div>}
+        <div className="toolbox">
+          {(Object.keys(tools) as Tool[]).map((t, i) => (
+            <Icon
+              key={t}
+              icon={tools[t][1]}
+              label={tools[t][0]}
+              className={i === 3 || i === 7 ? 'split' : ''}
+              aria-pressed={tool === t || (t === 'stitch' && b.stitch)}
+              onClick={() => choose(t)}
+            />
+          ))}
+          <Icon
+            label="필기 취소"
+            className="split"
+            icon={Undo2}
+            onClick={() => undo()}
+            disabled={!hist.undo.length}
+          />
+          <Icon
+            label="필기 다시 실행"
+            icon={Redo2}
+            onClick={() => undo(true)}
+            disabled={!hist.redo.length}
+          />
+        </div>
+        {drawing && (
+          <div className="palette row">
+            {tool !== 'eraser' &&
+              (tool === 'highlight' ? highlights : palette).map((c, i) => (
+                <button
+                  key={c}
+                  aria-label={'색상 ' + (i + 1)}
+                  style={{ background: c }}
+                  aria-pressed={i === color}
+                  onClick={() => setColor(i)}
+                />
+              ))}
+            {tool !== 'highlight' && (
+              <select aria-label="굵기" value={weight} onChange={(e) => setWeight(+e.target.value)}>
+                {['가늘게', '보통', '굵게'].map((t, i) => (
+                  <option value={i} key={i}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            )}
+            <Icon label="필기 끝" icon={X} onClick={() => setTool('pan')} />
+          </div>
+        )}
+        {['select', 'reference', 'stitch'].includes(tool) && (
+          <div className="floatHint row">
+            {tool === 'stitch'
+              ? '멈춘 코를 누르세요'
+              : tool === 'select'
+                ? '읽을 구간을 드래그하세요'
+                : '참고할 영역을 드래그하세요'}
+            <Icon label="도구 닫기" icon={X} onClick={() => setTool('pan')} />
+          </div>
+        )}
+        {focus && !drawing && (
+          <div className="windows row">
+            {sizes.map((s, i) => (
+              <button key={s} aria-pressed={i === b.window} onClick={() => edit((d) => (d.window = i))}>
+                {s}
+              </button>
+            ))}
+          </div>
+        )}
+        {b.reference?.expanded && <Reference {...props} />}
+      </div>
+    </section>
+  )
+}
