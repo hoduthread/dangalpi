@@ -147,6 +147,19 @@ export function band(r: Region, i = line(r)): Box {
   const pair = r.bands[i]
   return pair ? [x, pair[0], w, pair[1] - pair[0]] : [x, y + (h * i) / r.rows, w, h / r.rows]
 }
+// Only the reading guide gets extra space. Ink, pins and the stored line
+// boundaries stay in the original page coordinates.
+export function readingBand(r: Region, i = line(r)): Box {
+  const raw = band(r, i)
+  if (![0, 2, 4].includes(r.mode)) return raw
+  const [x, y, w, h] = raw
+  const pad = Math.min(h * 0.2, 0.004)
+  const prev = r.bands[i - 1]
+  const next = r.bands[i + 1]
+  const above = Math.min(pad, y, prev ? Math.max(0, (y - prev[1]) / 2) : pad)
+  const below = Math.min(pad, 1 - y - h, next ? Math.max(0, (next[0] - y - h) / 2) : pad)
+  return [x, y - above, w, h + above + below]
+}
 export function locate(r: Region, y: number) {
   if (r.bands.length)
     return r.bands.reduce(
@@ -189,11 +202,14 @@ export function markerPoints(
 export function crop(b: Book): Box | undefined {
   const r = current(b)
   if (!r || b.page !== r.page) return b.pin?.page === b.page ? b.pin.rect : undefined
-  if (b.window === 3 || [1, 3].includes(r.mode)) return r.rect
+  if ([1, 3].includes(r.mode) || (b.window === 3 && r.mode === 5)) return r.rect
   const i = line(r),
-    first = band(r, Math.max(0, i - b.window)),
-    last = band(r, Math.min(r.rows - 1, i + b.window))
-  return [first[0], first[1], first[2], last[1] + last[3] - first[1]]
+    all = b.window === 3,
+    first = readingBand(r, all ? 0 : Math.max(0, i - b.window)),
+    last = readingBand(r, all ? r.rows - 1 : Math.min(r.rows - 1, i + b.window))
+  const top = all ? Math.min(first[1], r.rect[1]) : first[1]
+  const bottom = all ? Math.max(last[1] + last[3], r.rect[1] + r.rect[3]) : last[1] + last[3]
+  return [first[0], top, first[2], bottom - top]
 }
 export function move(b: Book, action: 1 | -1 | 0) {
   let r = current(b)

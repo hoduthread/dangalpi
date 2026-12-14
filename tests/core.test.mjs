@@ -6,6 +6,7 @@ import {
   move,
   line,
   band,
+  readingBand,
   markedRow,
   markerPoints,
   crop,
@@ -21,6 +22,31 @@ import {
   setRepeats,
   finalStitches,
 } from '../src/model.ts'
+test('text guide adds vertical space without moving markers or crossing nearby rows', () => {
+  const b = makeBook('guide', 'A', 'pdf')
+  const r = region(0, [0.1, 0.1, 0.8, 0.036], 'A', 2, 2)
+  r.bands = [
+    [0.1, 0.116],
+    [0.12, 0.136],
+  ]
+  b.regions = [r]
+  const first = readingBand(r)
+  const second = readingBand(r, 1)
+  assert.ok(first[1] < 0.1 && first[1] + first[3] > 0.116)
+  assert.ok(first[1] + first[3] <= second[1] + 1e-9)
+  assert.deepEqual(markedRow(b, [0.4, 0.11]), [0.1, 0.116])
+  for (const choice of [0, 1, 2, 3]) {
+    b.window = choice
+    for (const done of [0, 1]) {
+      r.done = done
+      const frame = crop(b),
+        row = readingBand(r)
+      assert.ok(frame[1] <= row[1] && frame[1] + frame[3] >= row[1] + row[3] - 1e-9)
+    }
+  }
+  const chart = region(0, [0.1, 0.1, 0.8, 0.8], 'B', 24, 5)
+  assert.deepEqual(readingBand(chart), band(chart))
+})
 test('two shoulder rows nine times: repeat both lines and count both increases until 70 stitches', () => {
   const b = makeBook('lulu', 'Lulu', 'pdf')
   const first = region(0, [0.1, 0.1, 0.8, 0.05], '어깨 코늘림', 2)

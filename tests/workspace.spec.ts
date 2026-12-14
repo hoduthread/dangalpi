@@ -415,6 +415,19 @@ test('quick repeats on the actual two shoulder instructions, restore the 9th pai
   await p.getByRole('combobox', { name: '증감' }).selectOption('1')
   await button(p, '뜨기 시작').click()
   await expect(p.locator('.sideLabel')).toContainText('34코 → 36코')
+  const [region] = (await read(p)).regions
+  const [top, bottom] = region.bands[0]
+  const paper = (await sheet(p).boundingBox())!
+  const guide = (await p.getByTestId('active-row').boundingBox())!
+  expect(guide.y).toBeLessThan(paper.y + top * paper.height - 2)
+  expect(guide.y + guide.height).toBeGreaterThan(paper.y + bottom * paper.height + 2)
+  expect(guide.y + guide.height).toBeLessThan(paper.y + region.bands[1][0] * paper.height)
+  await button(p, '집중 모드').click()
+  await button(p, '1줄').click()
+  const strip = (await p.locator('.crop').boundingBox())!
+  const active = (await p.getByTestId('active-row').boundingBox())!
+  expect(strip.height).toBeCloseTo(active.height, 1)
+  await button(p, '원문 보기').click()
   for (let i = 1; i <= 17; i++) await button(p, i + '단 완료').click()
   await p.reload()
   await ready(p)

@@ -31,6 +31,7 @@ import {
   locate,
   markedRow,
   markerPoints,
+  readingBand,
   region,
   sizes,
   type Box,
@@ -621,7 +622,9 @@ export function Reader(props: Props) {
                 >
                   <Surface image={canvas} />
                   <Marks ratio={ratio} items={preview || inks} />
-                  {here && <div className="rowBand" style={rect(band(here))} data-testid="active-row" />}
+                  {here && (
+                    <div className="rowBand" style={rect(readingBand(here))} data-testid="active-row" />
+                  )}
                   {guide && (
                     <>
                       <div className="pin" style={rect(guide.rect)}>
