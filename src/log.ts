@@ -10,6 +10,7 @@ import {
   type Book,
   type Piece,
 } from './model'
+import { dailyRows, dayStart, duration, pauseTimer, rowsToday, worked } from './workTime'
 
 // Only progress is rewindable. Keep annotations, notes, and the pattern itself live.
 type Point =
@@ -26,6 +27,8 @@ export type LogEntry = {
   position: string
   stitches: number | null
   point?: Point
+  restoredRows?: number[]
+  archivedRows?: number
   text?: string
 }
 
@@ -45,7 +48,7 @@ function point(b: Book): Point {
   }
 }
 
-function position(b: Book) {
+export function position(b: Book) {
   const p = b.pieces[b.active]
   if (p) {
     const label = {
@@ -81,6 +84,36 @@ export function workNote(b: Book, text: string): LogEntry {
   return { at: Date.now(), action: '작업 메모', ...position(b), point: point(b), text }
 }
 
+export function finishTimer(b: Book) {
+  const at = Date.now()
+  pauseTimer(b, at)
+  const work = b.workTime
+  if (work?.elapsed === undefined) return
+  const action = '작업 종료 · ' + duration(work.elapsed)
+  delete work.elapsed
+  ;(b.log ??= []).push({ at, action, ...position(b), point: point(b) })
+}
+
+export function todayText(b: Book, now = Date.now()) {
+  const entries = b.log ?? [],
+    start = dayStart(now)
+  const current = position(b)
+  const notes = entries.filter((e) => e.at >= start && e.at <= now && e.text).map((e) => e.text)
+  const lines = [
+    '🧶 ' + logDay(now) + ' 뜨개 기록',
+    '',
+    b.title,
+    current.part + ' · ' + current.position,
+    '',
+    '오늘 뜬 단수  ' + rowsToday(entries, now) + '단',
+  ]
+  const count = logCount(current)
+  if (count) lines.push('현재 코 수  ' + count)
+  lines.push('작업 시간  ' + duration(worked(b.workTime, now, start)))
+  if (notes.length) lines.push('', ...notes.map((n) => n!))
+  return lines.join('\n')
+}
+
 export function track(b: Book, action: string, change: () => void, completing = false) {
   const before = { ...position(b), point: point(b) }
   const count = completing ? stitchesAfterStep(b) : null
@@ -104,8 +137,10 @@ export function sectionChanged(b: Book, index: number, removed = false) {
   for (const entry of b.log ?? []) {
     const target = entry.point
     if (!target || !('rows' in target) || index >= target.rows.length) continue
-    if (target.index >= index || target.rows[index].some(Boolean)) delete entry.point
-    else if (removed) target.rows.splice(index, 1)
+    if (target.index >= index || target.rows[index].some(Boolean)) {
+      entry.archivedRows = target.rows.reduce((sum, [n]) => sum + n, 0)
+      delete entry.point
+    } else if (removed) target.rows.splice(index, 1)
   }
 }
 
@@ -146,8 +181,19 @@ export function previewProgress(b: Book, entry: LogEntry) {
   return position(temp)
 }
 
-export function restoreProgress(b: Book, entry: LogEntry) {
-  if (canRestore(b, entry)) track(b, '시점 복원', () => applyPoint(b, entry.point!))
+export function restoreProgress(b: Book, index: number) {
+  const entries = b.log!
+  const entry = entries[index]
+  if (!canRestore(b, entry)) return
+  const previousLength = entries.length
+  track(b, '시점 복원', () => applyPoint(b, entry.point!))
+  if (entries.length === previousLength) return
+  // Only count rows actually completed on the selected history branch.
+  const restored = entries.at(-1)!
+  const part = b.kind === 'text' ? b.active : -1
+  restored.restoredRows = Array.from(
+    dailyRows(entries.slice(0, index + 1), restored.at).parts.get(part) ?? [],
+  )
 }
 
 const natural = (n: number) => Number.isSafeInteger(n) && n >= 0
@@ -161,6 +207,9 @@ export function validLog(b: Book) {
         !Number.isFinite(new Date(e.at).getTime()) ||
         ![e.action, e.part, e.position].every((s) => typeof s === 'string') ||
         (e.text !== undefined && typeof e.text !== 'string') ||
+        (e.archivedRows !== undefined && !natural(e.archivedRows)) ||
+        (e.restoredRows !== undefined &&
+          (!Array.isArray(e.restoredRows) || !e.restoredRows.every(natural))) ||
         (e.stitches !== null && !Number.isSafeInteger(e.stitches))
       )
         return false
@@ -210,7 +259,8 @@ const timeFormat = new Intl.DateTimeFormat('ko-KR', {
 })
 export const logDay = (at: number) => dateFormat.format(at)
 export const logTime = (at: number) => timeFormat.format(at)
-export const logCount = (e: LogEntry) => (e.stitches && e.stitches > 0 ? e.stitches + '코' : '')
+export const logCount = (e: Pick<LogEntry, 'stitches'>) =>
+  e.stitches && e.stitches > 0 ? e.stitches + '코' : ''
 export function logText(title: string, entries: LogEntry[]) {
   let day = ''
   const lines = [title + ' · 작업 로그']

@@ -2,6 +2,7 @@ import { openDB, type DBSchema } from 'idb'
 import { makeBook, validateRegion, type Book, type Piece, type Box, type Stroke } from './model'
 import { demo } from './sample'
 import { validLog } from './log'
+import { pauseTimer, validTime } from './workTime'
 
 interface Library extends DBSchema {
   books: { key: string; value: Book }
@@ -173,7 +174,7 @@ export function checkBook(b: Book) {
     )
       wrong()
   })
-  if (!validLog(b)) wrong()
+  if (!validLog(b) || !validTime(b.workTime)) wrong()
   for (const items of Object.values(b.ink)) {
     if (!Array.isArray(items)) wrong()
     for (const e of items)
@@ -190,7 +191,9 @@ export function checkBook(b: Book) {
 export async function backup(b: Book) {
   const { zipSync, strToU8 } = await import('fflate')
   const file = await fileFor(b.id)
-  const data: Record<string, Uint8Array> = { 'book.json': strToU8(JSON.stringify({ version: 1, book: b })) }
+  const book = structuredClone(b)
+  pauseTimer(book)
+  const data: Record<string, Uint8Array> = { 'book.json': strToU8(JSON.stringify({ version: 1, book })) }
   if (file) data.original = new Uint8Array(await file.arrayBuffer())
   const a = document.createElement('a')
   a.href = URL.createObjectURL(

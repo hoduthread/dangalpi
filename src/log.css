@@ -8,6 +8,91 @@
 .logButton:hover {
   background: var(--tint);
 }
+.logButton.timing {
+  width: auto;
+  background: var(--mint);
+  color: var(--green);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  padding: 0 9px;
+}
+.today {
+  background: var(--tint);
+  border-radius: 14px;
+  padding: 14px 18px 8px;
+}
+.timerFace,
+.todayStats > div {
+  display: grid;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.timerFace strong {
+  font-size: 26px;
+  letter-spacing: -0.03em;
+}
+.today .row {
+  gap: 6px;
+}
+.today .primary,
+.timerStop {
+  font-size: 14px;
+  min-height: 39px;
+  padding: 0 13px;
+  border-radius: 10px;
+}
+.timerStop {
+  background: white;
+  border: 1px solid var(--edge);
+}
+.todayStats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 12px 0;
+  margin-top: 10px;
+  border-block: 1px solid var(--edge);
+  text-align: center;
+  font-size: 17px;
+}
+.todayStats > div + div {
+  border-left: 1px solid var(--edge);
+}
+.today .link {
+  min-height: 34px;
+  gap: 2px;
+  font-weight: 650;
+}
+.today .spread:last-child {
+  margin-top: 4px;
+}
+@media (max-width: 480px) {
+  .today {
+    padding: 11px 10px 5px;
+  }
+  .timerFace strong {
+    font-size: 21px;
+  }
+  .today .primary,
+  .timerStop {
+    padding: 0 9px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .todayStats {
+    font-size: 15px;
+    grid-template-columns: 1fr 1fr 1.2fr;
+  }
+  .todayStats small {
+    font-size: 12px;
+  }
+  .logButton.timing {
+    padding: 0 5px;
+    gap: 3px;
+  }
+  .logButton.timing svg {
+    width: 15px;
+  }
+}
 .logTop b {
   font-size: 16px;
   overflow: hidden;
@@ -45,10 +130,27 @@
   opacity: 0.5;
 }
 .logList {
-  max-height: min(50dvh, 500px);
+  max-height: 460px;
+  min-height: min(150px, 30dvh);
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
+}
+.modal:has(.today) {
+  max-height: 90dvh;
+}
+@media (max-height: 660px) {
+  .modal:has(.today) {
+    max-height: none;
+  }
+  .logList {
+    max-height: 46dvh;
+  }
+}
+@media (max-width: 480px) {
+  .modal:has(.today) {
+    gap: 10px;
+  }
 }
 .logList h3 {
   position: sticky;

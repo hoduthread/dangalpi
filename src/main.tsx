@@ -10,7 +10,6 @@ import {
   FileText,
   FolderOpen,
   HardDrive,
-  History,
   ImagePlus,
   Pencil,
   Plus,
@@ -22,7 +21,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { RegionEditor, TextEditor } from './Editors'
-import { WorkLog } from './WorkLog'
+import { WorkLog, LogButton } from './WorkLog'
+import { pauseTimer } from './workTime'
 import { sectionChanged, track } from './log'
 import {
   countAt,
@@ -144,7 +144,14 @@ function App({ initial }: { initial: Book }) {
         if (key === serial.current) pending(false)
       })
   }
-  async function activate(next: Book, file?: Blob) {
+  async function activate(next: Book, file?: Blob, deleted = false) {
+    const prev = latest.current
+    if (!deleted && prev.id !== next.id && prev.workTime?.since !== undefined) {
+      const paused = structuredClone(prev)
+      pauseTimer(paused)
+      await save(paused)
+      replace(paused)
+    }
     const updated = { ...next, updated: Date.now() }
     await save(updated, file)
     serial.current++
@@ -509,7 +516,7 @@ function App({ initial }: { initial: Book }) {
                   run('도안을 정리하는 중…', async () => {
                     const other = (await library()).find((v) => v.id !== b.id)
                     await remove(b.id)
-                    await activate(other || demo())
+                    await activate(other || demo(), undefined, true)
                   })
                 }
               >
@@ -821,6 +828,10 @@ function App({ initial }: { initial: Book }) {
             <p>체크는 다시 누르면 지워져요. 코 마커로 멈춘 코를, 참고 고정으로 범례를 표시하세요.</p>
             <h3>작업 로그</h3>
             <p>
+              타이머를 시작하면 창을 닫아도 시간이 흐릅니다. 쉴 때는 일시정지를 누르세요. 다른 도안을 열면
+              자동으로 일시정지됩니다. 오늘의 요약에서 단수와 시간, 메모를 확인하고 복사할 수 있어요.
+            </p>
+            <p>
               단수 변경과 되돌림은 자동으로 기록돼요. 글을 덧붙이거나 날짜별 기록을 복사할 수 있어요. 기록을
               눌러 그때의 진행 상태로 돌아가도 필기와 메모는 유지됩니다.
             </p>
@@ -901,15 +912,7 @@ function App({ initial }: { initial: Book }) {
           <CheckCircle2 />
           {error || (saving ? '저장 중' : '기기에 저장됨')}
         </button>
-        <button
-          className="logButton"
-          aria-label="작업 로그"
-          title="작업 로그"
-          onClick={() => open({ name: 'log' })}
-        >
-          <History size={19} />
-          <span>작업 로그</span>
-        </button>
+        <LogButton b={b} open={() => open({ name: 'log' })} />
         <button
           className="swapLayout"
           title={panelLeft ? '작업 패널을 오른쪽으로 옮기기' : '작업 패널을 왼쪽으로 옮기기'}

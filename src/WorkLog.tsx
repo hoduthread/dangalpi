@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Check,
   ChevronRight,
@@ -6,25 +6,134 @@ import {
   History,
   NotebookPen,
   Pencil,
+  Play,
+  Pause,
+  Square,
+  Timer,
   Plus,
   RotateCcw,
   Trash2,
 } from 'lucide-react'
 import {
   canRestore,
+  finishTimer,
   logCount,
   logDay,
   logText,
   logTime,
+  position,
   previewProgress,
   restoreProgress,
+  todayText,
   workNote,
 } from './log'
+import {
+  clockTime,
+  dayStart,
+  duration,
+  elapsed,
+  pauseTimer,
+  rowsToday,
+  startTimer,
+  worked,
+} from './workTime'
 import type { Book } from './model'
 import { Icon, Modal, type Edit } from './ui'
 import './log.css'
 
-type View = 'list' | 'write' | 'copy' | 'restore' | 'delete'
+function useNow(running: boolean) {
+  const [, tick] = useState(0)
+  useEffect(() => {
+    const interval = window.setInterval(() => tick((n) => n + 1), running ? 1000 : 30000)
+    return () => window.clearInterval(interval)
+  }, [running])
+  return Date.now()
+}
+
+function Clock({ b }: { b: Book }) {
+  const running = b.workTime?.since !== undefined
+  const now = useNow(running)
+  return (
+    <>
+      {running ? <Timer /> : <Pause />}
+      <b>{clockTime(elapsed(b.workTime, now))}</b>
+    </>
+  )
+}
+
+export function LogButton({ b, open }: { b: Book; open: () => void }) {
+  const active = b.workTime?.elapsed !== undefined
+  return (
+    <button
+      className={'logButton' + (active ? ' timing' : '')}
+      aria-label="작업 로그"
+      title="작업 로그 및 타이머"
+      onClick={open}
+    >
+      {active ? (
+        <Clock b={b} />
+      ) : (
+        <>
+          <History size={19} />
+          <span>작업 로그</span>
+        </>
+      )}
+    </button>
+  )
+}
+
+function Today({ b, edit, summary }: { b: Book; edit: Edit; summary: () => void }) {
+  const work = b.workTime
+  const running = work?.since !== undefined,
+    active = work?.elapsed !== undefined
+  const now = useNow(running),
+    start = dayStart(now)
+  const count = logCount(position(b))
+  return (
+    <section className="today" aria-label="오늘의 작업량">
+      <div className="spread">
+        <div className="timerFace">
+          <small>{running ? '작업 중' : active ? '일시정지 중' : '작업 타이머'}</small>
+          <strong>{clockTime(elapsed(work, now))}</strong>
+        </div>
+        <div className="row">
+          <button className="primary" onClick={() => edit(running ? pauseTimer : startTimer)}>
+            {running ? <Pause size={16} /> : <Play size={16} />}
+            {running ? '일시정지' : active ? '재개' : '시작'}
+          </button>
+          {active && (
+            <button className="timerStop" onClick={() => edit(finishTimer)}>
+              <Square size={16} />
+              종료
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="todayStats">
+        <div>
+          <small>오늘 뜬 단수</small>
+          <b>{rowsToday(b.log ?? [], now)}단</b>
+        </div>
+        <div>
+          <small>현재 코 수</small>
+          <b>{count || '—'}</b>
+        </div>
+        <div>
+          <small>오늘 작업 시간</small>
+          <b>{clockTime(worked(work, now, start))}</b>
+        </div>
+      </div>
+      <div className="spread">
+        <small>누적 {duration(worked(work, now))}</small>
+        <button className="link" onClick={summary}>
+          오늘 요약 복사 <ChevronRight size={16} />
+        </button>
+      </div>
+    </section>
+  )
+}
+
+type View = 'list' | 'write' | 'copy' | 'restore' | 'delete' | 'summary'
 type Props = { b: Book; edit: Edit; close: () => void; restored: () => void }
 export function WorkLog({ b, edit, close, restored }: Props) {
   const [view, setView] = useState<View>('list')
@@ -104,18 +213,22 @@ export function WorkLog({ b, edit, close, restored }: Props) {
         </form>
       </Modal>
     )
-  if (view === 'copy')
+  if (view === 'copy' || view === 'summary')
     return (
-      <Modal key={view} title="텍스트 복사" close={back} wide>
+      <Modal key={view} title={view === 'summary' ? '오늘의 요약' : '텍스트 복사'} close={back} wide>
         <label>
           복사할 내용
           <textarea
             ref={preview}
             rows={10}
-            defaultValue={logText(
-              b.title,
-              matches.map(({ e }) => e),
-            )}
+            defaultValue={
+              view === 'summary'
+                ? draft
+                : logText(
+                    b.title,
+                    matches.map(({ e }) => e),
+                  )
+            }
           />
         </label>
         <small role="status">
@@ -176,7 +289,7 @@ export function WorkLog({ b, edit, close, restored }: Props) {
           <button
             className="primary"
             onClick={() => {
-              edit((v) => restoreProgress(v, entry))
+              edit((v) => restoreProgress(v, selected))
               restored()
             }}
           >
@@ -196,6 +309,14 @@ export function WorkLog({ b, edit, close, restored }: Props) {
           기록 남기기
         </button>
       </div>
+      <Today
+        b={b}
+        edit={edit}
+        summary={() => {
+          setDraft(todayText(b))
+          setView('summary')
+        }}
+      />
       <div className="logFilters">
         <select
           aria-label="기록 날짜"

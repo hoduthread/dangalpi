@@ -39,6 +39,7 @@ export type Piece = {
 }
 export type Book = {
   log?: import('./log').LogEntry[]
+  workTime?: import('./workTime').WorkTime
   id: string
   title: string
   kind: 'pdf' | 'image' | 'demo' | 'text'

@@ -37,6 +37,74 @@ test.beforeEach(async ({ page }) => {
   await page.goto('./')
   await ready(page)
 })
+test('timer tracks active time, persists on reload and prepares an editable daily summary', async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 360, height: 760 })
+  await p.clock.install({ time: new Date('2026-01-07T07:00:00Z') })
+  const log = button(p, '작업 로그')
+  await log.click()
+  await button(p, '시작').click()
+  await button(p, '닫기').click()
+  await p.clock.fastForward(60000)
+  await expect(log).toContainText('00:01:')
+  await button(p, '12단 완료').click()
+  await button(p, '13단 완료').click()
+  await button(p, '한 단 되돌리기').click()
+  await p.reload()
+  await ready(p)
+  await log.click()
+  await button(p, '일시정지').click()
+  const time = p.locator('.timerFace strong')
+  const paused = await time.innerText()
+  expect(paused).toMatch(/^00:01:/)
+  await p.clock.fastForward(600000)
+  await expect(time).toHaveText(paused)
+  await button(p, '재개').click()
+  await p.clock.fastForward(120000)
+  await button(p, '종료').click()
+  await expect(time).toHaveText('00:00:00')
+  await expect(p.locator('.logEntry').first()).toContainText('작업 종료 · 3분')
+  await expect(p.locator('.todayStats b')).toHaveText(['1단', '120코', /^00:03:/])
+  await button(p, '기록 남기기').click()
+  await p.getByLabel('작업 내용').fill('다음엔 소매부터!')
+  await button(p, '저장').click()
+  await button(p, '오늘 요약 복사').click()
+  const preview = p.getByLabel('복사할 내용')
+  const text = await preview.inputValue()
+  for (const line of [
+    '모스 스웨터',
+    '13단 뜰 차례',
+    '오늘 뜬 단수  1단',
+    '현재 코 수  120코',
+    '작업 시간  3분',
+    '다음엔 소매부터!',
+  ])
+    expect(text).toContain(line)
+  await preview.fill('짧은 요약')
+  await button(p, '목록으로').click()
+  await expect(p.locator('.logText')).toHaveText('다음엔 소매부터!')
+})
+test('changing projects pauses the previous timer and keeps daily totals separate', async ({ page: p }) => {
+  await p.clock.install()
+  const log = button(p, '작업 로그')
+  await log.click()
+  await button(p, '시작').click()
+  await button(p, '닫기').click()
+  await p.clock.fastForward(90000)
+  await p.getByLabel('도안 파일').setInputFiles('public/icon-512.png')
+  await expect(p.locator('.first')).toBeVisible()
+  await log.click()
+  await expect(p.locator('.todayStats b')).toHaveText(['0단', '—', '00:00:00'])
+  await button(p, '닫기').click()
+  await p.clock.fastForward(600000)
+  await button(p, '내 도안').click()
+  await p.locator('.libraryItem').filter({ hasText: '모스 스웨터' }).click()
+  await expect(button(p, '12단 완료')).toBeVisible()
+  await log.click()
+  await expect(button(p, '재개')).toBeVisible()
+  await expect(p.locator('.timerFace strong')).toHaveText(/^00:01:3/)
+})
 test('work log saves confirmed rows and restores across sections without losing notes or later entries', async ({
   page: p,
 }) => {
@@ -62,6 +130,7 @@ test('work log saves confirmed rows and restores across sections without losing 
   await ready(p)
   await openLog()
   await expect(rows).toHaveCount(7)
+  await expect(p.locator('.todayStats b').first()).toHaveText('3단')
   await expect(rows.first()).toContainText('소매 무늬')
   await expect(rows.filter({ hasText: '되돌림' })).toContainText('13단 뜰 차례')
   await expect(rows.filter({ hasText: '단수 변경' })).toContainText('24단 뜰 차례')
@@ -77,11 +146,14 @@ test('work log saves confirmed rows and restores across sections without losing 
   await expect(p.locator('.note')).toContainText('유지할 메모')
   await openLog()
   await expect(rows.first()).toContainText('시점 복원')
+  await expect(p.locator('.todayStats b').first()).toHaveText('1단')
   await expect(rows).toHaveCount(8)
   await rows.filter({ hasText: '1단 완료' }).click()
   await button(p, '이 시점으로 복원').click()
   await expect(button(p, '2단 완료')).toBeVisible()
   await expect(p.getByLabel('쪽 선택')).toHaveValue('1')
+  await openLog()
+  await expect(p.locator('.todayStats b').first()).toHaveText('3단')
 })
 test('work log accepts multiline text, filters and copies an editable preview on mobile', async ({
   page: p,
@@ -600,6 +672,9 @@ test('local book on mobile, add text project and piece', async ({ page: p }) => 
   expect(await p.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(390)
 })
 test('offline restart and backup round trip', async ({ page: p, context }, info) => {
+  await button(p, '작업 로그').click()
+  await button(p, '시작').click()
+  await button(p, '닫기').click()
   await button(p, '12단 완료').click()
   await p.evaluate(async () => {
     await navigator.serviceWorker.ready
@@ -619,6 +694,8 @@ test('offline restart and backup round trip', async ({ page: p, context }, info)
   expect((await read(p)).id).not.toBe('sample')
   await expect(button(p, '13단 완료')).toBeVisible()
   await button(p, '작업 로그').click()
+  await expect(button(p, '재개')).toBeVisible()
+  expect((await read(p)).workTime.elapsed).toBeGreaterThan(0)
   await expect(p.locator('.logEntry').first()).toContainText('12단 완료')
   await p.locator('.logEntry').filter({ hasText: '변경 전' }).click()
   await button(p, '이 시점으로 복원').click()
