@@ -38,6 +38,7 @@ export type Piece = {
   corrections: { step: number; row: number; manual: number; count: number }[]
 }
 export type Book = {
+  log?: import('./log').LogEntry[]
   id: string
   title: string
   kind: 'pdf' | 'image' | 'demo' | 'text'

@@ -1,6 +1,7 @@
 import { openDB, type DBSchema } from 'idb'
 import { makeBook, validateRegion, type Book, type Piece, type Box, type Stroke } from './model'
 import { demo } from './sample'
+import { validLog } from './log'
 
 interface Library extends DBSchema {
   books: { key: string; value: Book }
@@ -172,6 +173,7 @@ export function checkBook(b: Book) {
     )
       wrong()
   })
+  if (!validLog(b)) wrong()
   for (const items of Object.values(b.ink)) {
     if (!Array.isArray(items)) wrong()
     for (const e of items)

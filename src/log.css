@@ -1,0 +1,169 @@
+.logButton {
+  flex: none;
+  font-size: 14px;
+  min-height: 38px;
+  padding: 0 8px;
+  border-radius: 10px;
+}
+.logButton:hover {
+  background: var(--tint);
+}
+.logTop b {
+  font-size: 16px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.logTop .primary {
+  padding: 9px 13px;
+  flex: none;
+  min-height: 40px;
+  font-size: 14px;
+}
+.logFilters {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.modal .logFilters select {
+  width: auto;
+  min-width: 0;
+  flex: 1;
+  font-size: 14px;
+  padding: 7px;
+  min-height: 38px;
+}
+.logFilters button {
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  font-size: 14px;
+  padding: 0 10px;
+  min-height: 38px;
+  flex: none;
+}
+.logFilters button:disabled {
+  opacity: 0.5;
+}
+.logList {
+  max-height: min(50dvh, 500px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.logList h3 {
+  position: sticky;
+  top: 0;
+  padding: 9px 11px;
+  background: var(--tint);
+  color: #605d54;
+  border-radius: 8px;
+  font-size: 14px;
+  z-index: 1;
+}
+.logRow {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--edge);
+}
+.logEntry {
+  flex: 1;
+  min-width: 0;
+  padding: 13px 6px;
+  gap: 12px;
+  font-weight: 500;
+  text-align: left;
+  border-radius: 8px;
+}
+.logEntry:not(:disabled):hover {
+  background: #faf9f6;
+}
+.logEntry time {
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.logIcon {
+  display: grid;
+  place-items: center;
+  background: var(--mint);
+  color: var(--green);
+  border-radius: 50%;
+  width: 30px;
+  height: 30px;
+  flex: none;
+}
+.logIcon.written {
+  background: var(--pale);
+  color: var(--accent);
+}
+.logIcon svg {
+  width: 16px;
+  height: 16px;
+}
+.logBody {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.logBody em {
+  font-style: normal;
+  color: var(--green);
+  font-size: 14px;
+  margin-left: 4px;
+}
+.logText {
+  white-space: pre-wrap;
+  line-height: 1.55;
+  font-size: 14px;
+  max-height: 6.2em;
+  overflow: hidden;
+  color: var(--ink);
+}
+.logEmpty {
+  padding: 35px 12px;
+  display: grid;
+  text-align: center;
+  justify-items: center;
+  gap: 10px;
+}
+.logEmpty svg {
+  color: var(--accent);
+}
+.logList > .soft {
+  width: 100%;
+  margin-top: 8px;
+}
+@media (max-width: 1080px) {
+  .logButton {
+    padding: 0;
+    width: 34px;
+  }
+  .logButton span {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  .logFilters {
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .modal .logFilters select {
+    flex-basis: 100%;
+  }
+  .logFilters button {
+    flex: 1;
+    font-size: 13px;
+  }
+  .logEntry {
+    gap: 7px;
+    padding: 11px 2px;
+  }
+  .logIcon {
+    display: none;
+  }
+  .logButton {
+    width: 30px;
+  }
+}

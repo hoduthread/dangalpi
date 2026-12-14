@@ -19,6 +19,7 @@ export type Dialog =
         | 'jump'
         | 'delete'
         | 'guide'
+        | 'log'
     }
   | { name: 'region'; index: number; draft: Region; bands?: Point[]; preview?: string }
   | { name: 'advance'; keyboard: boolean }

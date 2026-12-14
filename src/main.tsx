@@ -10,6 +10,7 @@ import {
   FileText,
   FolderOpen,
   HardDrive,
+  History,
   ImagePlus,
   Pencil,
   Plus,
@@ -21,6 +22,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { RegionEditor, TextEditor } from './Editors'
+import { WorkLog } from './WorkLog'
+import { sectionChanged, track } from './log'
 import {
   countAt,
   current,
@@ -226,7 +229,18 @@ function App({ initial }: { initial: Book }) {
     })
   }
   function applyStep(action: 1 | 0 | -1) {
-    edit((v) => (v.kind === 'text' ? movePiece(v.pieces[v.active], action === 1) : move(v, action)))
+    edit((v) => {
+      const label = action === 1 ? advanceLabel(v)! : action === 0 ? '구간 종료' : '되돌림'
+      track(
+        v,
+        label,
+        () => {
+          if (v.kind === 'text') movePiece(v.pieces[v.active], action === 1)
+          else move(v, action)
+        },
+        action === 1,
+      )
+    })
   }
   function advance(action: 1 | 0 | -1, keyboard = false) {
     if (action === 1) {
@@ -291,6 +305,21 @@ function App({ initial }: { initial: Book }) {
   }
   function dialogUI(d: Dialog): ReactNode {
     switch (d.name) {
+      case 'log':
+        return (
+          <WorkLog
+            b={b}
+            edit={edit}
+            close={close}
+            restored={() => {
+              close()
+              expand(false)
+              changeTool('pan')
+              scroll((n) => n + 1)
+              notice('선택한 시점의 진행 상태로 돌아왔어요.')
+            }}
+          />
+        )
       case 'advance': {
         const stitches = stitchesAfterStep(b)
         return popup(
@@ -494,8 +523,8 @@ function App({ initial }: { initial: Book }) {
           '백업 및 복원',
           <>
             <p>
-              현재 도안 한 개와 진행 기록, 메모, 필기를 함께 저장합니다. 다른 기기에서는 이 파일을
-              불러오세요.
+              현재 도안 한 개와 작업 로그, 진행 기록, 메모, 필기를 함께 저장합니다. 다른 기기에서는 이
+              파일을 불러오세요.
             </p>
             <button className="primary" onClick={() => run('백업 만드는 중…', () => backup(b))}>
               <Download />
@@ -585,7 +614,17 @@ function App({ initial }: { initial: Book }) {
             save={(value) => {
               edit((v) => {
                 if (index < 0) v.regions.push(value)
-                else v.regions[index] = value
+                else {
+                  const prev = v.regions[index]
+                  if (
+                    prev.mode !== value.mode ||
+                    prev.first !== value.first ||
+                    prev.rows !== value.rows ||
+                    prev.times !== value.times
+                  )
+                    sectionChanged(v, index)
+                  v.regions[index] = value
+                }
                 if (v.index === (index < 0 ? v.regions.length - 1 : index)) v.page = value.page
               })
               close()
@@ -599,6 +638,7 @@ function App({ initial }: { initial: Book }) {
                 : () => {
                     edit((v) => {
                       v.regions.splice(index, 1)
+                      sectionChanged(v, index, true)
                       if (index < v.index) v.index--
                       v.page = current(v)?.page ?? v.page
                       v.focus = false
@@ -662,21 +702,23 @@ function App({ initial }: { initial: Book }) {
             onSubmit={(e) => {
               e.preventDefault()
               const x = Number(new FormData(e.currentTarget).get('value'))
-              edit((v) => {
-                if (measure) {
-                  const t = v.pieces[v.active]
-                  t.corrections = t.corrections.filter((c) => c.step !== step(t))
-                  t.corrections.push({
-                    step: step(t),
-                    row: t.completed_rows,
-                    manual: t.manual_done,
-                    count: x,
-                  })
-                } else {
-                  current(v)!.done = x - r!.first
-                  v.page = r!.page
-                }
-              })
+              edit((v) =>
+                track(v, measure ? '코 수 실측' : '단수 변경', () => {
+                  if (measure) {
+                    const t = v.pieces[v.active]
+                    t.corrections = t.corrections.filter((c) => c.step !== step(t))
+                    t.corrections.push({
+                      step: step(t),
+                      row: t.completed_rows,
+                      manual: t.manual_done,
+                      count: x,
+                    })
+                  } else {
+                    current(v)!.done = x - r!.first
+                    v.page = r!.page
+                  }
+                }),
+              )
               close()
               expand(false)
               scroll((i) => i + 1)
@@ -777,6 +819,11 @@ function App({ initial }: { initial: Book }) {
               초록줄이 생깁니다. 책갈피 도구를 다시 선택하면 다른 줄로 옮기거나 지울 수 있어요.
             </p>
             <p>체크는 다시 누르면 지워져요. 코 마커로 멈춘 코를, 참고 고정으로 범례를 표시하세요.</p>
+            <h3>작업 로그</h3>
+            <p>
+              단수 변경과 되돌림은 자동으로 기록돼요. 글을 덧붙이거나 날짜별 기록을 복사할 수 있어요. 기록을
+              눌러 그때의 진행 상태로 돌아가도 필기와 메모는 유지됩니다.
+            </p>
             <h3>단 이동</h3>
             <p>
               기본 설정에서는 Space를 누르면 완료할 단과 그 단을 다 떴을 때의 예상 코 수가 표시됩니다.
@@ -853,6 +900,15 @@ function App({ initial }: { initial: Book }) {
         >
           <CheckCircle2 />
           {error || (saving ? '저장 중' : '기기에 저장됨')}
+        </button>
+        <button
+          className="logButton"
+          aria-label="작업 로그"
+          title="작업 로그"
+          onClick={() => open({ name: 'log' })}
+        >
+          <History size={19} />
+          <span>작업 로그</span>
         </button>
         <button
           className="swapLayout"
