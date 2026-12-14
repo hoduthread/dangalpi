@@ -72,11 +72,25 @@ function dist([x, y]: Point, [a, b]: Point, [c, d]: Point, ratio: number) {
   const t = clamp((px * dx + py * dy) / (dx * dx + dy * dy || 1), 0, 1)
   return Math.hypot(px - t * dx, py - t * dy)
 }
-function erase(items: Stroke[], p: Point, radius: number, ratio: number) {
-  return items.filter((s) => {
-    if (s.tool === 'highlight') return !inside(p, box(s.pts[0], s.pts.at(-1)!))
-    return !s.pts.some((v, i) => dist(p, v, s.pts[i + 1] || v, ratio) < radius + s.width)
+function erase(items: Stroke[], p: Point, radius: number, ratio: number, clip: Box) {
+  const remaining = items.filter((s) => {
+    if (s.tool === 'highlight') {
+      const [x, y, w, h] = box(s.pts[0], s.pts.at(-1)!)
+      // In focus mode, only the visible part of a highlight can be touched.
+      const left = Math.max(x, clip[0]),
+        right = Math.min(x + w, clip[0] + clip[2])
+      const top = Math.max(y, clip[1]),
+        bottom = Math.min(y + h, clip[1] + clip[3])
+      if (right <= left || bottom <= top) return true
+      const dx = p[0] - clamp(p[0], left, right)
+      const dy = p[1] - clamp(p[1], top, bottom)
+      return Math.hypot(dx, dy * ratio) > radius
+    }
+    // Checks store a radius, pen strokes store the full line width.
+    const reach = radius + (s.tool === 'check' ? s.width : s.width / 2)
+    return !s.pts.some((v, i) => dist(p, v, s.pts[i + 1] || v, ratio) <= reach)
   })
+  return remaining.length === items.length ? items : remaining
 }
 function Marks({ items, ratio }: { items: Stroke[]; ratio: number }) {
   return (
@@ -182,6 +196,8 @@ export function Reader(props: Props) {
   const { canvas, error } = useCanvas(b, b.page)
   const [color, setColor] = useState(0),
     [weight, setWeight] = useState(1)
+  const eraserRadius = [5, 10, 18][weight]
+  const eraserCursor = useRef<HTMLDivElement>(null)
   const [markerHeight, setMarkerHeight] = useState(1)
   const [preview, setPreview] = useState<Stroke[]>(),
     [selection, setSelection] = useState<Box>()
@@ -214,7 +230,9 @@ export function Reader(props: Props) {
     height = width * ratio
   const pagePoint = (event: PointerEvent): Point => {
     const p = page.current!.getBoundingClientRect()
-    return [clamp((event.clientX - p.x) / p.width, 0, 1), clamp((event.clientY - p.y) / p.height, 0, 1)]
+    const x = (event.clientX - p.x) / p.width,
+      y = (event.clientY - p.y) / p.height
+    return tool === 'eraser' ? [x, y] : [clamp(x, 0, 1), clamp(y, 0, 1)]
   }
   const zoomAnchor = useRef<Point | undefined>(undefined)
   const beforeFocus = useRef<{ page: number; left: number; top: number } | null>(null)
@@ -369,12 +387,22 @@ export function Reader(props: Props) {
     const [a, b] = [...pointers.current.values()]
     return Math.hypot(a[0] - b[0], a[1] - b[1])
   }
+  function showEraser(e: PointerEvent) {
+    const cursor = eraserCursor.current
+    if (!cursor || pointers.current.size > 1 || (e.pointerType === 'touch' && !drag.current)) return
+    cursor.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0) translate(-50%, -50%)`
+    cursor.hidden = false
+  }
+  function hideEraser() {
+    if (eraserCursor.current) eraserCursor.current.hidden = true
+  }
   function start(e: PointerEvent) {
     if (!canvas || !page.current) return
     e.currentTarget.setPointerCapture(e.pointerId)
     const at: Point = [e.clientX, e.clientY]
     pointers.current.set(e.pointerId, at)
     if (pointers.current.size > 1) {
+      hideEraser()
       clearDrag()
       pinch.current = distance() / percent
       return
@@ -400,6 +428,7 @@ export function Reader(props: Props) {
       items: inks,
       markerRow: action === 'highlight' ? (markedRow(b, p) ?? nearbyRow(canvas, p)) : undefined,
     }
+    if (action === 'eraser') showEraser(e)
     if (['pen', 'check', 'eraser', 'highlight'].includes(action)) paint(drag.current, p)
   }
   function paint(d: Drag, p: Point) {
@@ -420,8 +449,9 @@ export function Reader(props: Props) {
         d.items = erase(
           d.items,
           [last[0] + ((p[0] - last[0]) * i) / n, last[1] + ((p[1] - last[1]) * i) / n],
-          [5, 10, 18][weight] / width,
+          eraserRadius / width,
           ratio,
+          clip,
         )
       d.pts.push(p)
     } else {
@@ -449,6 +479,7 @@ export function Reader(props: Props) {
     setPreview(d.items)
   }
   function motion(e: PointerEvent) {
+    showEraser(e)
     if (!pointers.current.has(e.pointerId)) return
     pointers.current.set(e.pointerId, [e.clientX, e.clientY])
     if (pointers.current.size === 2 && pinch.current) {
@@ -465,6 +496,7 @@ export function Reader(props: Props) {
     else if (['pen', 'highlight', 'eraser'].includes(d.action)) paint(d, p)
   }
   function end(e: PointerEvent) {
+    if (e.pointerType === 'touch') hideEraser()
     pointers.current.delete(e.pointerId)
     const d = drag.current
     if (!d || d.id !== e.pointerId || !canvas) return
@@ -528,7 +560,7 @@ export function Reader(props: Props) {
     if (t === 'stitch') edit((d) => (d.stitch = true))
     setTool(t === tool ? 'pan' : t)
   }
-  const clip = strip ?? [0, 0, 1, 1]
+  const clip: Box = strip ?? [0, 0, 1, 1]
   return (
     <section className="workspace">
       <div className="readerBar spread">
@@ -626,10 +658,13 @@ export function Reader(props: Props) {
                   ref={page}
                   style={{ width, height, top: -clip[1] * height, left: -clip[0] * width }}
                   onContextMenu={(e) => e.preventDefault()}
+                  onPointerEnter={showEraser}
+                  onPointerLeave={hideEraser}
                   onPointerDown={start}
                   onPointerMove={motion}
                   onPointerUp={end}
                   onPointerCancel={(e) => {
+                    hideEraser()
                     pointers.current.delete(e.pointerId)
                     clearDrag()
                   }}
@@ -657,6 +692,15 @@ export function Reader(props: Props) {
                     </>
                   )}
                   {selection && <div className="selection" style={rect(selection)} />}
+                  {tool === 'eraser' && (
+                    <div
+                      ref={eraserCursor}
+                      className="eraserCursor"
+                      aria-hidden="true"
+                      hidden
+                      style={{ width: eraserRadius * 2, height: eraserRadius * 2 }}
+                    />
+                  )}
                   {tool === 'select' &&
                     b.regions
                       .filter((v) => v.page === b.page)

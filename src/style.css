@@ -391,6 +391,19 @@ main {
 .page.pan:active {
   cursor: grabbing;
 }
+.page.eraser:has(.eraserCursor:not([hidden])) {
+  cursor: none;
+}
+.page > .eraserCursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  border-radius: 50%;
+  border: 1px solid #91371e;
+  background: #ff824322;
+  box-shadow: 0 0 0 1px white;
+}
 .page > *,
 .image,
 .image canvas,

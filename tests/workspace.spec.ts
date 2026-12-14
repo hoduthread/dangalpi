@@ -69,6 +69,67 @@ test('original and focus keep independent zoom through toggles, reset, reload an
   await expect(label).toHaveText('150%')
   expect(await read(p)).toMatchObject({ zoom: 150, focusZoom: 110, focus: false })
 })
+test('eraser cursor follows the pointer and matches the contact area at each size', async ({ page: p }) => {
+  await button(p, '형광펜').click()
+  await drag(p, 0.28, 0.53, 0.5, 0.53)
+  await button(p, '지우개').click()
+  const ring = p.locator('.eraserCursor')
+  const mark = p.locator('.marks rect')
+  const weight = p.getByLabel('굵기')
+  await expect(ring).toBeHidden()
+  for (const [size, radius] of [
+    ['보통', 10],
+    ['가늘게', 5],
+    ['굵게', 18],
+  ] as const) {
+    if (size === '굵게') await button(p, '확대').click()
+    await weight.selectOption({ label: size })
+    const m = (await mark.boundingBox())!
+    const x = Math.round(m.x + m.width + radius)
+    const y = Math.round(m.y + m.height / 2)
+    await p.mouse.move(x + 2, y)
+    await expect(p.locator('.page')).toHaveCSS('cursor', 'none')
+    await expect(ring).toHaveCSS('pointer-events', 'none')
+    expect(await ring.boundingBox()).toEqual({
+      x: x + 2 - radius,
+      y: y - radius,
+      width: radius * 2,
+      height: radius * 2,
+    })
+    await p.mouse.down()
+    await expect(mark).toHaveCount(1)
+    await p.mouse.move(x - 2, y)
+    await expect(mark).toHaveCount(0)
+    expect((await ring.boundingBox())!.x).toBe(x - 2 - radius)
+    await p.mouse.up()
+    await expect(ring).toBeVisible()
+    await button(p, '필기 취소').click()
+    await expect(ring).toBeHidden()
+    await expect(mark).toHaveCount(1)
+  }
+  await button(p, '펜').click()
+  await expect(ring).toHaveCount(0)
+  await expect(p.locator('.page')).toHaveCSS('cursor', 'crosshair')
+})
+test('a wide eraser in single-row focus preserves the hidden adjacent highlight', async ({ page: p }) => {
+  await button(p, '형광펜').click()
+  const row = (await p.getByTestId('active-row').boundingBox())!
+  const x = row.x + row.width / 2
+  await p.mouse.click(x, row.y - row.height / 2)
+  await p.mouse.click(x, row.y + row.height / 2)
+  const marks = p.locator('.marks rect')
+  await expect(marks).toHaveCount(2)
+  await button(p, '집중 모드').click()
+  await button(p, '1줄').click()
+  await button(p, '지우개').click()
+  await p.getByLabel('굵기').selectOption({ label: '굵게' })
+  const frame = (await p.locator('.crop').boundingBox())!
+  const above = (await marks.first().boundingBox())!
+  expect(above.y + above.height).toBeCloseTo(frame.y, 1)
+  await p.mouse.click(frame.x + frame.width / 2, frame.y + 3)
+  await expect(marks).toHaveCount(1)
+  expect((await marks.first().boundingBox())!.y).toBeCloseTo(above.y, 1)
+})
 test('horizontal highlighter: height, row alignment, undo, zoom and reload', async ({ page: p }) => {
   await button(p, '형광펜').click()
   const value = button(p, '형광펜 높이 초기화')
@@ -138,7 +199,6 @@ test('phone: a single tap on a stitch and a touch swipe in focus mode', async ({
     })
     timestamp += 0.1
   }
-  await cdp.detach()
   await expect.poll(async () => (await read(p)).ink[0]?.length).toBe(2)
   await expect(marks).toHaveCount(2)
   const swipe = (await marks.last().boundingBox())!
@@ -146,7 +206,14 @@ test('phone: a single tap on a stitch and a touch swipe in focus mode', async ({
   expect(swipe.width).toBeGreaterThan(160)
   await button(p, '지우개').tap()
   await expect(button(p, '지우개')).toHaveAttribute('aria-pressed', 'true')
-  await p.touchscreen.tap(swipe.x + swipe.width / 2, swipe.y + swipe.height / 2)
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x: swipe.x + swipe.width / 2, y: swipe.y + swipe.height / 2 }],
+  })
+  await expect(p.locator('.eraserCursor')).toBeVisible()
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await expect(p.locator('.eraserCursor')).toBeHidden()
+  await cdp.detach()
   await expect(marks).toHaveCount(1)
   await expect(button(p, '12단 완료')).toBeVisible()
   await touch.close()
