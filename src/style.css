@@ -517,6 +517,14 @@ main {
   padding-left: 15px;
   font-size: 14px;
 }
+.clearBookmark {
+  margin-left: 10px;
+  padding: 0 10px;
+  height: 36px;
+  border-radius: 9px;
+  background: var(--pale);
+  color: #a13420;
+}
 .palette {
   gap: 9px;
   padding: 4px 8px 4px 14px;
@@ -1621,7 +1629,9 @@ footer .primary {
     border-radius: 12px;
   }
   .toolbox .ico {
-    width: clamp(31px, 9.4vw, 42px);
+    width: 42px;
+    flex-shrink: 1;
+    min-width: 26px;
     height: 39px;
   }
   .toolbox .split {

@@ -1,5 +1,6 @@
 import {
-  Bookmark,
+  BookmarkCheck,
+  BookmarkPlus,
   ChevronLeft,
   ChevronRight,
   CircleCheck,
@@ -33,6 +34,7 @@ import {
   markerPoints,
   readingBand,
   region,
+  removeBookmark,
   sizes,
   type Box,
   type Point,
@@ -41,7 +43,8 @@ import {
 import { detect, nearbyRow, useCanvas } from './render'
 import { Icon, type Base } from './ui'
 const tools = {
-  pan: ['이동 · 책갈피', Hand],
+  pan: ['이동', Hand],
+  bookmark: ['책갈피', BookmarkPlus],
   select: ['구간 지정', Scan],
   stitch: ['코 마커', Columns2],
   highlight: ['형광펜', Highlighter],
@@ -411,7 +414,7 @@ export function Reader(props: Props) {
       view = scroll.current!
     let action: Action = e.button > 0 ? 'pan' : tool
     if (
-      (tool === 'pan' || tool === 'stitch') &&
+      action === 'stitch' &&
       guide &&
       b.stitch &&
       Math.abs(p[0] - guide.x) * width < 10 &&
@@ -490,6 +493,9 @@ export function Reader(props: Props) {
     const d = drag.current
     if (!d || d.id !== e.pointerId) return
     const p = pagePoint(e)
+    // Let users scroll to find a line without placing a bookmark on release.
+    if (d.action === 'bookmark' && Math.hypot(e.clientX - d.at[0], e.clientY - d.at[1]) >= 5)
+      d.action = 'pan'
     if (d.action === 'pan')
       scroll.current!.scrollTo(d.scroll[0] + d.at[0] - e.clientX, d.scroll[1] + d.at[1] - e.clientY)
     else if (['select', 'reference'].includes(d.action)) setSelection(box(d.start, p))
@@ -532,7 +538,10 @@ export function Reader(props: Props) {
       edit((v) => {
         v.pin!.x = p[0]
       })
-    } else if ((tap && e.button === 0) || d.action === 'stitch') {
+    } else if (d.action === 'pan') {
+      if (tool === 'pan' && tap && e.button === 0 && here?.mode === 4 && inside(p, here.rect))
+        edit((v) => (v.regions[v.index].cursor = locate(here, p[1])))
+    } else if ((d.action === 'bookmark' && tap) || d.action === 'stitch') {
       const inGrid = here && inside(p, here.rect)
       const pair =
         !inGrid && detect(canvas, [0, 0, 1, 1]).find(([a, z]) => p[1] >= a && p[1] <= z && z - a < 0.05)
@@ -545,11 +554,18 @@ export function Reader(props: Props) {
       edit((v) => {
         v.pin = { page: v.page, x: p[0], rect: target }
         if (inGrid && here.mode === 4) v.regions[v.index].cursor = i
-        if (d.action === 'stitch') v.stitch = true
+        v.stitch = d.action === 'stitch'
       })
+      if (d.action === 'bookmark') setTool('pan')
     }
   }
   const drawing = ['highlight', 'pen', 'check', 'eraser'].includes(tool)
+  const hints: Partial<Record<Tool, string>> = {
+    bookmark: b.pin ? '옮길 줄을 누르세요' : '책갈피를 놓을 줄을 누르세요',
+    stitch: '멈춘 코를 누르세요',
+    select: '읽을 구간을 드래그하세요',
+    reference: '참고할 영역을 드래그하세요',
+  }
   const choose = (t: Tool) => {
     if (t === 'stitch' && b.stitch) {
       edit((d) => (d.stitch = false))
@@ -607,8 +623,11 @@ export function Reader(props: Props) {
           {b.pin && (
             <Icon
               label="책갈피 관리"
-              icon={Bookmark}
-              onClick={() => open({ name: 'guide' })}
+              icon={BookmarkCheck}
+              onClick={() => {
+                if (tool === 'bookmark') setTool('pan')
+                open({ name: 'guide' })
+              }}
               aria-pressed={!!guide}
             />
           )}
@@ -626,7 +645,7 @@ export function Reader(props: Props) {
             aria-label={focus ? '원문 보기' : '집중 모드'}
             onClick={() => {
               if (!r && !b.pin) {
-                notice('먼저 구간을 지정하거나 도안을 눌러 책갈피를 놓으세요.')
+                notice('먼저 구간을 지정하거나 책갈피 도구로 읽을 줄을 표시하세요.')
                 return
               }
               const view = scroll.current
@@ -712,12 +731,12 @@ export function Reader(props: Props) {
         </div>
         {!canvas && <div className="loading">{error || '도안을 여는 중…'}</div>}
         <div className="toolbox">
-          {(Object.keys(tools) as Tool[]).map((t, i) => (
+          {(Object.keys(tools) as Tool[]).map((t) => (
             <Icon
               key={t}
               icon={tools[t][1]}
               label={tools[t][0]}
-              className={i === 3 || i === 7 ? 'split' : ''}
+              className={t === 'highlight' || t === 'reference' ? 'split' : ''}
               aria-pressed={tool === t || (t === 'stitch' && b.stitch)}
               onClick={() => choose(t)}
             />
@@ -785,13 +804,21 @@ export function Reader(props: Props) {
             <Icon label="필기 끝" icon={X} onClick={() => setTool('pan')} />
           </div>
         )}
-        {['select', 'reference', 'stitch'].includes(tool) && (
+        {hints[tool] && (
           <div className="floatHint row">
-            {tool === 'stitch'
-              ? '멈춘 코를 누르세요'
-              : tool === 'select'
-                ? '읽을 구간을 드래그하세요'
-                : '참고할 영역을 드래그하세요'}
+            {hints[tool]}
+            {tool === 'bookmark' && b.pin && (
+              <button
+                className="clearBookmark"
+                aria-label="책갈피 지우기"
+                onClick={() => {
+                  edit(removeBookmark)
+                  setTool('pan')
+                }}
+              >
+                지우기
+              </button>
+            )}
             <Icon label="도구 닫기" icon={X} onClick={() => setTool('pan')} />
           </div>
         )}

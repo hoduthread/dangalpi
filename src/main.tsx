@@ -29,6 +29,7 @@ import {
   movePiece,
   openEnd,
   region,
+  removeBookmark,
   step,
   type Book,
 } from './model'
@@ -643,10 +644,8 @@ function App({ initial }: { initial: Book }) {
             <button
               className="danger"
               onClick={() => {
-                edit((v) => {
-                  delete v.pin
-                  v.stitch = false
-                })
+                edit(removeBookmark)
+                changeTool('pan')
                 close()
               }}
             >
@@ -675,9 +674,10 @@ function App({ initial }: { initial: Book }) {
               조절하고 숫자를 누르면 1줄로 돌아갑니다.
             </p>
             <p>
-              손 도구로 도안을 눌러 책갈피를 놓고 드래그로 이동합니다. 두 손가락으로 확대하세요. 체크는 다시
-              누르면 지워져요. 코 마커로 멈춘 코를, 참고 고정으로 범례를 표시하세요.
+              손 도구로 도안을 드래그하고 두 손가락으로 확대하세요. 책갈피 도구를 선택하고 읽던 줄을 누르면
+              초록줄이 생깁니다. 책갈피 도구를 다시 선택하면 다른 줄로 옮기거나 지울 수 있어요.
             </p>
+            <p>체크는 다시 누르면 지워져요. 코 마커로 멈춘 코를, 참고 고정으로 범례를 표시하세요.</p>
             <h3>단 이동</h3>
             <p>
               현재 단 숫자로 이동하고 Space로 완료, Backspace로 되돌립니다. 필기는 Ctrl + Z / Y를

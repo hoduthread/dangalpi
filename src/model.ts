@@ -102,6 +102,11 @@ export function region(page: number, rect: Box, title: string, rows = 1, mode = 
   }
 }
 export const current = (b: Book): Region | undefined => b.regions[b.index]
+export function removeBookmark(b: Book) {
+  delete b.pin
+  b.stitch = false
+  if (current(b)?.page !== b.page) b.focus = false
+}
 export const openEnd = (r: Region) => [3, 4].includes(r.mode)
 export const limit = (r: Region) => r.rows * r.times
 // Earlier versions could encode "every row" as a finite task covering exactly

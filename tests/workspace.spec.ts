@@ -69,6 +69,65 @@ test('original and focus keep independent zoom through toggles, reset, reload an
   await expect(label).toHaveText('150%')
   expect(await read(p)).toMatchObject({ zoom: 150, focusZoom: 110, focus: false })
 })
+test('bookmarks require an explicit tap, return to pan and can be moved or cleared', async ({
+  page: p,
+}) => {
+  const pin = p.locator('.page .pin')
+  const bookmark = button(p, '책갈피')
+  const hand = button(p, '이동')
+  const row = (await p.getByTestId('active-row').boundingBox())!
+  const x = row.x + row.width / 2
+  const y = row.y + row.height / 2
+  await p.mouse.click(x, y)
+  await expect(pin).toHaveCount(0)
+  await bookmark.click()
+  await p.mouse.move(x, y)
+  await p.mouse.down()
+  await p.mouse.move(x + 40, y)
+  await p.mouse.move(x, y)
+  await p.mouse.up()
+  await expect(pin).toHaveCount(0)
+  await expect(bookmark).toHaveAttribute('aria-pressed', 'true')
+  await p.mouse.click(x, y)
+  await expect(hand).toHaveAttribute('aria-pressed', 'true')
+  await expect(pin).toBeVisible()
+  const first = await pin.boundingBox()
+  await p.mouse.click(x + 20, y + row.height)
+  expect(await pin.boundingBox()).toEqual(first)
+  await bookmark.click()
+  await p.mouse.click(x, y + row.height)
+  expect((await pin.boundingBox())!.y).toBeGreaterThan(first!.y)
+  await expect(p.locator('.saveStatus')).toHaveText('기기에 저장됨')
+  await p.reload()
+  await ready(p)
+  await expect(pin).toBeVisible()
+  await bookmark.click()
+  await button(p, '책갈피 지우기').click()
+  await expect(pin).toHaveCount(0)
+  await expect(hand).toHaveAttribute('aria-pressed', 'true')
+  await expect(button(p, '책갈피 관리')).toHaveCount(0)
+  await expect(button(p, '12단 완료')).toBeVisible()
+})
+test('clearing the only bookmark exits focus until it is explicitly selected again', async ({
+  page: p,
+}) => {
+  await p.getByLabel('도안 파일').setInputFiles('public/icon-512.png')
+  await expect(p.locator('.first')).toBeVisible()
+  await ready(p)
+  const place = async () => {
+    await button(p, '책갈피').click()
+    await p.locator('.page').click({ position: { x: 220, y: 260 } })
+    await expect(p.locator('.pin')).toBeVisible()
+  }
+  await place()
+  await button(p, '집중 모드').click()
+  await expect(button(p, '원문 보기')).toBeVisible()
+  await button(p, '책갈피').click()
+  await button(p, '책갈피 지우기').click()
+  await expect(button(p, '집중 모드')).toBeVisible()
+  await place()
+  await expect(button(p, '집중 모드')).toBeVisible()
+})
 test('eraser cursor follows the pointer and matches the contact area at each size', async ({ page: p }) => {
   await button(p, '형광펜').click()
   await drag(p, 0.28, 0.53, 0.5, 0.53)
@@ -370,10 +429,23 @@ test('touch layout: row button stays under thumb and toggles panel', async ({ br
   await button(p, '작업 패널 열기').tap()
   await expect(p.getByText('구간 목록')).toBeVisible()
   await button(p, '작업 패널 접기').tap()
-  await button(p, '코 마커').tap()
   const row = (await p.getByTestId('active-row').boundingBox())!
   await p.touchscreen.tap(row.x + 50, row.y + 4)
+  await expect(p.locator('.pin')).toHaveCount(0)
+  await button(p, '책갈피').tap()
+  await p.touchscreen.tap(row.x + 50, row.y + 4)
+  await expect(p.locator('.pin')).toBeVisible()
+  await expect(button(p, '이동')).toHaveAttribute('aria-pressed', 'true')
+  await button(p, '책갈피 관리').tap()
+  await button(p, '책갈피 지우기').tap()
+  await expect(p.locator('.pin')).toHaveCount(0)
+  await button(p, '코 마커').tap()
+  await p.touchscreen.tap(row.x + 50, row.y + 4)
   await expect(p.locator('.column')).toBeVisible()
+  for (const width of [390, 320]) {
+    await p.setViewportSize({ width, height: 844 })
+    await expect.poll(() => p.locator('.toolbox').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+  }
   await touch.close()
 })
 test('edit repeated actions and step across section boundary', async ({ page: p }) => {
