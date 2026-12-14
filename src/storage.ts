@@ -1,5 +1,13 @@
 import { openDB, type DBSchema } from 'idb'
-import { makeBook, validateRegion, type Book, type Piece, type Box, type Stroke } from './model'
+import {
+  counterUnits,
+  makeBook,
+  validateRegion,
+  type Book,
+  type Piece,
+  type Box,
+  type Stroke,
+} from './model'
 import { demo } from './sample'
 import { validLog } from './log'
 import { pauseTimer, validTime } from './workTime'
@@ -141,6 +149,26 @@ export function checkBook(b: Book) {
   )
     wrong()
   if (b.kind === 'text' && !b.pieces[b.active]) wrong()
+  if (b.independent !== undefined) {
+    const ids = new Set<string>()
+    if (!Array.isArray(b.independent)) wrong()
+    for (const c of b.independent) {
+      if (
+        !c ||
+        typeof c.id !== 'string' ||
+        !c.id ||
+        ids.has(c.id) ||
+        typeof c.name !== 'string' ||
+        !c.name.trim() ||
+        !counterUnits.includes(c.unit) ||
+        !Number.isSafeInteger(c.value) ||
+        c.value < 0
+      )
+        wrong()
+      ids.add(c.id)
+    }
+    if (b.selectedCounter !== undefined && !ids.has(b.selectedCounter)) wrong()
+  }
   for (const p of b.pieces) {
     if (
       !p.name.trim() ||

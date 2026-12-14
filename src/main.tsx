@@ -21,6 +21,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { RegionEditor, TextEditor } from './Editors'
+import { CounterEditor } from './Counters'
 import { WorkLog, LogButton } from './WorkLog'
 import { pauseTimer } from './workTime'
 import { sectionChanged, track } from './log'
@@ -106,6 +107,7 @@ function App({ initial }: { initial: Book }) {
   }, [])
   function toggleLock() {
     if (!locked) {
+      workspace.current?.querySelector('.progressPane')?.scrollTo(0, 0)
       expand(false)
       changeTool('pan')
     }
@@ -338,6 +340,8 @@ function App({ initial }: { initial: Book }) {
   }
   function dialogUI(d: Dialog): ReactNode {
     switch (d.name) {
+      case 'counter':
+        return <CounterEditor b={b} edit={edit} id={d.id} close={close} />
       case 'log':
         return (
           <WorkLog
@@ -861,6 +865,12 @@ function App({ initial }: { initial: Book }) {
               초록줄이 생깁니다. 책갈피 도구를 다시 선택하면 다른 줄로 옮기거나 지울 수 있어요.
             </p>
             <p>체크는 다시 누르면 지워져요. 코 마커로 멈춘 코를, 참고 고정으로 범례를 표시하세요.</p>
+            <h3>독립 카운터</h3>
+            <p>
+              작업 패널에서 독립 카운터를 추가하고 이름과 단위(단·코·회)를 정하세요. ＋와 −로 따로 세고,
+              이름이나 숫자를 누르면 수정하거나 초기화할 수 있어요. 단을 되돌리거나 작업 로그를 복원해도 이
+              숫자는 유지됩니다.
+            </p>
             <h3>작업 로그</h3>
             <p>
               타이머를 시작하면 창을 닫아도 시간이 흐릅니다. 쉴 때는 일시정지를 누르세요. 다른 도안을 열면

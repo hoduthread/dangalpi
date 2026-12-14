@@ -34,6 +34,7 @@ import {
   total,
 } from './model'
 import { type Base, Icon } from './ui'
+import { Counters } from './Counters'
 type Props = Base & {
   locked: boolean
   advance: (action: 1 | 0 | -1) => void
@@ -338,6 +339,7 @@ export function Progress(props: Props) {
           </div>
         )}
       </div>
+      <Counters key={b.id} b={b} open={open} edit={edit} locked={locked} />
       <div className="detail" inert={locked}>
         {p ? (
           <div className="sections">

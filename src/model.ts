@@ -37,7 +37,16 @@ export type Piece = {
   notes: string
   corrections: { step: number; row: number; manual: number; count: number }[]
 }
+export const counterUnits = ['단', '코', '회'] as const
+export type IndependentCounter = {
+  id: string
+  name: string
+  value: number
+  unit: (typeof counterUnits)[number]
+}
 export type Book = {
+  independent?: IndependentCounter[]
+  selectedCounter?: string
   log?: import('./log').LogEntry[]
   workTime?: import('./workTime').WorkTime
   id: string
