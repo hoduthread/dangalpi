@@ -40,7 +40,7 @@ import {
   stitchesAfterStep,
   type Book,
 } from './model'
-import { advanceLabel, Progress, TextReader } from './Progress'
+import { advanceLabel, Progress, TextReader, WorkManager } from './Progress'
 import { Reader, type Tool } from './Reader'
 import { ScreenTools } from './ScreenTools'
 import { inspect } from './render'
@@ -92,8 +92,7 @@ function App({ initial }: { initial: Book }) {
     [saving, pending] = useState(false)
   const [books, list] = useState<Book[]>([]),
     [legacy, loadLegacy] = useState<Legacy>()
-  const [expanded, expand] = useState(false),
-    [follow, scroll] = useState(0),
+  const [follow, scroll] = useState(0),
     [pinJump, jumpPin] = useState(0)
   const timer = useRef(0),
     serial = useRef(0)
@@ -109,7 +108,6 @@ function App({ initial }: { initial: Book }) {
   function toggleLock() {
     if (!locked) {
       workspace.current?.querySelector('.progressPane')?.scrollTo(0, 0)
-      expand(false)
       changeTool('pan')
     }
     setLocked(!locked)
@@ -181,7 +179,6 @@ function App({ initial }: { initial: Book }) {
     fail('')
     replace(updated)
     setTool('pan')
-    expand(false)
     retouch(undefined)
     close()
     scroll(0)
@@ -248,7 +245,6 @@ function App({ initial }: { initial: Book }) {
   }
   function select(index?: number) {
     close()
-    expand(false)
     retouch(index)
     setTool('select')
     edit((v) => {
@@ -293,7 +289,6 @@ function App({ initial }: { initial: Book }) {
   function go() {
     if (r) edit((v) => (v.page = r.page))
     scroll((n) => n + 1)
-    expand(false)
   }
   useEffect(() => {
     const keyboard = (e: KeyboardEvent) => {
@@ -327,8 +322,6 @@ function App({ initial }: { initial: Book }) {
     advance,
     select: () => select(),
     go,
-    expanded,
-    expand: () => expand(!expanded),
   }
   const add = () => open({ name: 'add' })
   const libraryOpen = () => open({ name: 'library' })
@@ -341,13 +334,27 @@ function App({ initial }: { initial: Book }) {
   }
   function dialogUI(d: Dialog): ReactNode {
     switch (d.name) {
+      case 'manage':
+        return (
+          <WorkManager
+            {...panel}
+            close={close}
+            reference={() => {
+              close()
+              changeTool('reference')
+              if (b.focus)
+                edit((v) => {
+                  v.focus = false
+                })
+            }}
+          />
+        )
       case 'finder':
         return (
           <RowFinder
             {...props}
             close={close}
             follow={() => {
-              expand(false)
               changeTool('pan')
               scroll((n) => n + 1)
             }}
@@ -363,7 +370,6 @@ function App({ initial }: { initial: Book }) {
             close={close}
             restored={() => {
               close()
-              expand(false)
               changeTool('pan')
               scroll((n) => n + 1)
               notice('선택한 시점의 진행 상태로 돌아왔어요.')
@@ -678,7 +684,6 @@ function App({ initial }: { initial: Book }) {
                 if (v.index === (index < 0 ? v.regions.length - 1 : index)) v.page = value.page
               })
               close()
-              expand(false)
               scroll((i) => i + 1)
             }}
             redraw={() => select(index >= 0 ? index : undefined)}
@@ -770,7 +775,6 @@ function App({ initial }: { initial: Book }) {
                 }),
               )
               close()
-              expand(false)
               scroll((i) => i + 1)
             }}
           >
@@ -858,6 +862,11 @@ function App({ initial }: { initial: Book }) {
               도안과 작업 패널이 나란히 보일 때는 상단의 좌우 바꾸기로 위치를 바꿀 수 있어요. 선택한 배치는
               이 브라우저의 모든 도안에 적용됩니다.
             </p>
+            <h3>작업 관리</h3>
+            <p>
+              구간이나 부위 목록, 메모, 단별 작업, 카운터는 작업 관리에서 열 수 있어요. 첫 구간은 구간
+              지정으로 만들고, 다음부터는 구간 목록의 ＋를 누르세요.
+            </p>
             <h3>구간과 집중 모드</h3>
             <p>
               도안의 반복할 줄을 한 번만 선택하고 반복 횟수를 입력하세요. 두 줄을 총 9회 뜨면 18단입니다. 매
@@ -882,18 +891,20 @@ function App({ initial }: { initial: Book }) {
               손 도구로 도안을 드래그하고 두 손가락으로 확대하세요. 책갈피 도구를 선택하고 읽던 줄을 누르면
               초록줄이 생깁니다. 책갈피 도구를 다시 선택하면 다른 줄로 옮기거나 지울 수 있어요.
             </p>
-            <p>체크는 다시 누르면 지워져요. 코 마커로 멈춘 코를, 참고 고정으로 범례를 표시하세요.</p>
+            <p>
+              체크는 다시 누르면 지워져요. 코 마커로 멈춘 코를, 작업 관리의 참고 고정으로 범례를 표시하세요.
+            </p>
             <h3>코 수로 단 찾기</h3>
             <p>
-              PDF나 사진에서 시작 코 수와 늘림·줄임을 설정했다면 작업 패널에서 코 수로 단 찾기를 누르세요.
+              PDF나 사진에서 시작 코 수와 늘림·줄임을 설정했다면 작업 관리에서 코 수로 단 찾기를 누르세요.
               한 단을 마친 뒤 직접 센 코 수를 입력하면 맞는 위치와 다음에 뜰 원문을 볼 수 있어요. 편물과
               비교한 다음 복원하거나 위치를 변경하세요.
             </p>
             <h3>독립 카운터</h3>
             <p>
-              작업 패널에서 독립 카운터를 추가하고 이름과 단위(단·코·회)를 정하세요. ＋와 −로 따로 세고,
-              이름이나 숫자를 누르면 수정하거나 초기화할 수 있어요. 단을 되돌리거나 작업 로그를 복원해도 이
-              숫자는 유지됩니다.
+              작업 관리의 카운터 탭에서 ＋를 누르고 이름과 단위(단·코·회)를 정하세요. ＋와 −로 따로 세고,
+              이름이나 숫자를 누르면 수정하거나 초기화할 수 있어요. 작업 화면에는 하나만 표시하거나 모두
+              숨길 수 있어요. 단을 되돌리거나 작업 로그를 복원해도 이 숫자는 유지됩니다.
             </p>
             <h3>작업 로그</h3>
             <p>

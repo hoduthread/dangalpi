@@ -12,11 +12,9 @@ import {
   Minimize2,
   Minus,
   PanelRightOpen,
-  PanelsTopLeft,
   PenLine,
   Plus,
   Redo2,
-  Scan,
   SunMedium,
   Undo2,
   X,
@@ -45,15 +43,14 @@ import { Icon, type Base } from './ui'
 const tools = {
   pan: ['이동', Hand],
   bookmark: ['책갈피', BookmarkPlus],
-  select: ['구간 지정', Scan],
   stitch: ['코 마커', Columns2],
   highlight: ['형광펜', Highlighter],
   pen: ['펜', PenLine],
   check: ['체크', CircleCheck],
   eraser: ['지우개', Eraser],
-  reference: ['참고 고정', PanelsTopLeft],
 } as const
-export type Tool = keyof typeof tools
+type ToolbarTool = keyof typeof tools
+export type Tool = ToolbarTool | 'select' | 'reference'
 type Action = Tool | 'column'
 type Props = Base & {
   locked: boolean
@@ -568,13 +565,12 @@ export function Reader(props: Props) {
     select: '읽을 구간을 드래그하세요',
     reference: '참고할 영역을 드래그하세요',
   }
-  const choose = (t: Tool) => {
+  const choose = (t: ToolbarTool) => {
     if (t === 'stitch' && b.stitch) {
       edit((d) => (d.stitch = false))
       setTool('pan')
       return
     }
-    if (t === 'select' || t === 'reference') edit((d) => (d.focus = false))
     if (t === 'stitch') edit((d) => (d.stitch = true))
     setTool(t === tool ? 'pan' : t)
   }
@@ -733,29 +729,33 @@ export function Reader(props: Props) {
         </div>
         {!canvas && <div className="loading">{error || '도안을 여는 중…'}</div>}
         <div className="toolbox">
-          {(Object.keys(tools) as Tool[]).map((t) => (
+          {(Object.keys(tools) as ToolbarTool[]).map((t) => (
             <Icon
               key={t}
               icon={tools[t][1]}
               label={tools[t][0]}
-              className={t === 'highlight' || t === 'reference' ? 'split' : ''}
+              className={t === 'highlight' ? 'split' : ''}
               aria-pressed={tool === t || (t === 'stitch' && b.stitch)}
               onClick={() => choose(t)}
             />
           ))}
-          <Icon
-            label="필기 취소"
-            className="split"
-            icon={Undo2}
-            onClick={() => undo()}
-            disabled={!hist.undo.length}
-          />
-          <Icon
-            label="필기 다시 실행"
-            icon={Redo2}
-            onClick={() => undo(true)}
-            disabled={!hist.redo.length}
-          />
+          {(hist.undo.length > 0 || hist.redo.length > 0) && (
+            <>
+              <Icon
+                label="필기 취소"
+                className="split"
+                icon={Undo2}
+                onClick={() => undo()}
+                disabled={!hist.undo.length}
+              />
+              <Icon
+                label="필기 다시 실행"
+                icon={Redo2}
+                onClick={() => undo(true)}
+                disabled={!hist.redo.length}
+              />
+            </>
+          )}
         </div>
         {drawing && (
           <div className="palette row">

@@ -149,6 +149,7 @@ export function checkBook(b: Book) {
   )
     wrong()
   if (b.kind === 'text' && !b.pieces[b.active]) wrong()
+  if (b.hideCounter !== undefined && typeof b.hideCounter !== 'boolean') wrong()
   if (b.independent !== undefined) {
     const ids = new Set<string>()
     if (!Array.isArray(b.independent)) wrong()

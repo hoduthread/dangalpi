@@ -16,6 +16,7 @@ export type Dialog =
         | 'measure'
         | 'settings'
         | 'legacy'
+        | 'manage'
         | 'jump'
         | 'finder'
         | 'delete'

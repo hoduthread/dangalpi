@@ -14,7 +14,7 @@ import {
   RotateCcw,
   Scan,
   SlidersHorizontal,
-  SquarePen,
+  PanelsTopLeft,
   Target,
 } from 'lucide-react'
 import {
@@ -33,7 +33,8 @@ import {
   step,
   total,
 } from './model'
-import { type Base, Icon } from './ui'
+import { useState } from 'react'
+import { type Base, Icon, Modal } from './ui'
 import { Counters } from './Counters'
 import { Resume } from './RowFinder'
 type Props = Base & {
@@ -41,8 +42,6 @@ type Props = Base & {
   advance: (action: 1 | 0 | -1) => void
   select: () => void
   go: () => void
-  expanded: boolean
-  expand: () => void
 }
 export function Sections({ b, open, select, go }: Props) {
   return (
@@ -145,7 +144,7 @@ export function advanceLabel(b: Book) {
   }
 }
 export function Progress(props: Props) {
-  const { b, edit, open, advance, select, go, expand, expanded, locked } = props
+  const { b, edit, open, advance, select, go, locked } = props
   const r = current(b),
     p = b.pieces[b.active],
     state = p ? phase(p) : ''
@@ -158,9 +157,7 @@ export function Progress(props: Props) {
     .map((t) => t.label + (t.delta ? ' ' + (t.delta > 0 ? '+' : '') + t.delta + '코' : ''))
     .join(', ')
   const side = p ? (state === 'row' ? (describe(p, n).rs ? '겉면 RS' : '안면 WS') : '') : r ? face(r) : ''
-  const nextNote = r?.notes[done + 1],
-    nowNote = r?.notes[done]
-  const note = p ? p.notes : b.note
+  const nowNote = r?.notes[done]
   const est =
     info && r!.initial
       ? info.before > 0
@@ -171,26 +168,19 @@ export function Progress(props: Props) {
       : ''
   const prevDisabled = p ? !step(p) : !b.index && !done
   return (
-    <aside className={'progressPane ' + (expanded ? 'expanded' : '')}>
+    <aside className="progressPane" aria-label="현재 작업">
       <div className="meter">
-        <button
-          className="mobileToggle"
-          disabled={locked}
-          onClick={expand}
-          aria-label={expanded ? '작업 패널 접기' : '작업 패널 열기'}
-        >
-          {expanded ? <ChevronDown /> : <ChevronUp />}
-        </button>
         {r || p || complete ? (
           <>
             <div className="spread counterHead" inert={locked}>
               <button
-                onClick={p ? () => open({ name: 'settings' }) : go}
-                title={p ? '부위 선택' : '현재 단으로 이동'}
+                onClick={p || complete ? () => open({ name: 'manage' }) : go}
+                title={p ? '부위 선택' : complete ? '구간 목록' : '현재 단으로 이동'}
               >
                 {complete ? '모두 완료' : p ? p.name : r?.title}
                 {p ? <ChevronDown size={17} /> : r && <Target size={16} />}
               </button>
+              {side && !complete && <em className="tinySide">{side.split(' ')[0]}</em>}
               {r && (
                 <button
                   className="mode"
@@ -208,11 +198,6 @@ export function Progress(props: Props) {
                     modes[r.mode]
                   )}
                   <SlidersHorizontal size={14} />
-                </button>
-              )}
-              {p && (
-                <button onClick={() => open({ name: 'measure' })} className="mode">
-                  코 수 실측
                 </button>
               )}
             </div>
@@ -262,34 +247,6 @@ export function Progress(props: Props) {
                 )}
               </div>
             )}
-            {!complete && (
-              <div className="alertsSlot" inert={locked}>
-                {taskNames || nowNote || nextNote ? (
-                  <button
-                    className="alerts"
-                    onClick={() => open({ name: nowNote || nextNote ? 'note' : 'tasks' })}
-                  >
-                    {taskNames && (
-                      <span>
-                        이번 단 · {taskNames}
-                        {est && <span className="mobileStitches"> · {est}</span>}
-                      </span>
-                    )}
-                    {(nowNote || nextNote) && (
-                      <span>
-                        {nowNote ? '메모 · ' : '다음 단 · '}
-                        {nowNote || nextNote}
-                      </span>
-                    )}
-                  </button>
-                ) : (
-                  <button className="emptyNote" onClick={() => open({ name: 'note' })}>
-                    <Plus size={16} />
-                    {p ? '부위 메모' : n + '단 메모'}
-                  </button>
-                )}
-              </div>
-            )}
             <div className="actions">
               <Icon
                 icon={RotateCcw}
@@ -312,6 +269,31 @@ export function Progress(props: Props) {
                 {advanceLabel(b) ?? '완료됨'}
               </button>
             </div>
+            {!complete && (taskNames || nowNote || est) && (
+              <div
+                className={'alertsSlot' + (!taskNames && !nowNote ? ' estimateOnly' : '')}
+                inert={locked}
+              >
+                {taskNames || nowNote ? (
+                  <button className="alerts" onClick={() => open({ name: nowNote ? 'note' : 'tasks' })}>
+                    {taskNames && (
+                      <span>
+                        이번 단 · {taskNames}
+                        {est && <span className="mobileStitches"> · {est}</span>}
+                      </span>
+                    )}
+                    {nowNote && (
+                      <span>
+                        메모 · {nowNote}
+                        {!taskNames && est && <span className="mobileStitches"> · {est}</span>}
+                      </span>
+                    )}
+                  </button>
+                ) : (
+                  <span>{est}</span>
+                )}
+              </div>
+            )}
             {r && openEnd(r) && (
               <div className="row manualTools" inert={locked}>
                 {r.mode === 4 && (
@@ -345,51 +327,95 @@ export function Progress(props: Props) {
             </button>
           </div>
         )}
-      </div>
-      {!locked && !p && <Resume key={'resume:' + b.id} b={b} open={open} />}
-      <Counters key={b.id} b={b} open={open} edit={edit} locked={locked} />
-      <div className="detail" inert={locked}>
-        {p ? (
-          <div className="sections">
-            <div className="spread">
-              <h3>
-                <Layers />
-                부위 목록
-              </h3>
-              <Icon label="부위 추가" icon={Plus} onClick={() => open({ name: 'text' })} />
-            </div>
-            {b.pieces.map((v, i) => (
-              <div key={i} className={'sectionRow ' + (i === b.active ? 'active' : '')}>
-                <button onClick={() => edit((d) => (d.active = i))}>
-                  <Circle />
-                  {v.name}
-                  <small>
-                    {v.completed_rows} / {total(v)}단
-                  </small>
-                </button>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <>
-            <Sections {...props} />
-            {r && <Tasks r={r} open={open} />}
-          </>
-        )}
-        <div className="notes">
-          <div className="spread">
-            <h3>
-              <NotebookPen />
-              {p ? '부위' : '작품'} 메모
-            </h3>
-            <Icon label="메모 편집" icon={SquarePen} onClick={() => open({ name: 'note' })} />
-          </div>
-          <button className="note" onClick={() => open({ name: 'note' })}>
-            {note || '바늘 크기, 실 색상 등을 기록해 보세요.'}
+        {!locked && (
+          <button className="manageButton" aria-haspopup="dialog" onClick={() => open({ name: 'manage' })}>
+            <Ellipsis size={18} /> 작업 관리
           </button>
-        </div>
+        )}
       </div>
+      <Counters b={b} open={open} edit={edit} locked={locked} />
     </aside>
+  )
+}
+
+export function WorkManager({
+  close,
+  reference,
+  ...props
+}: Props & { close: () => void; reference: () => void }) {
+  const { b, open, edit, go } = props
+  const r = current(b),
+    p = b.pieces[b.active]
+  const [tab, setTab] = useState('sections')
+  const tabs = [
+    ['sections', p ? '부위' : '구간'],
+    ...(r ? [['tasks', '단별 작업']] : []),
+    ['counters', '카운터'],
+  ]
+  return (
+    <Modal title="작업 관리" close={close}>
+      <div className="manageNav">
+        {tabs.map(([id, title]) => (
+          <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>
+            {title}
+          </button>
+        ))}
+      </div>
+      {tab === 'sections' && (
+        <>
+          {p ? (
+            <div className="sections">
+              <div className="spread">
+                <h3>
+                  <Layers />
+                  부위 목록
+                </h3>
+                <Icon label="부위 추가" icon={Plus} onClick={() => open({ name: 'text' })} />
+              </div>
+              {b.pieces.map((v, i) => (
+                <div key={i} className={'sectionRow ' + (i === b.active ? 'active' : '')}>
+                  <button
+                    onClick={() => {
+                      edit((d) => (d.active = i))
+                      close()
+                    }}
+                  >
+                    <Circle />
+                    {v.name}
+                    <small>
+                      {v.completed_rows} / {total(v)}단
+                    </small>
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <Sections
+              {...props}
+              go={() => {
+                close()
+                go()
+              }}
+            />
+          )}
+          <div className="manageShortcuts">
+            <button className="soft" onClick={() => open({ name: 'note' })}>
+              <NotebookPen size={17} />
+              메모 편집
+            </button>
+            {!p && (
+              <button className="soft" onClick={reference}>
+                <PanelsTopLeft size={17} />
+                참고 고정
+              </button>
+            )}
+          </div>
+          {!p && <Resume b={b} open={open} />}
+        </>
+      )}
+      {tab === 'tasks' && r && <Tasks r={r} open={open} />}
+      {tab === 'counters' && <Counters b={b} open={open} edit={edit} managing />}
+    </Modal>
   )
 }
 export function TextReader({ b, open, locked }: Base & { locked: boolean }) {

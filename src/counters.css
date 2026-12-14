@@ -118,68 +118,78 @@
 .locked .tallyList {
   overflow: hidden;
 }
-@media (max-width: 1080px) {
-  .tallies {
-    padding: 8px 11px 12px;
-  }
+
+.modal .tallies {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}
+.modal .showTally {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 8px;
+  font-size: 14px;
+}
+.modal .showTally input {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  accent-color: var(--accent);
+}
+.progressPane .tallies {
+  padding: 10px;
+}
+.progressPane .tallyName span,
+.tallyPick span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.progressPane .tallyPick {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.tallyPick select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.tallyPick:focus-within {
+  outline: 2px solid var(--accent);
+  border-radius: 8px;
+}
+.tallyPick svg {
+  flex: none;
 }
 @media (max-width: 885px) {
-  .tallies,
-  .tallies.empty {
+  .progressPane .tallies {
     border: none;
     border-top: 1px solid var(--edge);
     border-radius: 0;
-    padding: 8px 14px 10px;
-    box-shadow: none;
-  }
-  .expanded .tallies.empty {
-    padding-block: 2px;
-  }
-  .expanded .tallyList {
-    max-height: none;
-  }
-  .progressPane:not(.expanded) .tallies.empty,
-  .progressPane:not(.expanded) .tallyHead,
-  .progressPane:not(.expanded) .tallyRow:not(.chosen),
-  .progressPane:not(.expanded) .tallyRow:has(.tallyPick) .tallyName {
-    display: none;
-  }
-  .progressPane:not(.expanded) .tallies {
     padding: 6px 14px calc(6px + env(safe-area-inset-bottom));
+    box-shadow: none;
     background: var(--tint);
   }
-  .progressPane:not(.expanded):has(.chosen) .meter {
+  .progressPane:has(.chosen) .meter {
     padding-bottom: 10px;
   }
-  .progressPane:not(.expanded) .chosen {
+  .progressPane .chosen {
     margin: 0;
     padding: 0;
   }
-  .progressPane:not(.expanded) .tallyName span,
-  .tallyPick span {
-    display: block;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    overflow: hidden;
+  .modal .tallyRow {
+    padding-left: 6px;
+    gap: 4px;
   }
-  .progressPane:not(.expanded) .tallyPick {
-    position: relative;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .tallyPick select {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    opacity: 0;
-    cursor: pointer;
-  }
-  .tallyPick:focus-within {
-    outline: 2px solid var(--accent);
-    border-radius: 8px;
-  }
-  .tallyPick svg {
-    flex: none;
+  .modal .tallyValue {
+    min-width: 48px;
   }
 }

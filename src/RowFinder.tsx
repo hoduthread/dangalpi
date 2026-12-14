@@ -41,7 +41,6 @@ function nextLabel(r: Region) {
 
 export function Resume({ b, open }: Pick<Base, 'b' | 'open'>) {
   const last = b.log?.findLast((e) => e.point && !e.text && !e.action.startsWith('작업 종료'))
-  const [openedAt] = useState(last?.at)
   const r = current(b) ?? b.regions.at(-1)
   if (!r) return null
   const future = current(b) ? upcoming(r) : []
@@ -49,7 +48,7 @@ export function Resume({ b, open }: Pick<Base, 'b' | 'open'>) {
   const lastRepeat = r.times > 1 && r.done >= limit(r) - r.rows
   const count = r.initial && status(r).before
   return (
-    <div className={'resumeBox' + (last && last.at === openedAt ? ' returning' : '')}>
+    <div className="resumeBox">
       <div className="spread">
         <b>
           {finished(r, r.done)}
@@ -63,6 +62,7 @@ export function Resume({ b, open }: Pick<Base, 'b' | 'open'>) {
           {task.away}단 뒤 · {task.label} ({task.row}단)
         </small>
       ))}
+      {current(b) && r.notes[r.done + 1] && <small>다음 단 메모 · {r.notes[r.done + 1]}</small>}
       {current(b) && lastRepeat && (
         <small>마지막 반복이에요{end && end > 0 ? ' · 완성 예상 ' + end + '코' : ''}</small>
       )}

@@ -47,6 +47,7 @@ export type IndependentCounter = {
 export type Book = {
   independent?: IndependentCounter[]
   selectedCounter?: string
+  hideCounter?: boolean
   log?: import('./log').LogEntry[]
   workTime?: import('./workTime').WorkTime
   id: string

@@ -1,21 +1,22 @@
 import { ChevronDown, Hash, Minus, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { counterUnits, type IndependentCounter } from './model'
 import { Icon, Modal, type Base } from './ui'
 import './counters.css'
 
 type Props = Pick<Base, 'b' | 'edit'>
-export function Counters({ b, edit, open, locked }: Props & Pick<Base, 'open'> & { locked: boolean }) {
+export function Counters({
+  b,
+  edit,
+  open,
+  locked = false,
+  managing = false,
+}: Props & Pick<Base, 'open'> & { locked?: boolean; managing?: boolean }) {
   const list = b.independent ?? []
   const selected = b.selectedCounter ?? list[0]?.id
   const add = () => open({ name: 'counter' })
-  const rows = useRef<HTMLDivElement>(null)
-  const previousSize = useRef(list.length)
-  useLayoutEffect(() => {
-    if (list.length > previousSize.current)
-      rows.current?.lastElementChild?.scrollIntoView({ block: 'nearest' })
-    previousSize.current = list.length
-  }, [list.length])
+  if (!managing && (!list.length || b.hideCounter)) return null
+  const visible = managing ? list : list.filter((c) => c.id === selected)
   function adjust(id: string, delta: 1 | -1) {
     edit((book) => {
       const counter = book.independent?.find((c) => c.id === id)
@@ -35,28 +36,32 @@ export function Counters({ b, edit, open, locked }: Props & Pick<Base, 'open'> &
         </button>
       ) : (
         <>
-          <div className="spread tallyHead">
-            <h3>
-              <Hash />
-              독립 카운터
-            </h3>
-            <Icon label="독립 카운터 추가" icon={Plus} onClick={add} />
-          </div>
-          <div className="tallyList" ref={rows}>
-            {list.map((c) => {
+          {managing && (
+            <div className="spread tallyHead">
+              <h3>
+                <Hash />
+                독립 카운터
+              </h3>
+              <Icon label="독립 카운터 추가" icon={Plus} onClick={add} />
+            </div>
+          )}
+          <div className="tallyList">
+            {visible.map((c) => {
               const configure = () => open({ name: 'counter', id: c.id })
               return (
                 <div className={'tallyRow' + (c.id === selected ? ' chosen' : '')} key={c.id}>
-                  <button
-                    className="tallyName"
-                    onClick={configure}
-                    title={c.name + ' 수정'}
-                    aria-label={c.name + ' 카운터 수정'}
-                  >
-                    <span>{c.name}</span>
-                    <Pencil size={16} />
-                  </button>
-                  {list.length > 1 && c.id === selected && (
+                  {(managing || list.length === 1) && (
+                    <button
+                      className="tallyName"
+                      onClick={configure}
+                      title={c.name + ' 수정'}
+                      aria-label={c.name + ' 카운터 수정'}
+                    >
+                      <span>{c.name}</span>
+                      <Pencil size={16} />
+                    </button>
+                  )}
+                  {!managing && list.length > 1 && (
                     <label className="tallyPick">
                       <span>{c.name}</span>
                       <ChevronDown size={16} />
@@ -103,6 +108,20 @@ export function Counters({ b, edit, open, locked }: Props & Pick<Base, 'open'> &
               )
             })}
           </div>
+          {managing && (
+            <label className="showTally">
+              <input
+                type="checkbox"
+                checked={!b.hideCounter}
+                onChange={(e) =>
+                  edit((v) => {
+                    v.hideCounter = !e.target.checked
+                  })
+                }
+              />
+              선택한 카운터를 작업 화면에 표시
+            </label>
+          )}
         </>
       )}
     </section>
@@ -127,6 +146,7 @@ export function CounterEditor({ b, edit, id, close }: Props & { id?: string; clo
       const index = list.findIndex((c) => c.id === next.id)
       if (index < 0) list.push(next)
       else list[index] = next
+      if (index < 0) book.hideCounter = false
       book.selectedCounter = next.id
     })
     close()

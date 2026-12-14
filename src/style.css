@@ -265,14 +265,11 @@ header {
   visibility: hidden;
 }
 .locked .textDesk,
-.locked .progressPane,
-.locked .detail {
+.locked .progressPane {
   overflow: hidden;
 }
 .locked .readerBar,
-.locked .headerGroup button:not(.bookName),
-.locked .detail button,
-.locked .mobileToggle {
+.locked .headerGroup button:not(.bookName) {
   opacity: 0.56;
 }
 .locked .readerBar {
@@ -365,7 +362,6 @@ main.panelLeft .progressPane {
 }
 .workspace,
 .meter,
-.detail,
 .textDesk {
   border: 1px solid #e1dfd7;
   border-radius: 17px;
@@ -697,8 +693,7 @@ main.panelLeft .progressPane {
   max-height: 26vh;
   scrollbar-width: thin;
 }
-.progressPane,
-.detail {
+.progressPane {
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -714,6 +709,9 @@ main.panelLeft .progressPane {
   position: relative;
 }
 .counterHead button:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
   font-weight: 730;
   font-size: 18px;
   letter-spacing: -0.04em;
@@ -856,22 +854,60 @@ em {
 .first .primary {
   width: 100%;
 }
-.detail {
-  gap: 0;
-  flex: 1 0 auto;
-}
-.detail > div {
-  padding: 16px 20px 18px;
-}
-.detail > div + div {
+.manageButton {
+  margin-top: 16px;
+  padding-top: 12px;
+  width: 100%;
+  min-height: 40px;
   border-top: 1px solid var(--edge);
+  font-size: 14px;
+  color: #64655c;
 }
-.detail h3 small {
-  color: #9b9a91;
-  margin-left: -2px;
+.manageNav,
+.manageShortcuts {
+  display: flex;
+  gap: 6px;
 }
-.detail .spread {
+.manageNav {
+  border-radius: 12px;
+  background: var(--tint);
+  padding: 4px;
+}
+.manageNav button,
+.manageShortcuts button {
+  flex: 1;
+  min-height: 40px;
+  font-size: 14px;
+  border-radius: 9px;
+  padding: 6px;
+}
+.manageNav button[aria-pressed='true'] {
+  color: var(--accent);
+  background: white;
+  box-shadow: 0 1px 5px #44312215;
+  font-weight: 700;
+}
+.sections .spread,
+.taskList .spread {
   margin-bottom: 7px;
+}
+.sections,
+.taskList {
+  overflow-wrap: anywhere;
+}
+.sections {
+  max-height: min(38dvh, 340px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.sections .spread {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: white;
+}
+.sections h3 small {
+  color: var(--muted);
 }
 .sectionRow,
 .task {
@@ -944,8 +980,7 @@ em {
   color: #b34324;
   background: var(--pale);
 }
-.emptyTask,
-.note {
+.emptyTask {
   font-size: 14px;
   text-align: left;
   justify-content: flex-start;
@@ -955,23 +990,17 @@ em {
   color: var(--muted);
   padding: 9px 10px;
 }
-.note {
-  background: var(--tint);
-  border-radius: 10px;
-  padding: 13px 14px;
-  min-height: 60px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+@media (min-width: 886px) {
+  .meter .alertsSlot {
+    margin-top: 12px;
+  }
 }
-.mobileToggle,
+.meter .estimateOnly.alertsSlot,
+.tinySide,
 .mobileStitches {
   display: none;
 }
-@media (max-width: 660px) {
-  .mobileStitches {
-    display: inline;
-  }
-}
+
 .meter .alertsSlot {
   display: flex;
   min-height: 34px;
@@ -1012,10 +1041,6 @@ em {
   overflow: auto;
   justify-content: flex-start;
 }
-.emptyNote {
-  color: var(--muted);
-  font-size: 14px;
-}
 .readerBar,
 .meter,
 .toolbox {
@@ -1037,14 +1062,43 @@ em {
   }
 }
 @media (max-width: 885px) {
+  .meter .estimateOnly.alertsSlot {
+    display: flex;
+    align-items: center;
+    font-size: 13px;
+    color: #68695e;
+  }
+  .meter .manageButton {
+    position: absolute;
+    right: 12px;
+    top: 10px;
+    margin: 0;
+    width: auto;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 8px;
+    min-height: 34px;
+    font-size: 13px;
+    gap: 4px;
+    background: var(--tint);
+  }
   .alertsSlot {
     grid-column: 1/-1;
     grid-row: 1;
     min-height: 30px;
-    margin-right: 42px;
+    margin-right: 96px;
   }
   .alertsSlot .alerts {
     font-size: 12px;
+  }
+  .meter .alertsSlot {
+    min-height: 34px;
+  }
+  .meter .sideLabel small {
+    display: none;
+  }
+  .mobileStitches {
+    display: inline;
   }
   .meter .counterHead {
     grid-row: 2;
@@ -1057,9 +1111,6 @@ em {
   }
   .meter .actions {
     grid-row: 2/5;
-  }
-  .emptyNote {
-    font-size: 13px;
   }
 }
 dialog {
@@ -1510,9 +1561,6 @@ footer .primary {
   .meter {
     padding: 18px;
   }
-  .detail > div {
-    padding: 12px 15px;
-  }
   .readerBar {
     padding: 0 9px;
   }
@@ -1600,20 +1648,36 @@ footer .primary {
     border-top: 1px solid var(--edge);
     box-shadow: 0 -3px 14px #35281208;
   }
+  .meter:has(.first) .first {
+    grid-column: 1/-1;
+  }
   .meter > * {
     grid-column: 1;
   }
   .meter .actions {
     grid-column: 2;
-    grid-row: 1/4;
+    grid-row: 2/5;
     margin: 0;
   }
-  .fine,
-  .counterHead .mode {
+  .fine {
     display: none;
   }
-  .expanded .counterHead .mode {
-    display: flex;
+  .meter:has(.manageButton):not(:has(.first)) {
+    grid-template-rows: minmax(34px, auto) auto auto auto;
+  }
+  .meter:has(.first) .manageButton {
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  .meter:has(.first) .first {
+    margin-right: 94px;
+    gap: 5px;
+  }
+  .meter:has(.first) .first .primary {
+    margin: 0;
+    padding: 8px 10px;
+    width: auto;
+    flex: none;
   }
   .counterHead button:first-child {
     font-size: 15px;
@@ -1645,10 +1709,7 @@ footer .primary {
   .first h2 {
     font-size: 17px;
   }
-  .first .primary {
-    width: auto;
-    margin-right: 46px;
-  }
+
   .progressPane {
     flex-shrink: 0;
     max-height: 60%;
@@ -1656,44 +1717,6 @@ footer .primary {
     overflow: auto;
     background: white;
     z-index: 4;
-  }
-  .detail {
-    display: none;
-  }
-  .mobileToggle {
-    display: flex;
-    position: absolute;
-    right: 12px;
-    top: 8px;
-    width: 36px;
-    height: 32px;
-    border-radius: 8px;
-    background: var(--tint);
-  }
-  .actions {
-    margin-right: 40px !important;
-  }
-  .progressPane.expanded {
-    max-height: 83%;
-    position: absolute;
-    bottom: 0;
-    width: 100%;
-    border-radius: 20px 20px 0 0;
-    box-shadow: 0 -15px 70px #26272238;
-  }
-  .expanded .meter {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-  }
-  .expanded .detail {
-    display: flex;
-    flex: none;
-    border: none;
-    border-radius: 0;
-  }
-  .detail > div {
-    padding: 12px 22px;
   }
   .alerts {
     margin: 0;
@@ -1846,15 +1869,15 @@ footer .primary {
     font-size: 13px;
     margin-left: 3px;
   }
-  .sideLabel small {
-    display: none;
-  }
   em {
     font-size: 11px;
     padding: 4px 6px;
   }
   .sideLabel {
     gap: 0;
+  }
+  .first h2 {
+    font-size: 14px;
   }
   .actions .primary {
     font-size: 15px;
@@ -1873,9 +1896,6 @@ footer .primary {
   }
   .textDesk {
     padding: 10px;
-  }
-  .detail > div {
-    padding: 12px 16px;
   }
   .modal {
     padding: 17px;
@@ -1902,6 +1922,9 @@ footer .primary {
   .readerBar .ico,
   .focusBtn {
     width: 26px;
+  }
+  .tinySide {
+    display: inline;
   }
   .sideLabel {
     display: none;
