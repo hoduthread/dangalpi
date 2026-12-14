@@ -200,6 +200,8 @@ export function Reader(props: Props) {
   const guide = b.pin?.page === b.page ? b.pin : undefined
   const strip = b.focus ? crop(b) : undefined
   const focus = !!strip
+  const zoomKey = focus ? 'focusZoom' : 'zoom'
+  const percent = b[zoomKey] ?? 100
   const ratio = canvas ? canvas.height / canvas.width : 1.3
   const mobile = window.matchMedia('(max-width:660px)').matches
   const base = focus
@@ -208,13 +210,14 @@ export function Reader(props: Props) {
         Math.max((space.h - 55) / (strip[3] * ratio), (space.w * 0.75) / strip[2]),
       )
     : Math.min(space.w - (mobile ? 16 : 146), 790)
-  const width = (Math.max(80, base) * b.zoom) / 100,
+  const width = (Math.max(80, base) * percent) / 100,
     height = width * ratio
   const pagePoint = (event: PointerEvent): Point => {
     const p = page.current!.getBoundingClientRect()
     return [clamp((event.clientX - p.x) / p.width, 0, 1), clamp((event.clientY - p.y) / p.height, 0, 1)]
   }
   const zoomAnchor = useRef<Point | undefined>(undefined)
+  const beforeFocus = useRef<{ page: number; left: number; top: number } | null>(null)
   function selectPreview(area: Box) {
     if (!canvas) return
     const [x, y, w, h] = area
@@ -238,6 +241,8 @@ export function Reader(props: Props) {
     return preview.toDataURL()
   }
   function zoom(val: number) {
+    const next = clamp(Math.round(val), 50, 400)
+    if (next === percent) return
     const view = scroll.current,
       el = page.current
     if (view && el) {
@@ -245,7 +250,7 @@ export function Reader(props: Props) {
         p = el.getBoundingClientRect()
       zoomAnchor.current = [(a.x + a.width / 2 - p.x) / p.width, (a.y + a.height / 2 - p.y) / p.height]
     }
-    edit((d) => (d.zoom = clamp(Math.round(val), 50, 400)))
+    edit((d) => (d[zoomKey] = next))
   }
   function pageTo(n: number) {
     edit((d) => {
@@ -266,8 +271,14 @@ export function Reader(props: Props) {
     lastFollow = useRef(0)
   useLayoutEffect(() => {
     if (!canvas || !page.current) return
-    const view = scroll.current!,
-      p = page.current.getBoundingClientRect(),
+    const view = scroll.current!
+    // Restore the original pan before checking whether the current row needs to scroll into view.
+    if (!focus && beforeFocus.current) {
+      const saved = beforeFocus.current
+      beforeFocus.current = null
+      if (saved.page === b.page) view.scrollTo(saved.left, saved.top)
+    }
+    const p = page.current.getBoundingClientRect(),
       v = view.getBoundingClientRect()
     const key = [b.page, r?.page, r?.done, r?.cursor, b.index, follow, focus, b.window].join('/')
     const center = (x: number, y: number) => {
@@ -344,7 +355,7 @@ export function Reader(props: Props) {
     function wheel(e: WheelEvent) {
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault()
-        zoom(b.zoom - Math.sign(e.deltaY) * 10)
+        zoom(percent - Math.sign(e.deltaY) * 10)
       }
     }
     el.addEventListener('wheel', wheel, { passive: false })
@@ -365,7 +376,7 @@ export function Reader(props: Props) {
     pointers.current.set(e.pointerId, at)
     if (pointers.current.size > 1) {
       clearDrag()
-      pinch.current = distance() / b.zoom
+      pinch.current = distance() / percent
       return
     }
     const p = pagePoint(e),
@@ -442,7 +453,7 @@ export function Reader(props: Props) {
     pointers.current.set(e.pointerId, [e.clientX, e.clientY])
     if (pointers.current.size === 2 && pinch.current) {
       const val = clamp(Math.round(distance() / pinch.current / 2) * 2, 50, 400)
-      if (val !== b.zoom) zoom(val)
+      zoom(val)
       return
     }
     const d = drag.current
@@ -546,11 +557,11 @@ export function Reader(props: Props) {
           />
         </div>
         <div className="row zoom">
-          <Icon label="축소" icon={Minus} disabled={b.zoom <= 50} onClick={() => zoom(b.zoom - 10)} />
+          <Icon label="축소" icon={Minus} disabled={percent <= 50} onClick={() => zoom(percent - 10)} />
           <button title="너비에 맞추기" onClick={() => zoom(100)}>
-            {b.zoom}%
+            {percent}%
           </button>
-          <Icon label="확대" icon={Plus} disabled={b.zoom >= 400} onClick={() => zoom(b.zoom + 10)} />
+          <Icon label="확대" icon={Plus} disabled={percent >= 400} onClick={() => zoom(percent + 10)} />
         </div>
         <div className="row">
           {b.kind === 'image' && (
@@ -586,10 +597,13 @@ export function Reader(props: Props) {
                 notice('먼저 구간을 지정하거나 도안을 눌러 책갈피를 놓으세요.')
                 return
               }
+              const view = scroll.current
+              if (!focus && view) {
+                beforeFocus.current = { page: b.page, left: view.scrollLeft, top: view.scrollTop }
+              }
               edit((d) => {
                 d.focus = !focus
                 d.page = r?.page ?? b.pin!.page
-                d.zoom = 100
               })
               setTool('pan')
             }}

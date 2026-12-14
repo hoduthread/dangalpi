@@ -109,6 +109,8 @@ export function checkBook(b: Book) {
     b.index < 0 ||
     b.index > b.regions.length ||
     !Number.isFinite(b.zoom) ||
+    (b.focusZoom !== undefined &&
+      (!Number.isFinite(b.focusZoom) || b.focusZoom < 50 || b.focusZoom > 400)) ||
     !Array.isArray(b.pieces) ||
     typeof b.note !== 'string'
   )

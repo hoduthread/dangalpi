@@ -45,6 +45,7 @@ export type Book = {
   pages: number
   page: number
   zoom: number
+  focusZoom?: number
   focus: boolean
   window: number
   stitch: boolean
