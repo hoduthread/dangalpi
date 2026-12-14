@@ -21,6 +21,7 @@ import {
   everyRow,
   setRepeats,
   finalStitches,
+  stitchesAfterStep,
 } from '../src/model.ts'
 test('text guide adds vertical space without moving markers or crossing nearby rows', () => {
   const b = makeBook('guide', 'A', 'pdf')
@@ -142,6 +143,18 @@ test('chart bottom to top, repeat, page crossing, manual finish and rollback', (
   assert.equal(r.done, 47)
   assert.equal(b.page, 0)
 })
+test('completion only shows a stitch total with a known starting count', () => {
+  const b = makeBook('photo', 'A', 'image')
+  const r = region(0, [0, 0, 1, 1], 'A', 2)
+  b.regions = [r]
+  r.counters = [{ label: '늘림', start: 1, interval: 1, times: 1, delta: 2 }]
+  assert.equal(stitchesAfterStep(b), null)
+  r.initial = 34
+  assert.equal(stitchesAfterStep(b), 36)
+  assert.equal(r.done, 0)
+  move(b, 1)
+  assert.equal(stitchesAfterStep(b), 36)
+})
 test('linked counts do not reset with chart repeat', () => {
   const r = region(0, [0, 0, 1, 1], 'A', 6, 2)
   r.times = 4
@@ -163,15 +176,23 @@ test('linked counts do not reset with chart repeat', () => {
 })
 test('Korean import, unknown work, measurement rollback', () => {
   const p = parsePiece(sampleText + '\n손으로 위치를 확인한다', '몸판')
+  const b = makeBook('text', 'A', 'text')
+  b.pieces = [p]
+  assert.equal(stitchesAfterStep(b), 80)
   assert.equal(p.cast_on, 80)
   assert.equal(p.sections.length, 2)
   assert.equal(p.rules.length, 1)
   assert.equal(countAt(p, 50), 70)
-  for (let i = 0; i < 51; i++) movePiece(p, true)
+  for (let i = 0; i < 50; i++) movePiece(p, true)
+  assert.equal(stitchesAfterStep(b), 70)
+  movePiece(p, true)
   assert.equal(phase(p), 'manual')
+  assert.equal(stitchesAfterStep(b), null)
   movePiece(p, true)
   assert.equal(countAt(p, 50), null)
+  assert.equal(stitchesAfterStep(b), null)
   p.corrections.push({ step: step(p), row: 50, manual: 1, count: 75 })
+  assert.equal(stitchesAfterStep(b), 75)
   assert.equal(countAt(p, 50), 75)
   movePiece(p, false)
   assert.equal(countAt(p, 50), 70)

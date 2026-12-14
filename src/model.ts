@@ -402,6 +402,20 @@ export function countAt(p: Piece, row: number) {
         )
     : null
 }
+// Preview the step being confirmed, even when it ends the current section.
+export function stitchesAfterStep(b: Book): number | null {
+  const p = b.pieces[b.active]
+  if (p) {
+    const state = phase(p)
+    if (state === 'manual' || state === 'done') return null
+    const count = countAt(p, p.completed_rows + (state === 'row' ? 1 : 0))
+    return count !== null && count > 0 ? count : null
+  }
+  const r = current(b)
+  if (!r?.initial) return null
+  const { before, after } = status(r)
+  return before > 0 && after > 0 ? after : null
+}
 export function describe(p: Piece, row: number) {
   const rs = (p.first_side === 'RS') !== (p.method === 'flat' && row % 2 === 0)
   const part = p.sections.find((s) => s.from <= row && s.to >= row)

@@ -32,6 +32,7 @@ import {
   region,
   removeBookmark,
   step,
+  stitchesAfterStep,
   type Book,
 } from './model'
 import { advanceLabel, Progress, TextReader } from './Progress'
@@ -290,13 +291,19 @@ function App({ initial }: { initial: Book }) {
   }
   function dialogUI(d: Dialog): ReactNode {
     switch (d.name) {
-      case 'advance':
+      case 'advance': {
+        const stitches = stitchesAfterStep(b)
         return popup(
           '단 완료 확인',
           <>
             <div className="advanceSummary">
               <span>{p?.name ?? r?.title}</span>
               <strong>{advanceLabel(b)}</strong>
+              {stitches !== null ? (
+                <b className="advanceStitches">현재 {stitches}코</b>
+              ) : (
+                <span>{r && !r.initial ? '시작 코 수 미설정' : '코 수를 직접 확인하세요.'}</span>
+              )}
               {d.keyboard && <span>8초 안에 스페이스바를 한 번 더 누르세요.</span>}
             </div>
             <footer className="advanceChoices">
@@ -316,6 +323,7 @@ function App({ initial }: { initial: Book }) {
             </footer>
           </>,
         )
+      }
       case 'add':
         return popup(
           '도안 추가',
@@ -771,9 +779,10 @@ function App({ initial }: { initial: Book }) {
             <p>체크는 다시 누르면 지워져요. 코 마커로 멈춘 코를, 참고 고정으로 범례를 표시하세요.</p>
             <h3>단 이동</h3>
             <p>
-              기본 설정에서는 Space를 한 번 누르면 완료할 단이 표시되고 8초 안에 한 번 더 누르면 완료됩니다.
-              Esc로 취소하거나 Backspace로 한 단 되돌리세요. 도안 이름을 눌러 단 완료 확인 방식을 바꿀 수
-              있어요. 필기는 Ctrl + Z / Y를 사용하세요.
+              기본 설정에서는 Space를 누르면 완료할 단과 그 단을 다 떴을 때의 예상 코 수가 표시됩니다.
+              바늘에 걸린 코 수와 비교하고 8초 안에 Space를 한 번 더 누르면 완료됩니다. Esc로 취소하거나
+              Backspace로 한 단 되돌리세요. 도안 이름을 눌러 단 완료 확인 방식을 바꿀 수 있어요. 필기는 Ctrl
+              + Z / Y를 사용하세요.
             </p>
             <p className="info">
               이 기기의 브라우저에 자동 저장합니다. 브라우저 데이터를 지우기 전에 백업하세요. 오프라인
