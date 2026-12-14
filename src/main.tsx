@@ -17,7 +17,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { RegionEditor, TextEditor } from './Editors'
@@ -40,6 +40,7 @@ import {
 } from './model'
 import { advanceLabel, Progress, TextReader } from './Progress'
 import { Reader, type Tool } from './Reader'
+import { ScreenTools } from './ScreenTools'
 import { inspect } from './render'
 import { demo } from './sample'
 import {
@@ -81,6 +82,8 @@ function App({ initial }: { initial: Book }) {
     [redraw, retouch] = useState<number>()
   const [advanceCheck, setAdvanceCheck] = useState(readAdvanceCheck)
   const [panelLeft, setPanelLeft] = useState(readPanelLeft)
+  const [locked, setLocked] = useState(false)
+  const workspace = useRef<HTMLElement>(null)
   const [busy, wait] = useState(''),
     [toast, say] = useState(''),
     [error, fail] = useState(''),
@@ -96,11 +99,26 @@ function App({ initial }: { initial: Book }) {
     backupInput = useRef<HTMLInputElement>(null)
   const r = current(b),
     p = b.pieces[b.active]
-  function notice(s: string) {
+  const notice = useCallback((s: string) => {
     say(s)
     window.clearTimeout(timer.current)
     timer.current = window.setTimeout(() => say(''), 3400)
+  }, [])
+  function toggleLock() {
+    if (!locked) {
+      expand(false)
+      changeTool('pan')
+    }
+    setLocked(!locked)
+    notice(locked ? '도안 잠금을 풀었어요.' : '도안을 잠갔어요. 단 완료와 되돌리기는 계속 쓸 수 있어요.')
   }
+  useEffect(() => {
+    if (!locked) return
+    const view = workspace.current!
+    const block = (e: WheelEvent) => e.preventDefault()
+    view.addEventListener('wheel', block, { passive: false })
+    return () => view.removeEventListener('wheel', block)
+  }, [locked])
   function close() {
     show(undefined)
   }
@@ -300,7 +318,15 @@ function App({ initial }: { initial: Book }) {
     return () => window.removeEventListener('keydown', keyboard)
   })
   const props = { b, edit, open, notice }
-  const panel = { ...props, advance, select: () => select(), go, expanded, expand: () => expand(!expanded) }
+  const panel = {
+    ...props,
+    locked,
+    advance,
+    select: () => select(),
+    go,
+    expanded,
+    expand: () => expand(!expanded),
+  }
   const add = () => open({ name: 'add' })
   const libraryOpen = () => open({ name: 'library' })
   function popup(title: string, children: ReactNode) {
@@ -816,6 +842,15 @@ function App({ initial }: { initial: Book }) {
               단 코 수가 변한다면 시작 코 수와 한 단에 늘리거나 줄일 전체 코 수를 입력하세요. 차트는 숫자
               칸을 빼고 아래에서 위로 읽습니다. 집중 모드에서는 1줄, 3줄, 5줄, 전체를 선택할 수 있습니다.
             </p>
+            <h3>화면 켜짐 유지와 도안 잠금</h3>
+            <p>
+              전구를 누르면 도안을 보는 동안 화면이 꺼지지 않게 요청해요. 노란색이면 작동 중이에요. 다른
+              탭에서 돌아오면 다시 요청합니다.
+            </p>
+            <p>
+              자물쇠를 누르면 확대, 이동, 필기와 편집이 잠겨요. 단 완료와 되돌리기는 그대로 사용할 수
+              있어요. 자물쇠를 다시 누르면 잠금이 풀립니다.
+            </p>
             <h3>책갈피와 필기</h3>
             <p>
               형광펜은 시작한 줄을 따라 좌우로 긋습니다. 짧게 누르면 한 곳만 칠해져요. −와 ＋로 높이를
@@ -856,10 +891,11 @@ function App({ initial }: { initial: Book }) {
   const expandedText = useRef(false)
   return (
     <div
-      className="app"
+      className={locked ? 'app locked' : 'app'}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault()
+        if (locked) return
         const f = e.dataTransfer.files[0]
         if (f) upload(f)
       }}
@@ -889,57 +925,63 @@ function App({ initial }: { initial: Book }) {
         }}
       />
       <header>
-        <button className="brand" onClick={libraryOpen}>
-          <img src="./icon.svg" alt="" />
-          단갈피
-        </button>
-        <span className="divider" />
-        <button className="libraryBtn" onClick={libraryOpen} aria-label="내 도안">
-          <FolderOpen />
-          <span>내 도안</span>
-        </button>
-        <ChevronRight className="crumb" />
-        <button className="bookName" aria-label="도안 관리" onClick={() => open({ name: 'settings' })}>
-          <b>{b.title}</b>
-          {b.kind === 'demo' && <small>예시</small>}
-          <ChevronDown />
-        </button>
-        <div className="grow" />
-        <button
-          className={'saveStatus ' + (error ? 'danger' : '')}
-          onClick={() => open({ name: 'backup' })}
-        >
-          <CheckCircle2 />
-          {error || (saving ? '저장 중' : '기기에 저장됨')}
-        </button>
-        <LogButton b={b} open={() => open({ name: 'log' })} />
-        <button
-          className="swapLayout"
-          title={panelLeft ? '작업 패널을 오른쪽으로 옮기기' : '작업 패널을 왼쪽으로 옮기기'}
-          aria-pressed={panelLeft}
-          onClick={swapLayout}
-        >
-          <ArrowLeftRight size={16} />
-          좌우 바꾸기
-        </button>
-        <Icon label="사용법" icon={CircleHelp} size={21} onClick={() => open({ name: 'help' })} />
-        <button className="primary add" onClick={add} aria-label="도안 추가">
-          <Plus />
-          <span>도안 추가</span>
-        </button>
+        <div className="headerGroup" inert={locked}>
+          <button className="brand" onClick={libraryOpen}>
+            <img src="./icon.svg" alt="" />
+            단갈피
+          </button>
+          <span className="divider" />
+          <button className="libraryBtn" onClick={libraryOpen} aria-label="내 도안">
+            <FolderOpen />
+            <span>내 도안</span>
+          </button>
+          <ChevronRight className="crumb" />
+          <button className="bookName" aria-label="도안 관리" onClick={() => open({ name: 'settings' })}>
+            <b>{b.title}</b>
+            {b.kind === 'demo' && <small>예시</small>}
+            <ChevronDown />
+          </button>
+          <div className="grow" />
+          <button
+            className={'saveStatus ' + (error ? 'danger' : '')}
+            onClick={() => open({ name: 'backup' })}
+          >
+            <CheckCircle2 />
+            {error || (saving ? '저장 중' : '기기에 저장됨')}
+          </button>
+          <LogButton b={b} open={() => open({ name: 'log' })} />
+          <button
+            className="swapLayout"
+            title={panelLeft ? '작업 패널을 오른쪽으로 옮기기' : '작업 패널을 왼쪽으로 옮기기'}
+            aria-pressed={panelLeft}
+            onClick={swapLayout}
+          >
+            <ArrowLeftRight size={16} />
+            좌우 바꾸기
+          </button>
+        </div>
+        <ScreenTools locked={locked} toggleLock={toggleLock} notice={notice} />
+        <div className="headerGroup" inert={locked}>
+          <Icon label="사용법" icon={CircleHelp} size={21} onClick={() => open({ name: 'help' })} />
+          <button className="primary add" onClick={add} aria-label="도안 추가">
+            <Plus />
+            <span>도안 추가</span>
+          </button>
+        </div>
       </header>
       {error && (
-        <button className="saveError" onClick={() => open({ name: 'backup' })}>
+        <button className="saveError" disabled={locked} onClick={() => open({ name: 'backup' })}>
           {error}
         </button>
       )}
-      <main className={panelLeft ? 'panelLeft' : undefined}>
+      <main ref={workspace} className={panelLeft ? 'panelLeft' : undefined}>
         {p ? (
-          <TextReader {...props} />
+          <TextReader {...props} locked={locked} />
         ) : (
           <Reader
             {...props}
             key={b.id}
+            locked={locked}
             tool={tool}
             setTool={changeTool}
             follow={follow}

@@ -195,6 +195,7 @@ button[aria-pressed='true'] {
 }
 header {
   height: 72px;
+  white-space: nowrap;
   flex: none;
   padding: 0 30px;
   background: #fffefa;
@@ -206,6 +207,76 @@ header {
   font-weight: 820;
   letter-spacing: -0.065em;
   gap: 10px;
+}
+.headerGroup {
+  display: contents;
+}
+.screenTools {
+  display: flex;
+  flex: none;
+  gap: 3px;
+  padding: 2px;
+  border: 1px solid var(--edge);
+  border-radius: 13px;
+  background: #fff;
+}
+.screenTools button {
+  min-width: 39px;
+  min-height: 38px;
+  padding: 0 9px;
+  border-radius: 10px;
+  color: #54554c;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.screenTools button:hover {
+  background: var(--tint);
+}
+.screenTools .lightSwitch[aria-pressed='true'] {
+  background: #fff0bc;
+  color: #875000;
+}
+.lightSwitch[aria-pressed='true'] svg {
+  fill: #ffd564;
+}
+.lightSwitch[aria-busy='true'] {
+  opacity: 0.55;
+}
+.screenTools .patternLock[aria-pressed='true'] {
+  background: var(--green);
+  color: #fff;
+}
+.locked main {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.locked .workspace {
+  position: relative;
+}
+.locked .workspace::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+}
+.locked .toolbox,
+.locked .windows {
+  visibility: hidden;
+}
+.locked .textDesk,
+.locked .progressPane,
+.locked .detail {
+  overflow: hidden;
+}
+.locked .readerBar,
+.locked .headerGroup button:not(.bookName),
+.locked .detail button,
+.locked .mobileToggle {
+  opacity: 0.56;
+}
+.locked .readerBar {
+  background: var(--tint);
 }
 .brand img {
   width: 35px;
@@ -1453,7 +1524,21 @@ footer .primary {
     padding: 0;
     border: none;
   }
+}
+@media (max-width: 1199px) {
   .saveStatus {
+    display: none;
+  }
+}
+@media (max-width: 950px) {
+  .patternLock span,
+  .bookName small {
+    display: none;
+  }
+}
+@media (max-width: 785px) {
+  .brand,
+  .divider {
     display: none;
   }
 }
@@ -1628,11 +1713,19 @@ footer .primary {
   }
 }
 @media (max-width: 660px) {
-  .brand,
-  .divider,
+  header {
+    padding-inline: 8px;
+    gap: 4px;
+  }
+  .screenTools button {
+    min-width: 36px;
+    padding: 0 7px;
+  }
+  header .crumb {
+    display: none;
+  }
   .libraryBtn span,
-  .add span,
-  .bookName small {
+  .add span {
     display: none;
   }
   .bookName {
@@ -1800,6 +1893,12 @@ footer .primary {
   }
 }
 @media (max-width: 370px) {
+  .bookName svg {
+    display: none;
+  }
+  header .ico {
+    width: 30px;
+  }
   .readerBar .ico,
   .focusBtn {
     width: 26px;
@@ -1814,5 +1913,13 @@ footer .primary {
   }
   .actions .primary svg {
     display: none;
+  }
+}
+@media (max-width: 440px) {
+  header .logButton.timing svg {
+    display: none;
+  }
+  header .logButton.timing {
+    font-size: 12px;
   }
 }

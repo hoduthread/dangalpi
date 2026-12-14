@@ -37,6 +37,225 @@ test.beforeEach(async ({ page }) => {
   await page.goto('./')
   await ready(page)
 })
+test('pattern lock freezes gestures, editing, and shortcuts but keeps the counter live', async ({
+  page: p,
+}) => {
+  await button(p, '집중 모드').click()
+  await button(p, '확대').click()
+  await button(p, '체크').click()
+  const r = (await p.getByTestId('active-row').boundingBox())!
+  await p.mouse.click(r.x + 90, r.y + 4)
+  await expect(p.locator('.marks circle')).toHaveCount(1)
+  const position = () => p.locator('.paperScroll').evaluate((el) => [el.scrollLeft, el.scrollTop])
+  const before = await position()
+  await button(p, '도안 잠금').click()
+  await expect(button(p, '도안 잠금 해제')).toBeVisible()
+  await expect(p.locator('.toolbox')).toBeHidden()
+  await expect(p.locator('.readerBar')).toHaveAttribute('inert', '')
+  await p.mouse.move(r.x + 160, r.y + 4)
+  await p.mouse.down()
+  await p.mouse.move(r.x + 63, r.y + 75, { steps: 6 })
+  await p.mouse.up()
+  await p.mouse.wheel(100, 150)
+  await p.keyboard.down('Control')
+  await p.mouse.wheel(0, -100)
+  await p.keyboard.up('Control')
+  await p.keyboard.press('Control+z')
+  await p.keyboard.press('Escape')
+  await p.locator('.mode').click({ force: true })
+  await p.locator('.zoom .ico').last().click({ force: true })
+  await expect(p.locator('dialog')).toHaveCount(0)
+  await expect(p.locator('.marks circle')).toHaveCount(1)
+  await expect(p.locator('.zoom')).toContainText('110%')
+  expect(await position()).toEqual(before)
+  await button(p, '12단 완료').click()
+  await expect(button(p, '13단 완료')).toBeVisible()
+  await button(p, '한 단 되돌리기').click()
+  await p.keyboard.press('Space')
+  await p.keyboard.press('Space')
+  await expect(button(p, '13단 완료')).toBeVisible()
+  await p.keyboard.press('Backspace')
+  await expect(button(p, '12단 완료')).toBeVisible()
+  await button(p, '도안 잠금 해제').click()
+  await expect(button(p, '원문 보기')).toBeVisible()
+  await button(p, '필기 취소').click()
+  await expect(p.locator('.marks circle')).toHaveCount(0)
+})
+test('locked header fits narrow screens with a running timer', async ({ page: p }) => {
+  await button(p, '작업 로그').click()
+  await button(p, '시작').click()
+  await button(p, '닫기').click()
+  await button(p, '도안 잠금').click()
+  for (const width of [320, 661, 820, 886, 1081]) {
+    await p.setViewportSize({ width, height: 810 })
+    const header = p.locator('header')
+    expect(await header.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+    expect(
+      await header.evaluate((el) =>
+        Array.from(el.querySelectorAll('button')).every((b) => b.offsetHeight <= 44),
+      ),
+    ).toBeTruthy()
+    expect((await p.locator('.bookName b').boundingBox())!.width).toBeGreaterThan(24)
+    await expect(button(p, '12단 완료')).toBeInViewport()
+  }
+})
+test('tablet lock blocks touch pan and pinch, then releases them', async ({ browser }) => {
+  const context = await browser.newContext({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 820, height: 1000 },
+  })
+  const p = await context.newPage()
+  await p.goto('http://127.0.0.1:4173/')
+  await ready(p)
+  for (let i = 0; i < 4; i++) await button(p, '확대').tap()
+  const view = p.locator('.paperScroll')
+  await view.evaluate((el) => el.scrollTo(75, 140))
+  await button(p, '도안 잠금').tap()
+  const cdp = await context.newCDPSession(p)
+  const swipe = async () => {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 300, y: 450 }] })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 240, y: 400 }] })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  }
+  await swipe()
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [
+      { x: 300, y: 400 },
+      { x: 420, y: 400 },
+    ],
+  })
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
+    touchPoints: [
+      { x: 240, y: 400 },
+      { x: 480, y: 400 },
+    ],
+  })
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await expect(p.locator('.zoom')).toContainText('140%')
+  expect(await view.evaluate((el) => [el.scrollLeft, el.scrollTop, visualViewport?.scale])).toEqual([
+    75, 140, 1,
+  ])
+  await button(p, '12단 완료').tap()
+  await button(p, '한 단 되돌리기').tap()
+  await button(p, '도안 잠금 해제').tap()
+  const left = await view.evaluate((el) => el.scrollLeft)
+  await swipe()
+  await expect.poll(() => view.evaluate((el) => el.scrollLeft)).toBeGreaterThan(left)
+  await context.close()
+})
+test('wake lock reflects real grant status, resumes after tab changes and handles release', async ({
+  page: p,
+}) => {
+  await p.addInitScript(() => {
+    let count = 0
+    Object.defineProperty(navigator, 'wakeLock', {
+      value: {
+        request: async (type: string) => {
+          if (type !== 'screen') throw new Error(type)
+          document.body.dataset.requests = String(++count)
+          const sentinel = Object.assign(new EventTarget(), {
+            released: false,
+            async release() {
+              if (this.released) return
+              this.released = true
+              document.body.dataset.released = String(count)
+              this.dispatchEvent(new Event('release'))
+            },
+          })
+          window.addEventListener('testrelease', () => sentinel.release(), { once: true })
+          return sentinel
+        },
+      },
+    })
+  })
+  await p.reload()
+  await ready(p)
+  const light = button(p, '화면 켜짐 유지')
+  await expect(light).toHaveAttribute('aria-pressed', 'false')
+  await light.click()
+  await expect(light).toHaveAttribute('aria-pressed', 'true')
+  await button(p, '도안 잠금').click()
+  await button(p, '12단 완료').click()
+  await expect(p.locator('body')).toHaveAttribute('data-requests', '1')
+  const hidden = (value: boolean) =>
+    p.evaluate((v) => {
+      Object.defineProperty(document, 'hidden', { value: v, configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }, value)
+  await hidden(true)
+  await expect(p.locator('body')).toHaveAttribute('data-released', '1')
+  await hidden(false)
+  await expect(p.locator('body')).toHaveAttribute('data-requests', '2')
+  await expect(light).toHaveAttribute('aria-pressed', 'true')
+  await light.click()
+  await expect(p.locator('body')).toHaveAttribute('data-released', '2')
+  await light.click()
+  await expect(light).toHaveAttribute('aria-pressed', 'true')
+  await p.evaluate(() => window.dispatchEvent(new Event('testrelease')))
+  await expect(light).toHaveAttribute('aria-pressed', 'false')
+  await expect(button(p, '도안 잠금 해제')).toBeVisible()
+})
+test('unsupported browsers explain why the bulb is off', async ({ page: p }) => {
+  await p.addInitScript(() =>
+    Object.defineProperty(navigator, 'wakeLock', { value: undefined, configurable: true }),
+  )
+  await p.reload()
+  await ready(p)
+  const light = button(p, '화면 켜짐 유지')
+  await light.click()
+  await expect(p.getByRole('status')).toContainText('지원하지 않아요')
+  await expect(light).toHaveAttribute('aria-pressed', 'false')
+})
+test('denied screen wake requests leave the bulb off', async ({ page: p }) => {
+  await p.addInitScript(() => {
+    Object.defineProperty(navigator, 'wakeLock', {
+      value: {
+        request: async () => {
+          throw new Error('denied')
+        },
+      },
+    })
+  })
+  await p.reload()
+  await ready(p)
+  const light = button(p, '화면 켜짐 유지')
+  await light.click()
+  await expect(p.getByRole('status')).toContainText('절전 모드')
+  await expect(light).toHaveAttribute('aria-pressed', 'false')
+})
+test('turning the light off during a pending request releases a late grant', async ({ page: p }) => {
+  await p.addInitScript(() => {
+    Object.defineProperty(navigator, 'wakeLock', {
+      value: {
+        request: () =>
+          new Promise((resolve) => {
+            window.addEventListener(
+              'grant',
+              () =>
+                resolve({
+                  release: async () => {
+                    document.body.dataset.late = 'released'
+                  },
+                }),
+              { once: true },
+            )
+          }),
+      },
+    })
+  })
+  await p.reload()
+  await ready(p)
+  const light = button(p, '화면 켜짐 유지')
+  await light.click()
+  await expect(light).toHaveAttribute('aria-busy', 'true')
+  await light.click()
+  await p.evaluate(() => window.dispatchEvent(new Event('grant')))
+  await expect(p.locator('body')).toHaveAttribute('data-late', 'released')
+  await expect(light).toHaveAttribute('aria-pressed', 'false')
+})
 test('timer tracks active time, persists on reload and prepares an editable daily summary', async ({
   page: p,
 }) => {

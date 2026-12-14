@@ -56,6 +56,7 @@ const tools = {
 export type Tool = keyof typeof tools
 type Action = Tool | 'column'
 type Props = Base & {
+  locked: boolean
   tool: Tool
   setTool: (t: Tool) => void
   follow: number
@@ -342,7 +343,7 @@ export function Reader(props: Props) {
   useEffect(() => {
     clearDrag()
     pointers.current.clear()
-  }, [b.page, tool])
+  }, [b.page, tool, props.locked])
   function commit(items: Stroke[]) {
     hist.undo.push(inks)
     if (hist.undo.length > 60) hist.undo.shift()
@@ -356,6 +357,7 @@ export function Reader(props: Props) {
     edit((d) => (d.ink[d.page] = items))
   }
   useEffect(() => {
+    if (props.locked) return
     function keys(e: KeyboardEvent) {
       if (
         document.querySelector('dialog[open]') ||
@@ -400,7 +402,7 @@ export function Reader(props: Props) {
     if (eraserCursor.current) eraserCursor.current.hidden = true
   }
   function start(e: PointerEvent) {
-    if (!canvas || !page.current) return
+    if (props.locked || !canvas || !page.current) return
     e.currentTarget.setPointerCapture(e.pointerId)
     const at: Point = [e.clientX, e.clientY]
     pointers.current.set(e.pointerId, at)
@@ -579,7 +581,7 @@ export function Reader(props: Props) {
   const clip: Box = strip ?? [0, 0, 1, 1]
   return (
     <section className="workspace">
-      <div className="readerBar spread">
+      <div className="readerBar spread" inert={props.locked}>
         <div className="row">
           <Icon
             label="이전 쪽"
@@ -664,7 +666,7 @@ export function Reader(props: Props) {
           </button>
         </div>
       </div>
-      <div className="desk">
+      <div className="desk" inert={props.locked}>
         <div className="paperScroll" ref={scroll}>
           <div
             className={'centering ' + (focus ? 'focused' : '')}

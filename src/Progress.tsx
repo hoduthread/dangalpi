@@ -35,6 +35,7 @@ import {
 } from './model'
 import { type Base, Icon } from './ui'
 type Props = Base & {
+  locked: boolean
   advance: (action: 1 | 0 | -1) => void
   select: () => void
   go: () => void
@@ -136,7 +137,7 @@ export function advanceLabel(b: Book) {
   }
 }
 export function Progress(props: Props) {
-  const { b, edit, open, advance, select, go, expand, expanded } = props
+  const { b, edit, open, advance, select, go, expand, expanded, locked } = props
   const r = current(b),
     p = b.pieces[b.active],
     state = p ? phase(p) : ''
@@ -166,6 +167,7 @@ export function Progress(props: Props) {
       <div className="meter">
         <button
           className="mobileToggle"
+          disabled={locked}
           onClick={expand}
           aria-label={expanded ? '작업 패널 접기' : '작업 패널 열기'}
         >
@@ -173,7 +175,7 @@ export function Progress(props: Props) {
         </button>
         {r || p || complete ? (
           <>
-            <div className="spread counterHead">
+            <div className="spread counterHead" inert={locked}>
               <button
                 onClick={p ? () => open({ name: 'settings' }) : go}
                 title={p ? '부위 선택' : '현재 단으로 이동'}
@@ -212,7 +214,11 @@ export function Progress(props: Props) {
                   <strong className="end">완성!</strong>
                 ) : (
                   <>
-                    <button aria-label="현재 단 설정" disabled={!r} onClick={() => open({ name: 'jump' })}>
+                    <button
+                      aria-label="현재 단 설정"
+                      disabled={locked || !r}
+                      onClick={() => open({ name: 'jump' })}
+                    >
                       {n}
                     </button>
                     <b>단</b>
@@ -249,7 +255,7 @@ export function Progress(props: Props) {
               </div>
             )}
             {!complete && (
-              <div className="alertsSlot">
+              <div className="alertsSlot" inert={locked}>
                 {taskNames || nowNote || nextNote ? (
                   <button
                     className="alerts"
@@ -299,7 +305,7 @@ export function Progress(props: Props) {
               </button>
             </div>
             {r && openEnd(r) && (
-              <div className="row manualTools">
+              <div className="row manualTools" inert={locked}>
                 {r.mode === 4 && (
                   <>
                     <Icon
@@ -322,7 +328,7 @@ export function Progress(props: Props) {
             )}
           </>
         ) : (
-          <div className="first">
+          <div className="first" inert={locked}>
             <h2>어디부터 뜰까요?</h2>
             <p>도안에서 읽을 범위를 드래그하면 한 단씩 따라갈 수 있어요.</p>
             <button className="primary" onClick={select}>
@@ -332,7 +338,7 @@ export function Progress(props: Props) {
           </div>
         )}
       </div>
-      <div className="detail">
+      <div className="detail" inert={locked}>
         {p ? (
           <div className="sections">
             <div className="spread">
@@ -376,7 +382,7 @@ export function Progress(props: Props) {
     </aside>
   )
 }
-export function TextReader({ b, open }: Base) {
+export function TextReader({ b, open, locked }: Base & { locked: boolean }) {
   const p = b.pieces[b.active],
     now = phase(p),
     row = p.completed_rows + 1
@@ -386,7 +392,7 @@ export function TextReader({ b, open }: Base) {
       <article>
         <div className="spread">
           <h2>{p.name}</h2>
-          <button className="soft" onClick={() => open({ name: 'measure' })}>
+          <button className="soft" disabled={locked} onClick={() => open({ name: 'measure' })}>
             코 수 실측
           </button>
         </div>
