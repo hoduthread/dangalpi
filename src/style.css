@@ -869,6 +869,7 @@ em {
   gap: 6px;
 }
 .manageNav {
+  flex: none;
   border-radius: 12px;
   background: var(--tint);
   padding: 4px;

@@ -1,5 +1,5 @@
 import { ArrowRight, ChevronDown, Minus, Plus, Scan, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   band,
   countAt,
@@ -76,6 +76,21 @@ function Stepper({ label, value, change }: { label: string; value: number; chang
   )
 }
 type EditRegion = (data: Partial<Region>) => void
+
+function FirstFace({ r, change }: { r: Region; change: EditRegion }) {
+  return (
+    <label>
+      첫 단의 면
+      <select value={r.face} onChange={(e) => change({ face: +e.target.value })}>
+        {faces.map((m, i) => (
+          <option key={i} value={i}>
+            {m}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
 
 function TaskFields({ r, change, tasks }: { r: Region; change: EditRegion; tasks: boolean }) {
   return (
@@ -294,15 +309,24 @@ export function RegionEditor({
 }) {
   const [r, set] = useState(() => structuredClone(initial))
   const [remove, ask] = useState(false)
-  const [advanced, showAdvanced] = useState(tasks || ![0, 2, 5].includes(initial.mode))
+  const [advanced, showAdvanced] = useState(tasks || initial.mode === 4)
+  const [length, setLength] = useState(initial.targetCm?.toString() ?? '')
+  // Keep each choice's layout while trying different goals in the same editor.
+  const layouts = useRef(new Map<number, Pick<Region, 'rows' | 'times' | 'bands' | 'cursor' | 'mode'>>())
   const [perRow, setPerRow] = useState(() => everyRow(initial))
   const change: EditRegion = (data) => set({ ...r, ...data })
   const detected = bands.length ? bands : initial.bands
   const repeatable = [0, 2, 5].includes(r.mode)
-  const simple = repeatable && !advanced
+  const goal = repeatable ? 0 : r.mode
+  const simple = !advanced && !tasks && goal !== 4
   const linked = simple && perRow
+  const cm = length.trim().replace(',', '.')
+  const draft = {
+    ...r,
+    targetCm: r.mode === 3 && cm ? (/^(?:\d+\.?\d*|\.\d+)$/.test(cm) ? Number(cm) : NaN) : undefined,
+  }
   const issue =
-    linked && !r.counters[0].delta ? '한 단에 바뀌는 코 수를 입력하세요.' : validateRegion(r, completed)
+    linked && !r.counters[0].delta ? '한 단에 바뀌는 코 수를 입력하세요.' : validateRegion(draft, completed)
   const final = finalStitches(r)
   const toggleAdvanced = () => {
     setPerRow(everyRow(r))
@@ -310,15 +334,35 @@ export function RegionEditor({
   }
   const mode = (v: number) => {
     if (v === r.mode || (v === 0 && r.mode === 2)) return
+    const nextGoal = [0, 5].includes(v) ? 0 : v
+    if (goal !== nextGoal) {
+      const { rows, times, bands, cursor } = r
+      layouts.current.set(goal, { rows, times, bands, cursor, mode: r.mode })
+      const cached = layouts.current.get(nextGoal)
+      if (cached && (nextGoal !== 0 || (cached.mode === 5) === (v === 5))) {
+        setPerRow(everyRow({ ...r, ...cached }))
+        change(cached)
+        return
+      }
+    }
     const times = repeatable && [0, 5].includes(v) ? r.times : 1
     const lines = [0, 4].includes(v)
-    change({
+    const layout = {
       mode: v === 0 && times > 1 ? 2 : v,
       times,
       cursor: 0,
-      rows: lines && detected.length ? detected.length : v === 3 ? 1 : r.rows,
+      rows:
+        v === 1
+          ? Math.min(99999, Math.max(r.done + 1, limit(r)))
+          : lines && detected.length
+            ? detected.length
+            : v === 3
+              ? 1
+              : r.rows,
       bands: lines ? detected : [],
-    })
+    }
+    setPerRow(everyRow({ ...r, ...layout }))
+    change(layout)
   }
   return (
     <Modal title={tasks ? '단별 작업 · 코 수' : index < 0 ? '새 구간' : '구간 수정'} close={close}>
@@ -341,6 +385,53 @@ export function RegionEditor({
             )}
           </div>
           {preview && <Preview src={preview} r={r} />}
+          <div className="manageNav" role="group" aria-label="구간 목표">
+            <button aria-pressed={goal === 1} onClick={() => mode(1)}>
+              단수 지정
+            </button>
+            <button
+              aria-pressed={goal === 0}
+              onClick={() => {
+                if (goal !== 0) mode(layouts.current.get(0)?.mode === 5 ? 5 : 0)
+              }}
+            >
+              구간 반복
+            </button>
+            <button aria-pressed={goal === 3} onClick={() => mode(3)}>
+              길이 도달
+            </button>
+          </div>
+          {goal === 1 && (
+            <div className="repeatBox">
+              <div className="spread">
+                <span>
+                  뜰 단수<small>선택한 영역 고정</small>
+                </span>
+                <Stepper label="단수" value={r.rows} change={(rows) => change({ rows })} />
+              </div>
+            </div>
+          )}
+          {goal === 3 && (
+            <>
+              <div className="fields">
+                <label>
+                  목표 길이 (cm)
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="선택"
+                    value={length}
+                    onChange={(e) => setLength(e.target.value)}
+                  />
+                </label>
+                <FirstFace r={r} change={change} />
+              </div>
+              <p className="info">
+                원하는 길이까지 단을 세고, 직접 길이를 잰 뒤 <b>구간 종료</b>를 누르세요.
+              </p>
+            </>
+          )}
+          {goal === 1 && <FirstFace r={r} change={change} />}
           {repeatable && <RepeatSetup r={r} change={change} perRow={linked} mode={mode} />}
           {simple && (perRow || !r.counters.length) && (
             <StitchSetup
@@ -365,6 +456,12 @@ export function RegionEditor({
           )}
         </>
       )}
+      {!tasks && initial.done > 0 && initial.mode !== r.mode && (
+        <small>
+          완료한 {initial.done}단은 유지돼요. 진행 방식을 바꾸면 이 구간의 이전 작업 로그는 조회만 할 수
+          있어요.
+        </small>
+      )}
       {!issue && final !== null && (
         <div className="stitchResult" aria-live="polite">
           <span>시작 {r.initial}코</span>
@@ -372,16 +469,16 @@ export function RegionEditor({
           <strong>완성 {final}코</strong>
         </div>
       )}
-      {!issue && linked && !r.initial && (
+      {!issue && linked && !r.initial && !openEnd(r) && (
         <p className="info">
           총 {Math.abs(r.counters[0].delta) * limit(r)}코{' '}
           {r.counters[0].delta > 0 ? '늘어납니다.' : '줄어듭니다.'}
         </p>
       )}
-      {!tasks && repeatable && (
+      {!tasks && goal !== 4 && (
         <button className="advancedToggle" aria-expanded={advanced} onClick={toggleAdvanced}>
           <span>고급 설정</span>
-          <small>시작 단 · 겉면/안면 · 단별 작업</small>
+          <small>{repeatable ? '시작 단 · 겉면/안면 · 단별 작업' : '시작 단 · 단별 작업'}</small>
           <ChevronDown size={16} />
         </button>
       )}
@@ -403,33 +500,26 @@ export function RegionEditor({
                     )}
                   </select>
                 </label>
-                <label>
-                  첫 단의 면
-                  <select value={r.face} onChange={(e) => change({ face: +e.target.value })}>
-                    {faces.map((m, i) => (
-                      <option key={i} value={i}>
-                        {m}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                {goal !== 1 && goal !== 3 && <FirstFace r={r} change={change} />}
               </div>
-              <p className="info">
-                {
-                  [
-                    '위에서 아래로 한 줄씩 읽습니다.',
-                    '같은 영역을 보면서 입력한 단수까지 셉니다.',
-                    '마지막 줄에서 첫 줄로 돌아가 반복합니다.',
-                    '목표 길이에 도달하면 직접 구간을 종료하세요.',
-                    '단수와 읽는 줄을 따로 옮깁니다. 종료는 직접 해주세요.',
-                    '숫자 칸을 빼고 실제 격자만 선택하세요. 맨 아래 단부터 위로 읽습니다.',
-                  ][r.mode]
-                }
-              </p>
+              {goal !== 3 && (
+                <p className="info">
+                  {
+                    [
+                      '위에서 아래로 한 줄씩 읽습니다.',
+                      '같은 영역을 보면서 입력한 단수까지 셉니다.',
+                      '마지막 줄에서 첫 줄로 돌아가 반복합니다.',
+                      '목표 길이에 도달하면 직접 구간을 종료하세요.',
+                      '단수와 읽는 줄을 따로 옮깁니다. 종료는 직접 해주세요.',
+                      '숫자 칸을 빼고 실제 격자만 선택하세요. 맨 아래 단부터 위로 읽습니다.',
+                    ][r.mode]
+                  }
+                </p>
+              )}
               <div className="fields">
-                {[1, 4].includes(r.mode) && (
+                {r.mode === 4 && (
                   <NumberField
-                    label={r.mode === 1 ? '단수' : '줄 수'}
+                    label="줄 수"
                     n={r.rows}
                     change={(rows) => change({ rows, bands: [], cursor: 0 })}
                   />
@@ -477,7 +567,7 @@ export function RegionEditor({
       )}
       <footer className="regionFooter">
         <button onClick={close}>취소</button>
-        <button className="primary" disabled={!!issue} onClick={() => save(r)}>
+        <button className="primary" disabled={!!issue} onClick={() => save(draft)}>
           {startNow ? '뜨기 시작' : index < 0 ? '구간 추가' : '저장'}
         </button>
       </footer>

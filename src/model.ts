@@ -9,6 +9,7 @@ export type Region = {
   page: number
   rect: Box
   mode: number
+  targetCm?: number
   rows: number
   first: number
   times: number
@@ -293,6 +294,8 @@ export function upcoming(r: Region) {
 }
 export function validateRegion(r: Region, completed = false) {
   if (!r.title.trim()) return '구간 이름을 입력하세요.'
+  if (r.targetCm !== undefined && (!Number.isFinite(r.targetCm) || r.targetCm <= 0))
+    return '목표 길이는 0보다 큰 숫자로 입력하거나 비워 두세요.'
   if (
     ![r.rows, r.times, r.first].every((n) => Number.isInteger(n) && n >= 1 && n <= 99999) ||
     limit(r) > 999999

@@ -184,7 +184,7 @@ export function Progress(props: Props) {
               {r && (
                 <button
                   className="mode"
-                  title="구간 및 반복 횟수 수정"
+                  title="구간 목표와 진행 방식 수정"
                   onClick={() => open({ name: 'region', index: b.index, draft: r })}
                 >
                   {r.mode === 5 ? (
@@ -192,6 +192,8 @@ export function Progress(props: Props) {
                       <ArrowUp size={14} />
                       차트
                     </>
+                  ) : r.mode === 3 && r.targetCm ? (
+                    '목표 ' + r.targetCm + 'cm'
                   ) : r.mode === 2 ? (
                     '반복 ' + (Math.floor(r.done / r.rows) + 1) + ' / ' + r.times + '회'
                   ) : (
