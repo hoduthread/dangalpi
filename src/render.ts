@@ -117,6 +117,42 @@ function enhance(canvas: HTMLCanvasElement) {
   }
   ctx.putImageData(a, 0, 0)
 }
+// Sample only the neighborhood of the initial contact. Wide dark runs indicate
+// printed grid rules, while shorter runs form the glyphs of a text line.
+export function nearbyRow(canvas: HTMLCanvasElement, [x, y]: Point): Point {
+  const w = Math.min(canvas.width, Math.max(48, Math.round(canvas.width * 0.14)))
+  const h = Math.min(canvas.height, Math.max(48, Math.round(canvas.height * 0.12)))
+  const left = clamp(Math.round(x * canvas.width - w / 2), 0, canvas.width - w)
+  const top = clamp(Math.round(y * canvas.height - h / 2), 0, canvas.height - h)
+  const data = canvas.getContext('2d')!.getImageData(left, top, w, h).data
+  const rules: number[] = []
+  let first = -1
+  for (let j = 0; j <= h; j++) {
+    let ink = 0
+    if (j < h) for (let i = 0; i < w; i++) if (data[(j * w + i) * 4 + 1] < 155) ink++
+    if (ink > w * 0.65) {
+      if (first < 0) first = j
+    } else if (first >= 0) {
+      if (j - first <= Math.max(4, h * 0.04)) rules.push((top + (j + first) / 2) / canvas.height)
+      first = -1
+    }
+  }
+  const idx = rules.findIndex((v) => v > y)
+  if (idx > 0) {
+    const gap = rules[idx] - rules[idx - 1]
+    const similar = (n: number) => Math.abs(n - gap) < gap * 0.25
+    if (similar(rules[idx - 1] - rules[idx - 2]) || similar(rules[idx + 1] - rules[idx]))
+      return [rules[idx - 1], rules[idx]]
+  }
+  const lines = detect(canvas, [
+    left / canvas.width,
+    top / canvas.height,
+    w / canvas.width,
+    h / canvas.height,
+  ])
+  const found = lines.find(([a, b]) => a <= y && b >= y && b - a <= 0.045)
+  return found ?? [y - 0.008, y + 0.008]
+}
 export function detect(canvas: HTMLCanvasElement, [x, y, w, h]: Box): Point[] {
   const sample = document.createElement('canvas')
   const scale = Math.min(1, 900 / canvas.width, 1800 / canvas.height)

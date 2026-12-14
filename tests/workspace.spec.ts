@@ -37,6 +37,76 @@ test.beforeEach(async ({ page }) => {
   await page.goto('./')
   await ready(page)
 })
+test('horizontal highlighter: height, row alignment, undo, zoom and reload', async ({ page: p }) => {
+  await button(p, '형광펜').click()
+  const value = button(p, '형광펜 높이 초기화')
+  await expect(value).toHaveText('1줄')
+  const row = (await p.getByTestId('active-row').boundingBox())!
+  const marks = p.locator('.marks rect')
+  await drag(p, 0.21, 0.53, 0.57, 0.53)
+  await expect(marks).toHaveCount(1)
+  const first = (await marks.first().boundingBox())!
+  expect(first.height).toBeCloseTo(row.height, 1)
+  expect(first.y).toBeCloseTo(row.y, 1)
+  await button(p, '형광펜 높이 늘리기').click()
+  await button(p, '형광펜 높이 늘리기').click()
+  await expect(value).toHaveText('1.5줄')
+  await drag(p, 0.76, 0.412, 0.3, 0.44)
+  await expect(marks).toHaveCount(2)
+  const second = (await marks.last().boundingBox())!
+  expect(second.height).toBeCloseTo(first.height * 1.5, 1)
+  await value.click()
+  await expect(value).toHaveText('1줄')
+  await button(p, '지우개').click()
+  await p.mouse.click(second.x + 10, second.y + second.height / 2)
+  await expect(marks).toHaveCount(1)
+  await button(p, '필기 취소').click()
+  await expect(marks).toHaveCount(2)
+  await expect(button(p, '12단 완료')).toBeVisible()
+  await button(p, '확대').click()
+  await p.reload()
+  await ready(p)
+  await expect(marks).toHaveCount(2)
+  expect((await marks.first().boundingBox())!.height).toBeCloseTo(first.height * 1.1, 1)
+  expect((await marks.last().boundingBox())!.height).toBeCloseTo(second.height * 1.1, 1)
+})
+test('phone: a single tap on a stitch and a touch swipe in focus mode', async ({ browser }) => {
+  const touch = await browser.newContext({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 390, height: 844 },
+  })
+  const p = await touch.newPage()
+  await p.goto('http://127.0.0.1:4173/')
+  await ready(p)
+  await button(p, '집중 모드').tap()
+  await button(p, '형광펜').tap()
+  const row = (await p.getByTestId('active-row').boundingBox())!
+  const marks = p.locator('.marks rect')
+  const y = row.y + row.height / 2
+  await p.touchscreen.tap(row.x + 25, y)
+  await expect(marks).toHaveCount(1)
+  expect((await marks.first().boundingBox())!.height).toBeCloseTo(row.height, 1)
+  await button(p, '형광펜 높이 줄이기').tap()
+  await expect(button(p, '형광펜 높이 초기화')).toHaveText('0.75줄')
+  const cdp = await touch.newCDPSession(p)
+  for (const [type, x] of [
+    ['touchStart', 70],
+    ['touchMove', 160],
+    ['touchMove', 240],
+    ['touchEnd', 0],
+  ] as const)
+    await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x ? [{ x: row.x + x, y }] : [] })
+  await expect(marks).toHaveCount(2)
+  const swipe = (await marks.last().boundingBox())!
+  expect(swipe.height).toBeCloseTo(row.height * 0.75, 1)
+  expect(swipe.width).toBeGreaterThan(160)
+  await button(p, '지우개').tap()
+  await p.touchscreen.tap(row.x + 100, y)
+  await expect(marks).toHaveCount(1)
+  await expect(button(p, '12단 완료')).toBeVisible()
+  await touch.close()
+})
 test('progress, focus, ink, reference, memo and persistence', async ({ page: p }) => {
   await button(p, '12단 완료').click()
   await expect(button(p, '13단 완료')).toBeVisible()
@@ -157,13 +227,11 @@ test('desktop photo migration preserves row and ink, rejects wrong original', as
       },
     ],
   }
-  await p
-    .getByLabel('백업 파일')
-    .setInputFiles({
-      name: 'projects.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(saved)),
-    })
+  await p.getByLabel('백업 파일').setInputFiles({
+    name: 'projects.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(saved)),
+  })
   const select = p.locator('dialog input[type=file]')
   await select.setInputFiles('public/icon-192.png')
   await expect(p.getByRole('status')).toContainText('같은 원본')
@@ -238,9 +306,17 @@ for (const [name, pages] of [
       await expect.poll(async () => (await read(p)).page).toBe(2)
       await ready(p)
     }
-    await button(p, '구간 지정').first().click()
     const realBook = file === process.env.BOOK
-    if (realBook) await p.locator('.paperScroll').evaluate((node) => (node.scrollTop = 460))
+    if (realBook) {
+      await p.locator('.paperScroll').evaluate((node) => (node.scrollTop = 460))
+      await button(p, '형광펜').click()
+      await drag(p, 0.45, 2692 / 3740, 0.58, 2692 / 3740)
+      const mark = (await p.locator('.marks rect').boundingBox())!
+      const image = (await sheet(p).boundingBox())!
+      expect(Math.abs((mark.height / image.height) * 3740 - 27.5)).toBeLessThan(2)
+      await button(p, '필기 취소').click()
+    }
+    await button(p, '구간 지정').first().click()
     if (realBook) await drag(p, 1144 / 2772, 2266 / 3740, 1848 / 2772, 2926 / 3740)
     else await drag(p, 0.15, 0.13, 0.86, 0.32)
     await p.getByLabel('진행 방식').selectOption(realBook ? '5' : '2')

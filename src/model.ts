@@ -131,6 +131,36 @@ export function locate(r: Region, y: number) {
     )
   return clamp(Math.floor(((y - r.rect[1]) / r.rect[3]) * r.rows), 0, r.rows - 1)
 }
+
+// A fixed area can contain a whole paragraph. Only use row-based regions as guides.
+export function markedRow(b: Book, p: Point): Point | undefined {
+  const matches = (r: Region) => r.page === b.page && ![1, 3].includes(r.mode) && inside(p, r.rect)
+  const active = current(b)
+  const r = active && matches(active) ? active : b.regions.find(matches)
+  if (!r) return
+  const [, top, , height] = band(r, locate(r, p[1]))
+  return [top, top + height]
+}
+
+// Keep the same two-corner representation as previous web and desktop backups.
+export function markerPoints(
+  startX: number,
+  endX: number,
+  [top, bottom]: Point,
+  scale: number,
+  aspect: number,
+  clip: Box,
+): Point[] {
+  const center = (top + bottom) / 2
+  const half = ((bottom - top) * scale) / 2
+  const x = clamp(endX, clip[0], clip[0] + clip[2])
+  // A tap leaves a small dab. A swipe follows the starting line in either direction.
+  const pad = Math.max(0, half * aspect - Math.abs(x - startX) / 2)
+  return [
+    [Math.max(clip[0], Math.min(startX, x) - pad), Math.max(clip[1], center - half)],
+    [Math.min(clip[0] + clip[2], Math.max(startX, x) + pad), Math.min(clip[1] + clip[3], center + half)],
+  ]
+}
 export function crop(b: Book): Box | undefined {
   const r = current(b)
   if (!r || b.page !== r.page) return b.pin?.page === b.page ? b.pin.rect : undefined

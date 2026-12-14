@@ -29,13 +29,15 @@ import {
   current,
   inside,
   locate,
+  markedRow,
+  markerPoints,
   region,
   sizes,
   type Box,
   type Point,
   type Stroke,
 } from './model'
-import { detect, useCanvas } from './render'
+import { detect, nearbyRow, useCanvas } from './render'
 import { Icon, type Base } from './ui'
 const tools = {
   pan: ['이동 · 책갈피', Hand],
@@ -172,12 +174,14 @@ type Drag = {
   at: Point
   scroll: Point
   items: Stroke[]
+  markerRow?: Point
 }
 export function Reader(props: Props) {
   const { b, edit, open, notice, tool, setTool, follow, redraw } = props
   const { canvas, error } = useCanvas(b, b.page)
   const [color, setColor] = useState(0),
     [weight, setWeight] = useState(1)
+  const [markerHeight, setMarkerHeight] = useState(1)
   const [preview, setPreview] = useState<Stroke[]>(),
     [selection, setSelection] = useState<Box>()
   const [space, setSpace] = useState({ w: 880, h: 700 })
@@ -382,11 +386,22 @@ export function Reader(props: Props) {
       at,
       scroll: [view.scrollLeft, view.scrollTop],
       items: inks,
+      markerRow: action === 'highlight' ? (markedRow(b, p) ?? nearbyRow(canvas, p)) : undefined,
     }
-    if (['pen', 'check', 'eraser'].includes(action)) paint(drag.current, p)
+    if (['pen', 'check', 'eraser', 'highlight'].includes(action)) paint(drag.current, p)
   }
   function paint(d: Drag, p: Point) {
-    if (d.action === 'eraser') {
+    if (d.markerRow) {
+      d.items = [
+        ...inks,
+        {
+          tool: 'highlight',
+          color: highlights[color],
+          width: 1,
+          pts: markerPoints(d.start[0], p[0], d.markerRow, markerHeight, ratio, clip),
+        },
+      ]
+    } else if (d.action === 'eraser') {
       const last = d.pts.at(-1)!
       const n = Math.max(1, Math.ceil(Math.hypot((p[0] - last[0]) * width, (p[1] - last[1]) * height) / 7))
       for (let i = 1; i <= n; i++)
@@ -411,12 +426,11 @@ export function Reader(props: Props) {
           return
         }
       }
-      const marker = d.action === 'highlight'
       const stroke: Stroke = {
         tool: d.action as Stroke['tool'],
-        color: (marker ? highlights : palette)[color],
+        color: palette[color],
         width: (d.action === 'check' ? [0.008, 0.014, 0.021] : [0.0018, 0.0035, 0.006])[weight],
-        pts: marker ? [d.start, p] : [...pts],
+        pts: [...pts],
       }
       d.items = [...items, stroke]
     }
@@ -444,6 +458,7 @@ export function Reader(props: Props) {
     if (!d || d.id !== e.pointerId || !canvas) return
     const p = pagePoint(e),
       tap = Math.hypot(e.clientX - d.at[0], e.clientY - d.at[1]) < 5
+    if (d.markerRow) paint(d, p)
     clearDrag()
     const area = box(d.start, p)
     if (d.action === 'select' || d.action === 'reference') {
@@ -468,7 +483,6 @@ export function Reader(props: Props) {
       open({ name: 'region', index: redraw ?? -1, draft, bands, preview: selectPreview(area) })
       setTool('pan')
     } else if (['check', 'pen', 'eraser', 'highlight'].includes(d.action)) {
-      if (d.action === 'highlight' && (tap || !area[3])) return
       if (d.items !== inks) commit(d.items)
     } else if (d.action === 'column' && guide) {
       edit((v) => {
@@ -673,7 +687,32 @@ export function Reader(props: Props) {
                   onClick={() => setColor(i)}
                 />
               ))}
-            {tool !== 'highlight' && (
+            {tool === 'highlight' ? (
+              <div className="markerHeight row" role="group" aria-label="형광펜 높이">
+                <span>높이</span>
+                <Icon
+                  icon={Minus}
+                  size={16}
+                  label="형광펜 높이 줄이기"
+                  disabled={markerHeight <= 0.5}
+                  onClick={() => setMarkerHeight((h) => h - 0.25)}
+                />
+                <button
+                  title="기본 높이 1줄로 되돌리기"
+                  aria-label="형광펜 높이 초기화"
+                  onClick={() => setMarkerHeight(1)}
+                >
+                  <output>{markerHeight}줄</output>
+                </button>
+                <Icon
+                  icon={Plus}
+                  size={16}
+                  label="형광펜 높이 늘리기"
+                  disabled={markerHeight >= 3}
+                  onClick={() => setMarkerHeight((h) => h + 0.25)}
+                />
+              </div>
+            ) : (
               <select aria-label="굵기" value={weight} onChange={(e) => setWeight(+e.target.value)}>
                 {['가늘게', '보통', '굵게'].map((t, i) => (
                   <option value={i} key={i}>

@@ -508,7 +508,7 @@ main {
   gap: 9px;
   padding: 4px 8px 4px 14px;
 }
-.palette button:not(.ico) {
+.palette > button:not(.ico) {
   height: 18px;
   width: 18px;
   border-radius: 100%;
@@ -522,6 +522,47 @@ main {
   border: 0;
   background: none;
   font-size: 14px;
+}
+.markerHeight {
+  margin-left: 4px;
+  border-left: 1px solid var(--edge);
+  padding-left: 11px;
+  font-size: 13px;
+}
+.markerHeight span {
+  color: var(--muted);
+}
+.markerHeight output {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.markerHeight button:not(.ico) {
+  min-width: 44px;
+  min-height: 34px;
+  border-radius: 7px;
+  background: var(--tint);
+}
+@media (max-width: 420px) {
+  .markerHeight {
+    padding-left: 3px;
+    margin-left: 0;
+  }
+  .markerHeight span {
+    display: none;
+  }
+  .markerHeight .ico {
+    width: 31px;
+  }
+  .palette:has(.markerHeight) {
+    gap: 7px;
+    padding: 4px 5px 4px 11px;
+  }
+}
+@media (max-width: 350px) {
+  .palette:has(.markerHeight) {
+    gap: 5px;
+    padding-left: 8px;
+  }
 }
 .windows {
   bottom: 20px;
