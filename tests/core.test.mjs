@@ -17,7 +17,50 @@ import {
   phase,
   countAt,
   validateRegion,
+  everyRow,
+  setRepeats,
+  finalStitches,
 } from '../src/model.ts'
+test('two shoulder rows nine times: repeat both lines and count both increases until 70 stitches', () => {
+  const b = makeBook('lulu', 'Lulu', 'pdf')
+  const first = region(0, [0.1, 0.1, 0.8, 0.05], '어깨 코늘림', 2)
+  first.face = 1
+  first.bands = [
+    [0.1, 0.12],
+    [0.13, 0.15],
+  ]
+  first.initial = 34
+  first.counters = [{ label: '어깨 코늘림', start: 1, interval: 1, times: 2, delta: 2 }]
+  const r = setRepeats(first, 9, everyRow(first))
+  b.regions.push(r)
+  assert.equal(first.counters[0].times, 2)
+  assert.equal(r.mode, 2)
+  assert.equal(validateRegion(r), '')
+  assert.equal(finalStitches(r), 70)
+  for (let i = 0; i < 18; i++) {
+    assert.equal(line(r), i % 2)
+    assert.equal(status(r).after, 34 + 2 * (i + 1))
+    assert.equal(status(r).due.length, 1)
+    move(b, 1)
+  }
+  assert.equal(b.index, 1)
+  move(b, -1)
+  assert.equal(status(r).before, 68)
+  assert.ok(validateRegion(setRepeats(r, 8, true)))
+})
+test('do not extend partial or unrelated reminders, keep chart direction', () => {
+  const r = region(0, [0, 0, 1, 1], '아래부터', 4, 5)
+  r.initial = 40
+  r.counters = [{ label: '첫 두 단만', start: 1, interval: 1, times: 2, delta: -2 }]
+  assert.equal(everyRow(r), false)
+  const next = setRepeats(r, 3, everyRow(r))
+  assert.equal(next.mode, 5)
+  assert.equal(line(next), 3)
+  assert.equal(finalStitches(next), 36)
+  r.counters.push({ label: '마지막', start: 4, interval: 4, times: 0, delta: 0 })
+  assert.equal(everyRow(r), false)
+  assert.deepEqual(setRepeats(r, 3, false).counters, r.counters)
+})
 test('marker follows the starting chart row or detected text band, never a whole paragraph', () => {
   const b = makeBook('a', 'A', 'pdf', 'a.pdf', 2)
   const chart = region(0, [0.1, 0.25, 0.8, 0.5], 'A', 20, 5)

@@ -478,6 +478,7 @@ function App({ initial }: { initial: Book }) {
         const draft = d.name === 'region' ? d.draft : r!
         return (
           <RegionEditor
+            startNow={index < 0 && b.index === b.regions.length}
             initial={draft}
             preview={d.name === 'region' ? d.preview : undefined}
             bands={d.name === 'region' ? d.bands : undefined}
@@ -590,7 +591,7 @@ function App({ initial }: { initial: Book }) {
                 ? p.setup_done
                   ? '지금까지 뜬 코 수를 기준으로 다시 계산합니다.'
                   : '먼저 코잡기를 완료하세요.'
-                : '이 단 직전까지 완료한 것으로 기록합니다. 반복 작업과 예상 코 수도 함께 바뀝니다.'}
+                : '이 단 직전까지 완료한 것으로 기록합니다. 단별 작업과 예상 코 수도 함께 바뀝니다.'}
             </p>
             <label>
               {measure ? '현재 코 수' : '뜨고 있는 단'}
@@ -664,8 +665,9 @@ function App({ initial }: { initial: Book }) {
             </p>
             <h3>구간과 집중 모드</h3>
             <p>
-              구간 지정 도구로 범위를 그리세요. 차트는 숫자 칸을 빼고 아래에서 위로 읽습니다. 집중
-              모드에서는 1줄, 3줄, 5줄, 전체를 선택할 수 있습니다.
+              도안의 반복할 줄을 한 번만 선택하고 반복 횟수를 입력하세요. 두 줄을 총 9회 뜨면 18단입니다. 매
+              단 코 수가 변한다면 시작 코 수와 한 단에 늘리거나 줄일 전체 코 수를 입력하세요. 차트는 숫자
+              칸을 빼고 아래에서 위로 읽습니다. 집중 모드에서는 1줄, 3줄, 5줄, 전체를 선택할 수 있습니다.
             </p>
             <h3>책갈피와 필기</h3>
             <p>

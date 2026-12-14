@@ -1,8 +1,11 @@
-import { ArrowRight, Plus, Scan, Trash2 } from 'lucide-react'
+import { ArrowRight, ChevronDown, Minus, Plus, Scan, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import {
   band,
   countAt,
+  everyRow,
+  finalStitches,
+  setRepeats,
   faces,
   limit,
   line,
@@ -44,129 +47,39 @@ function Preview({ src, r }: { src: string; r: Region }) {
     </div>
   )
 }
-export function RegionEditor({
-  initial,
-  bands = [],
-  index,
-  completed,
-  tasks,
-  save,
-  close,
-  erase,
-  redraw,
-  preview,
-}: {
-  initial: Region
-  bands?: Point[]
-  index: number
-  completed: boolean
-  tasks: boolean
-  save: (r: Region) => void
-  close: () => void
-  erase?: () => void
-  redraw: () => void
-  preview?: string
-}) {
-  const [r, set] = useState(() => structuredClone(initial))
-  const [remove, ask] = useState(false)
-  const change = (data: Partial<Region>) => set({ ...r, ...data })
-  const issue = validateRegion(r, completed)
-  const detected = bands.length ? bands : initial.bands
-  const mode = (v: number) => {
-    const lines = [0, 2, 4].includes(v)
-    change({
-      mode: v,
-      times: v === 2 ? 2 : 1,
-      cursor: 0,
-      rows: lines && detected.length ? detected.length : v === 3 ? 1 : r.rows,
-      bands: lines ? detected : [],
-    })
-  }
+function Stepper({ label, value, change }: { label: string; value: number; change: (n: number) => void }) {
   return (
-    <Modal title={tasks ? '반복 작업 · 코 수' : index < 0 ? '새 구간' : '구간 수정'} close={close}>
-      {!tasks ? (
-        <>
-          <label>
-            구간 이름
-            <input value={r.title} onChange={(e) => change({ title: e.target.value })} />
-          </label>
-          {preview && <Preview src={preview} r={r} />}
-          <div className="fields">
-            <label>
-              진행 방식
-              <select value={r.mode} onChange={(e) => mode(+e.target.value)}>
-                {modes.map((m, i) => (
-                  <option key={i} value={i}>
-                    {m}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              첫 단의 면
-              <select value={r.face} onChange={(e) => change({ face: +e.target.value })}>
-                {faces.map((m, i) => (
-                  <option key={i} value={i}>
-                    {m}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <p className="info">
-            {
-              [
-                '위에서 아래로 한 줄씩 읽습니다.',
-                '같은 영역을 보면서 입력한 단수까지 셉니다.',
-                '마지막 줄에서 첫 줄로 돌아가 반복합니다.',
-                '목표 길이에 도달하면 직접 구간을 종료하세요.',
-                '단수와 읽는 줄을 따로 옮깁니다. 종료는 직접 해주세요.',
-                '숫자 칸을 제외하고 실제 격자만 선택하세요. 맨 아래부터 위로 읽습니다.',
-              ][r.mode]
-            }
-          </p>
-          <div className="fields">
-            {r.mode !== 3 && (
-              <NumberField
-                label={[1, 5].includes(r.mode) ? '단수' : '줄 수'}
-                n={r.rows}
-                change={(rows) => change({ rows, bands: [], cursor: 0 })}
-              />
-            )}
-            {[2, 5].includes(r.mode) && (
-              <NumberField label="반복 횟수" n={r.times} change={(times) => change({ times })} />
-            )}
-            <NumberField label="시작 단" n={r.first} change={(first) => change({ first })} />
-          </div>
-          {detected.length > 0 && [0, 2, 4].includes(r.mode) && (
-            <button
-              className="soft"
-              onClick={() =>
-                change(
-                  r.bands.length ? { bands: [] } : { bands: detected, rows: detected.length, cursor: 0 },
-                )
-              }
-            >
-              {r.bands.length ? '균등 분할로 변경' : '감지한 ' + detected.length + '줄 적용'}
-            </button>
-          )}
-          <div className="spread">
-            <p>
-              {r.page + 1}쪽 · {openEnd(r) ? '직접 종료' : '총 ' + limit(r) + '단'}
-            </p>
-            {(index >= 0 || preview) && (
-              <button className="link" onClick={redraw}>
-                <Scan />
-                범위 다시 지정
-              </button>
-            )}
-          </div>
-        </>
-      ) : (
-        <p>
-          {r.title} · {r.first}단부터 {openEnd(r) ? '직접 종료' : r.first + limit(r) - 1 + '단까지'}
-        </p>
-      )}
+    <div className="repeatStepper">
+      <Icon
+        label={label + ' 줄이기'}
+        icon={Minus}
+        disabled={value <= 1}
+        onClick={() => change(value - 1)}
+      />
+      <input
+        aria-label={label}
+        type="number"
+        inputMode="numeric"
+        min={1}
+        max={99999}
+        value={value || ''}
+        onFocus={(e) => e.target.select()}
+        onChange={(e) => change(+e.target.value)}
+      />
+      <Icon
+        label={label + ' 늘리기'}
+        icon={Plus}
+        disabled={value >= 99999}
+        onClick={() => change(Math.max(1, value + 1))}
+      />
+    </div>
+  )
+}
+type EditRegion = (data: Partial<Region>) => void
+
+function TaskFields({ r, change, tasks }: { r: Region; change: EditRegion; tasks: boolean }) {
+  return (
+    <>
       <NumberField
         label="구간 시작 코 수"
         optional
@@ -198,7 +111,7 @@ export function RegionEditor({
               {(['start', 'interval', 'times', 'delta'] as const).map((key, j) => (
                 <NumberField
                   key={key}
-                  label={['첫 작업 단', '간격 (단)', '횟수', '코 증감'][j]}
+                  label={['첫 작업 단', '간격 (단)', '작업 횟수', '코 증감'][j]}
                   n={t[key]}
                   min={j === 3 ? -99999 : 1}
                   optional={j > 1}
@@ -218,19 +131,354 @@ export function RegionEditor({
         }
       >
         <Plus />
-        반복 작업 추가
+        단별 작업 추가
       </button>
-      {issue && <p className="danger">{issue}</p>}
-      {erase && !tasks && (
-        <button className="danger" onClick={() => (remove ? erase() : ask(true))}>
-          <Trash2 />
-          {remove ? '구간과 진행 기록을 삭제할까요? 다시 눌러 삭제' : '구간 삭제'}
+    </>
+  )
+}
+
+function RepeatSetup({
+  r,
+  change,
+  perRow,
+  mode,
+}: {
+  r: Region
+  change: EditRegion
+  perRow: boolean
+  mode: (v: number) => void
+}) {
+  const chart = r.mode === 5
+  const rowsLabel = chart ? '단수' : '줄 수'
+  return (
+    <>
+      <div className="spread">
+        <div className="typeChoice">
+          <button aria-pressed={!chart} onClick={() => mode(0)}>
+            글 도안 ↓
+          </button>
+          <button aria-pressed={chart} onClick={() => mode(5)}>
+            차트 ↑
+          </button>
+        </div>
+        <small>{chart ? '아래 단부터 위로' : '한 줄에 한 단씩'}</small>
+      </div>
+      <div className="repeatBox">
+        <div className="spread">
+          <span>{chart ? '차트 단수' : '선택한 줄 수'}</span>
+          <Stepper
+            label={rowsLabel}
+            value={r.rows}
+            change={(rows) =>
+              change({
+                rows,
+                bands: [],
+                cursor: 0,
+                ...(perRow ? { counters: [{ ...r.counters[0], times: 0 }] } : {}),
+              })
+            }
+          />
+        </div>
+        <div className="spread">
+          <span>
+            반복 횟수<small>첫 번째 포함</small>
+          </span>
+          <Stepper
+            label="반복 횟수"
+            value={r.times}
+            change={(times) => change(setRepeats(r, times, perRow))}
+          />
+        </div>
+        <div className="spread repeatTotal" aria-live="polite">
+          <span>
+            {r.rows || '–'}
+            {chart ? '단' : '줄'} × {r.times || '–'}회
+          </span>
+          <strong>{limit(r) > 0 ? '총 ' + limit(r) + '단' : '단수 확인'}</strong>
+        </div>
+      </div>
+    </>
+  )
+}
+
+function StitchSetup({
+  r,
+  change,
+  enabled,
+  toggle,
+}: {
+  r: Region
+  change: EditRegion
+  enabled: boolean
+  toggle: () => void
+}) {
+  const t = r.counters[0]
+  const [direction, setDirection] = useState(t?.delta < 0 ? -1 : 1)
+  const updateDelta = (delta: number, sign: number) => {
+    const label = ['코늘림', '코줄임'].includes(t.label) ? (sign < 0 ? '코줄임' : '코늘림') : t.label
+    change({ counters: [{ ...t, label, delta: sign * delta }] })
+  }
+  return (
+    <div className="stitchSetup">
+      <label>
+        <input
+          type="checkbox"
+          checked={enabled}
+          onChange={() => {
+            setDirection(1)
+            toggle()
+          }}
+        />
+        매 단마다 코 수가 달라져요
+      </label>
+      {enabled && (
+        <>
+          <div className="fields">
+            <NumberField
+              label="시작 코 수"
+              n={r.initial}
+              optional
+              change={(initial) => change({ initial })}
+            />
+            <NumberField
+              label="매 단 (코)"
+              n={Math.abs(t.delta)}
+              change={(v) => updateDelta(Math.abs(v), direction)}
+            />
+            <label>
+              증감
+              <select
+                value={direction}
+                onChange={(e) => {
+                  const next = +e.target.value
+                  setDirection(next)
+                  updateDelta(Math.abs(t.delta), next)
+                }}
+              >
+                <option value={1}>늘림</option>
+                <option value={-1}>줄임</option>
+              </select>
+            </label>
+          </div>
+          <small>양쪽에서 1코씩이면 합쳐서 2코로 입력하세요.</small>
+        </>
+      )}
+    </div>
+  )
+}
+
+export function RegionEditor({
+  initial,
+  bands = [],
+  index,
+  completed,
+  tasks,
+  save,
+  close,
+  erase,
+  redraw,
+  preview,
+  startNow,
+}: {
+  initial: Region
+  bands?: Point[]
+  index: number
+  completed: boolean
+  tasks: boolean
+  startNow: boolean
+  save: (r: Region) => void
+  close: () => void
+  erase?: () => void
+  redraw: () => void
+  preview?: string
+}) {
+  const [r, set] = useState(() => structuredClone(initial))
+  const [remove, ask] = useState(false)
+  const [advanced, showAdvanced] = useState(tasks || ![0, 2, 5].includes(initial.mode))
+  const [perRow, setPerRow] = useState(() => everyRow(initial))
+  const change: EditRegion = (data) => set({ ...r, ...data })
+  const detected = bands.length ? bands : initial.bands
+  const repeatable = [0, 2, 5].includes(r.mode)
+  const simple = repeatable && !advanced
+  const linked = simple && perRow
+  const issue =
+    linked && !r.counters[0].delta ? '한 단에 바뀌는 코 수를 입력하세요.' : validateRegion(r, completed)
+  const final = finalStitches(r)
+  const toggleAdvanced = () => {
+    setPerRow(everyRow(r))
+    showAdvanced(!advanced)
+  }
+  const mode = (v: number) => {
+    if (v === r.mode || (v === 0 && r.mode === 2)) return
+    const times = repeatable && [0, 5].includes(v) ? r.times : 1
+    const lines = [0, 4].includes(v)
+    change({
+      mode: v === 0 && times > 1 ? 2 : v,
+      times,
+      cursor: 0,
+      rows: lines && detected.length ? detected.length : v === 3 ? 1 : r.rows,
+      bands: lines ? detected : [],
+    })
+  }
+  return (
+    <Modal title={tasks ? '단별 작업 · 코 수' : index < 0 ? '새 구간' : '구간 수정'} close={close}>
+      {tasks ? (
+        <p>
+          {r.title} · {r.first}단부터 {openEnd(r) ? '직접 종료' : r.first + limit(r) - 1 + '단까지'}
+        </p>
+      ) : (
+        <>
+          <div className="regionHeading">
+            <label>
+              구간 이름
+              <input value={r.title} onChange={(e) => change({ title: e.target.value })} />
+            </label>
+            {(index >= 0 || preview) && (
+              <button className="link" onClick={redraw}>
+                <Scan />
+                범위 다시 지정
+              </button>
+            )}
+          </div>
+          {preview && <Preview src={preview} r={r} />}
+          {repeatable && <RepeatSetup r={r} change={change} perRow={linked} mode={mode} />}
+          {simple && (perRow || !r.counters.length) && (
+            <StitchSetup
+              r={r}
+              change={change}
+              enabled={perRow}
+              toggle={() => {
+                change({
+                  initial: perRow ? initial.initial : r.initial,
+                  counters: perRow
+                    ? []
+                    : [{ label: '코늘림', interval: 1, start: r.first, times: 0, delta: 1 }],
+                })
+                setPerRow(!perRow)
+              }}
+            />
+          )}
+          {simple && !perRow && r.counters.length > 0 && (
+            <button className="soft" onClick={toggleAdvanced}>
+              단별 작업 {r.counters.length}개 확인 <ArrowRight size={16} />
+            </button>
+          )}
+        </>
+      )}
+      {!issue && final !== null && (
+        <div className="stitchResult" aria-live="polite">
+          <span>시작 {r.initial}코</span>
+          <ArrowRight size={16} />
+          <strong>완성 {final}코</strong>
+        </div>
+      )}
+      {!issue && linked && !r.initial && (
+        <p className="info">
+          총 {Math.abs(r.counters[0].delta) * limit(r)}코{' '}
+          {r.counters[0].delta > 0 ? '늘어납니다.' : '줄어듭니다.'}
+        </p>
+      )}
+      {!tasks && repeatable && (
+        <button className="advancedToggle" aria-expanded={advanced} onClick={toggleAdvanced}>
+          <span>고급 설정</span>
+          <small>시작 단 · 겉면/안면 · 단별 작업</small>
+          <ChevronDown size={16} />
         </button>
       )}
-      <footer>
+      {advanced && (
+        <>
+          {!tasks && (
+            <>
+              <div className="fields">
+                <label>
+                  진행 방식
+                  <select value={r.mode === 2 ? 0 : r.mode} onChange={(e) => mode(+e.target.value)}>
+                    {modes.map(
+                      (m, i) =>
+                        i !== 2 && (
+                          <option key={i} value={i}>
+                            {m}
+                          </option>
+                        ),
+                    )}
+                  </select>
+                </label>
+                <label>
+                  첫 단의 면
+                  <select value={r.face} onChange={(e) => change({ face: +e.target.value })}>
+                    {faces.map((m, i) => (
+                      <option key={i} value={i}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <p className="info">
+                {
+                  [
+                    '위에서 아래로 한 줄씩 읽습니다.',
+                    '같은 영역을 보면서 입력한 단수까지 셉니다.',
+                    '마지막 줄에서 첫 줄로 돌아가 반복합니다.',
+                    '목표 길이에 도달하면 직접 구간을 종료하세요.',
+                    '단수와 읽는 줄을 따로 옮깁니다. 종료는 직접 해주세요.',
+                    '숫자 칸을 빼고 실제 격자만 선택하세요. 맨 아래 단부터 위로 읽습니다.',
+                  ][r.mode]
+                }
+              </p>
+              <div className="fields">
+                {[1, 4].includes(r.mode) && (
+                  <NumberField
+                    label={r.mode === 1 ? '단수' : '줄 수'}
+                    n={r.rows}
+                    change={(rows) => change({ rows, bands: [], cursor: 0 })}
+                  />
+                )}
+                <NumberField
+                  label="시작 단"
+                  n={r.first}
+                  change={(first) =>
+                    change({
+                      first,
+                      ...(everyRow(r) ? { counters: [{ ...r.counters[0], start: first }] } : {}),
+                    })
+                  }
+                />
+              </div>
+              {detected.length > 0 && [0, 2, 4].includes(r.mode) && (
+                <button
+                  className="soft"
+                  onClick={() =>
+                    change(
+                      r.bands.length
+                        ? { bands: [] }
+                        : { bands: detected, rows: detected.length, cursor: 0 },
+                    )
+                  }
+                >
+                  {r.bands.length ? '균등 분할로 변경' : '감지한 ' + detected.length + '줄 적용'}
+                </button>
+              )}
+            </>
+          )}
+          <TaskFields r={r} change={change} tasks={tasks} />
+          {erase && !tasks && (
+            <button className="danger" onClick={() => (remove ? erase() : ask(true))}>
+              <Trash2 />
+              {remove ? '구간과 진행 기록을 삭제할까요? 다시 눌러 삭제' : '구간 삭제'}
+            </button>
+          )}
+        </>
+      )}
+      {issue && (
+        <p role="alert" className="danger">
+          {issue}
+        </p>
+      )}
+      <footer className="regionFooter">
         <button onClick={close}>취소</button>
         <button className="primary" disabled={!!issue} onClick={() => save(r)}>
-          {index < 0 ? '구간 추가' : '저장'}
+          {startNow ? '뜨기 시작' : index < 0 ? '구간 추가' : '저장'}
         </button>
       </footer>
     </Modal>

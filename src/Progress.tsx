@@ -79,17 +79,17 @@ export function Tasks({ r, open }: { r: Region; open: Base['open'] }) {
       <div className="spread">
         <h3>
           <Repeat2 />
-          반복 작업
+          단별 작업
         </h3>
         <Icon
           icon={r.counters.length ? SlidersHorizontal : Plus}
-          label="반복 작업 설정"
+          label="단별 작업 설정"
           onClick={() => open({ name: 'tasks' })}
         />
       </div>
       {!r.counters.length && (
         <button className="emptyTask" onClick={() => open({ name: 'tasks' })}>
-          줄임, 늘림 등 반복 작업 추가
+          특정 단에 할 작업 추가
         </button>
       )}
       {r.counters.map((t, i) => {
@@ -170,12 +170,18 @@ export function Progress(props: Props) {
                 {p ? <ChevronDown size={17} /> : r && <Target size={16} />}
               </button>
               {r && (
-                <button className="mode" onClick={() => open({ name: 'region', index: b.index, draft: r })}>
+                <button
+                  className="mode"
+                  title="구간 및 반복 횟수 수정"
+                  onClick={() => open({ name: 'region', index: b.index, draft: r })}
+                >
                   {r.mode === 5 ? (
                     <>
                       <ArrowUp size={14} />
                       차트
                     </>
+                  ) : r.mode === 2 ? (
+                    '반복 ' + (Math.floor(r.done / r.rows) + 1) + ' / ' + r.times + '회'
                   ) : (
                     modes[r.mode]
                   )}
@@ -219,7 +225,9 @@ export function Progress(props: Props) {
                 <span>{done}단 완료</span>
                 {r && r.times > 1 ? (
                   <span>
-                    반복 {Math.floor(done / r.rows) + 1} / {r.times}회
+                    {r.mode === 5
+                      ? '반복 ' + (Math.floor(done / r.rows) + 1) + ' / ' + r.times + '회'
+                      : (done % r.rows) + 1 + ' / ' + r.rows + '줄'}
                   </span>
                 ) : max > 0 ? (
                   <span>{Math.round((done * 100) / max)}%</span>
@@ -235,7 +243,12 @@ export function Progress(props: Props) {
                     className="alerts"
                     onClick={() => open({ name: nowNote || nextNote ? 'note' : 'tasks' })}
                   >
-                    {taskNames && <span>이번 단 · {taskNames}</span>}
+                    {taskNames && (
+                      <span>
+                        이번 단 · {taskNames}
+                        {est && <span className="mobileStitches"> · {est}</span>}
+                      </span>
+                    )}
                     {(nowNote || nextNote) && (
                       <span>
                         {nowNote ? '메모 · ' : '다음 단 · '}

@@ -90,19 +90,31 @@ test('phone: a single tap on a stitch and a touch swipe in focus mode', async ({
   await button(p, '형광펜 높이 줄이기').tap()
   await expect(button(p, '형광펜 높이 초기화')).toHaveText('0.75줄')
   const cdp = await touch.newCDPSession(p)
+  // Give the swipe realistic timestamps. A zero-duration swipe can cause
+  // Chromium to consume the next tap to stop a synthetic fling.
+  let timestamp = Date.now() / 1000 - 0.4
   for (const [type, x] of [
     ['touchStart', 70],
     ['touchMove', 160],
     ['touchMove', 240],
     ['touchEnd', 0],
-  ] as const)
-    await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x ? [{ x: row.x + x, y }] : [] })
+  ] as const) {
+    await cdp.send('Input.dispatchTouchEvent', {
+      type,
+      timestamp,
+      touchPoints: x ? [{ x: row.x + x, y }] : [],
+    })
+    timestamp += 0.1
+  }
+  await cdp.detach()
+  await expect.poll(async () => (await read(p)).ink[0]?.length).toBe(2)
   await expect(marks).toHaveCount(2)
   const swipe = (await marks.last().boundingBox())!
   expect(swipe.height).toBeCloseTo(row.height * 0.75, 1)
   expect(swipe.width).toBeGreaterThan(160)
   await button(p, '지우개').tap()
-  await p.touchscreen.tap(row.x + 100, y)
+  await expect(button(p, '지우개')).toHaveAttribute('aria-pressed', 'true')
+  await p.touchscreen.tap(swipe.x + swipe.width / 2, swipe.y + swipe.height / 2)
   await expect(marks).toHaveCount(1)
   await expect(button(p, '12단 완료')).toBeVisible()
   await touch.close()
@@ -266,8 +278,8 @@ test('touch layout: row button stays under thumb and toggles panel', async ({ br
   await touch.close()
 })
 test('edit repeated actions and step across section boundary', async ({ page: p }) => {
-  await button(p, '반복 작업 설정').click()
-  await button(p, '반복 작업 추가').click()
+  await button(p, '단별 작업 설정').click()
+  await button(p, '단별 작업 추가').click()
   await p.getByLabel('작업 이름').last().fill('양쪽에서 줄임')
   await p.getByLabel('첫 작업 단').last().fill('12')
   await p.getByLabel('간격 (단)').last().fill('6')
@@ -319,10 +331,11 @@ for (const [name, pages] of [
     await button(p, '구간 지정').first().click()
     if (realBook) await drag(p, 1144 / 2772, 2266 / 3740, 1848 / 2772, 2926 / 3740)
     else await drag(p, 0.15, 0.13, 0.86, 0.32)
-    await p.getByLabel('진행 방식').selectOption(realBook ? '5' : '2')
+    if (realBook) await button(p, '차트 ↑').click()
+    else await button(p, '반복 횟수 늘리기').click()
     await p.getByLabel(realBook ? '단수' : '줄 수', { exact: true }).fill(realBook ? '24' : '5')
     await expect(p.locator('.preview i')).toHaveCount(realBook ? 24 : 5)
-    await p.locator('dialog').getByRole('button', { name: '구간 추가' }).click()
+    await button(p, '뜨기 시작').click()
     await button(p, '집중 모드').click()
     for (let i = 0; i < 8; i++) await p.keyboard.press('Space')
     await expect(button(p, '9단 완료')).toBeVisible()
@@ -344,3 +357,71 @@ for (const [name, pages] of [
     expect(external).toEqual([])
   })
 }
+test('phone: editing an existing two-row task keeps a single increase on every repeated row', async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 390, height: 844 })
+  await p.getByLabel('도안 파일').setInputFiles('public/icon-512.png')
+  await expect(p.locator('.first')).toBeVisible()
+  await ready(p)
+  await button(p, '구간 지정').first().click()
+  await drag(p, 0.2, 0.32, 0.8, 0.55)
+  await p.getByLabel('구간 이름').fill('어깨 코늘림')
+  await p.getByLabel('줄 수', { exact: true }).fill('2')
+  await p.getByRole('button', { name: /고급 설정/ }).click()
+  await p.getByRole('combobox', { name: '첫 단의 면' }).selectOption('1')
+  await button(p, '단별 작업 추가').click()
+  await p.getByLabel('작업 이름').fill('어깨 코늘림')
+  await p.getByLabel('작업 횟수').fill('2')
+  await p.getByLabel('코 증감').fill('2')
+  await button(p, '뜨기 시작').click()
+  await button(p, '한 줄씩').click()
+  await expect(p.getByLabel('매 단마다 코 수가 달라져요')).toBeChecked()
+  for (let i = 0; i < 8; i++) await button(p, '반복 횟수 늘리기').click()
+  await p.getByLabel('시작 코 수', { exact: true }).fill('34')
+  await expect(p.locator('.stitchResult')).toContainText('완성 70코')
+  await button(p, '저장').click()
+  await expect(button(p, '반복 1 / 9회')).toBeVisible()
+  await button(p, '1단 완료').click()
+  await button(p, '2단 완료').click()
+  await expect(button(p, '반복 2 / 9회')).toBeVisible()
+  await expect(p.locator('.mobileStitches')).toContainText('38코 → 40코')
+  const [region] = (await read(p)).regions
+  expect(region.face).toBe(1)
+  expect(region.counters).toEqual([{ start: 1, interval: 1, times: 0, delta: 2, label: '어깨 코늘림' }])
+})
+test('quick repeats on the actual two shoulder instructions, restore the 9th pair', async ({ page: p }) => {
+  const file = process.env.LULU
+  test.skip(!file || !existsSync(file), 'optional local PDF')
+  await p.getByLabel('도안 파일').setInputFiles(file!)
+  await expect(p.locator('.first')).toBeVisible()
+  await p.getByLabel('쪽 선택').selectOption('2')
+  await ready(p)
+  await button(p, '구간 지정').first().click()
+  await drag(p, 0.06, 0.095, 0.84, 0.142)
+  const dialog = p.locator('dialog')
+  await expect(p.getByLabel('줄 수', { exact: true })).toHaveValue('2')
+  await expect(p.getByLabel('진행 방식')).toHaveCount(0)
+  await p.getByLabel('구간 이름').fill('어깨 코늘림')
+  await p.getByLabel('반복 횟수', { exact: true }).fill('9')
+  await expect(dialog).toContainText('총 18단')
+  await expect(button(p, '뜨기 시작')).toBeEnabled()
+  await p.getByLabel('매 단마다 코 수가 달라져요').check()
+  await p.getByLabel('시작 코 수').fill('34')
+  await p.getByLabel('매 단 (코)').fill('2')
+  await expect(dialog).toContainText('완성 70코')
+  await p.getByRole('combobox', { name: '증감' }).selectOption('-1')
+  await expect(button(p, '뜨기 시작')).toBeDisabled()
+  await p.getByRole('combobox', { name: '증감' }).selectOption('1')
+  await button(p, '뜨기 시작').click()
+  await expect(p.locator('.sideLabel')).toContainText('34코 → 36코')
+  for (let i = 1; i <= 17; i++) await button(p, i + '단 완료').click()
+  await p.reload()
+  await ready(p)
+  await expect(p.locator('.sideLabel')).toContainText('68코 → 70코')
+  await expect(button(p, '반복 9 / 9회')).toBeVisible()
+  await button(p, '18단 완료').click()
+  await expect(button(p, '완료됨')).toBeVisible()
+  await button(p, '한 단 되돌리기').click()
+  await expect(button(p, '18단 완료')).toBeVisible()
+})

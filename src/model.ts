@@ -103,6 +103,31 @@ export function region(page: number, rect: Box, title: string, rows = 1, mode = 
 export const current = (b: Book): Region | undefined => b.regions[b.index]
 export const openEnd = (r: Region) => [3, 4].includes(r.mode)
 export const limit = (r: Region) => r.rows * r.times
+// Earlier versions could encode "every row" as a finite task covering exactly
+// the original section. Only treat that single, full-length stitch rule as simple.
+export function everyRow(r: Region) {
+  const t = r.counters[0]
+  return (
+    r.counters.length === 1 &&
+    t.start === r.first &&
+    t.interval === 1 &&
+    t.delta !== 0 &&
+    (!t.times || (!openEnd(r) && t.times === limit(r)))
+  )
+}
+export function setRepeats(r: Region, times: number, followLength: boolean): Region {
+  const mode = r.mode === 5 ? 5 : times > 1 ? 2 : 0
+  const counters =
+    followLength && r.counters.length === 1 && r.counters[0].times
+      ? [{ ...r.counters[0], times: 0 }]
+      : r.counters
+  return { ...r, mode, times, counters }
+}
+export function finalStitches(r: Region) {
+  if (!r.initial || openEnd(r)) return null
+  const last = r.first + limit(r) - 1
+  return r.initial + r.counters.reduce((n, t) => n + t.delta * hits(t, last), 0)
+}
 export const hits = (rule: Pick<Task, 'start' | 'interval' | 'times'>, row: number) =>
   Math.min(rule.times || Infinity, Math.max(0, 1 + Math.floor((row - rule.start) / rule.interval)))
 export const line = (r: Region) =>
@@ -205,7 +230,7 @@ export function validateRegion(r: Region, completed = false) {
     limit(r) > 999999
   )
     return '단수와 반복 횟수, 시작 단을 확인하세요.'
-  if (r.counters.length > 1000) return '구간당 반복 작업은 최대 1,000개입니다.'
+  if (r.counters.length > 1000) return '구간당 단별 작업은 최대 1,000개입니다.'
   if (!openEnd(r) && (completed ? r.done !== limit(r) : r.done >= limit(r)))
     return '이미 진행한 단수를 확인하세요.'
   if (!openEnd(r) && Object.keys(r.notes).some((key) => Number(key) >= limit(r)))
@@ -213,7 +238,7 @@ export function validateRegion(r: Region, completed = false) {
   if (!Number.isInteger(r.initial) || r.initial < 0 || r.initial > 99999) return '시작 코 수를 확인하세요.'
   const last = openEnd(r) ? Infinity : r.first + limit(r) - 1
   for (const t of r.counters) {
-    if (!t.label.trim()) return '반복 작업 이름을 입력하세요.'
+    if (!t.label.trim()) return '작업 이름을 입력하세요.'
     if (
       ![t.start, t.interval, t.times, t.delta].every(Number.isSafeInteger) ||
       t.start < r.first ||
