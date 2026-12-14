@@ -1008,6 +1008,35 @@ form,
 .modalHead .ico {
   margin-right: -6px;
 }
+.advanceSummary {
+  display: grid;
+  gap: 5px;
+  text-align: center;
+  padding: 18px 12px;
+  border-radius: 12px;
+  background: var(--tint);
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  color: var(--muted);
+}
+.advanceSummary strong {
+  font-size: 26px;
+  color: var(--ink);
+}
+.advanceChoices {
+  gap: 12px;
+}
+.advanceChoices button {
+  flex: 1;
+  padding-inline: 10px;
+}
+.advanceChoices kbd {
+  font: inherit;
+  font-size: 13px;
+  border: 1px solid;
+  padding: 2px 5px;
+  border-radius: 5px;
+}
 .modal p svg {
   vertical-align: middle;
   margin-right: 4px;

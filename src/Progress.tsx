@@ -18,6 +18,7 @@ import {
   Target,
 } from 'lucide-react'
 import {
+  type Book,
   type Region,
   countAt,
   current,
@@ -115,6 +116,25 @@ export function Tasks({ r, open }: { r: Region; open: Base['open'] }) {
     </div>
   )
 }
+export function advanceLabel(b: Book) {
+  const p = b.pieces[b.active]
+  if (!p) {
+    const r = current(b)
+    return r ? r.first + r.done + '단 완료' : null
+  }
+  switch (phase(p)) {
+    case 'setup':
+      return '코잡기 완료'
+    case 'manual':
+      return '확인 완료'
+    case 'finish':
+      return '부위 완성'
+    case 'row':
+      return p.completed_rows + 1 + '단 완료'
+    case 'done':
+      return null
+  }
+}
 export function Progress(props: Props) {
   const { b, edit, open, advance, select, go, expand, expanded } = props
   const r = current(b),
@@ -128,14 +148,6 @@ export function Progress(props: Props) {
   const taskNames = info?.due
     .map((t) => t.label + (t.delta ? ' ' + (t.delta > 0 ? '+' : '') + t.delta + '코' : ''))
     .join(', ')
-  const pieceLabel =
-    state === 'setup'
-      ? '코잡기 완료'
-      : state === 'manual'
-        ? '확인 완료'
-        : state === 'finish'
-          ? '부위 완성'
-          : ''
   const side = p ? (state === 'row' ? (describe(p, n).rs ? '겉면 RS' : '안면 WS') : '') : r ? face(r) : ''
   const nextNote = r?.notes[done + 1],
     nowNote = r?.notes[done]
@@ -272,9 +284,18 @@ export function Progress(props: Props) {
                 disabled={prevDisabled}
                 onClick={() => advance(-1)}
               />
-              <button className="primary" disabled={complete} onClick={() => advance(1)}>
+              <button
+                className="primary"
+                disabled={complete}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && e.repeat) e.preventDefault()
+                  if (e.key === ' ' && (e.shiftKey || e.altKey || e.ctrlKey || e.metaKey))
+                    e.preventDefault()
+                }}
+                onClick={() => advance(1)}
+              >
                 <Check />
-                {complete ? '완료됨' : pieceLabel || n + '단 완료'}
+                {advanceLabel(b) ?? '완료됨'}
               </button>
             </div>
             {r && openEnd(r) && (

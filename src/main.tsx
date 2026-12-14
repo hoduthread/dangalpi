@@ -33,7 +33,7 @@ import {
   step,
   type Book,
 } from './model'
-import { Progress, TextReader } from './Progress'
+import { advanceLabel, Progress, TextReader } from './Progress'
 import { Reader, type Tool } from './Reader'
 import { inspect } from './render'
 import { demo } from './sample'
@@ -46,10 +46,13 @@ import {
   journal,
   library,
   migrate,
+  readAdvanceCheck,
   remove,
   restore,
   save,
+  saveAdvanceCheck,
   start,
+  type AdvanceCheck,
   type Legacy,
 } from './storage'
 import './style.css'
@@ -69,6 +72,7 @@ function App({ initial }: { initial: Book }) {
   const [dialog, show] = useState<Dialog>(),
     [tool, setTool] = useState<Tool>('pan'),
     [redraw, retouch] = useState<number>()
+  const [advanceCheck, setAdvanceCheck] = useState(readAdvanceCheck)
   const [busy, wait] = useState(''),
     [toast, say] = useState(''),
     [error, fail] = useState(''),
@@ -208,9 +212,29 @@ function App({ initial }: { initial: Book }) {
       if (index !== undefined) v.page = v.regions[index].page
     })
   }
-  function advance(action: 1 | 0 | -1) {
+  function applyStep(action: 1 | 0 | -1) {
     edit((v) => (v.kind === 'text' ? movePiece(v.pieces[v.active], action === 1) : move(v, action)))
   }
+  function advance(action: 1 | 0 | -1, keyboard = false) {
+    if (action === 1) {
+      if (!advanceLabel(b)) return
+      if (advanceCheck === 'always' || (keyboard && advanceCheck === 'space')) {
+        open({ name: 'advance', keyboard })
+        return
+      }
+    }
+    applyStep(action)
+  }
+  useEffect(() => {
+    if (dialog?.name !== 'advance') return
+    const cancel = () => show((active) => (active === dialog ? undefined : active))
+    const timeout = dialog.keyboard ? window.setTimeout(cancel, 8000) : undefined
+    window.addEventListener('blur', cancel)
+    return () => {
+      window.clearTimeout(timeout)
+      window.removeEventListener('blur', cancel)
+    }
+  }, [dialog])
   function go() {
     if (r) edit((v) => (v.page = r.page))
     scroll((n) => n + 1)
@@ -218,19 +242,24 @@ function App({ initial }: { initial: Book }) {
   }
   useEffect(() => {
     const keyboard = (e: KeyboardEvent) => {
+      const modified = e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.isComposing
+      if (dialog?.name === 'advance') {
+        // Only a fresh key press may activate the focused dialog button.
+        if ((e.key === ' ' || e.key === 'Enter') && (e.repeat || modified)) e.preventDefault()
+        return
+      }
       if (
         dialog ||
         busy ||
-        e.ctrlKey ||
-        e.metaKey ||
-        e.altKey ||
-        e.shiftKey ||
+        modified ||
+        e.defaultPrevented ||
+        (e.target as HTMLElement)?.isContentEditable ||
         /INPUT|TEXTAREA|SELECT/.test((e.target as Element)?.tagName)
       )
         return
       if (e.key === ' ' || e.key === 'Backspace') {
         e.preventDefault()
-        if (!e.repeat) advance(e.key === ' ' ? 1 : -1)
+        if (!e.repeat) advance(e.key === ' ' ? 1 : -1, true)
       }
     }
     window.addEventListener('keydown', keyboard)
@@ -249,6 +278,32 @@ function App({ initial }: { initial: Book }) {
   }
   function dialogUI(d: Dialog): ReactNode {
     switch (d.name) {
+      case 'advance':
+        return popup(
+          '단 완료 확인',
+          <>
+            <div className="advanceSummary">
+              <span>{p?.name ?? r?.title}</span>
+              <strong>{advanceLabel(b)}</strong>
+              {d.keyboard && <span>8초 안에 스페이스바를 한 번 더 누르세요.</span>}
+            </div>
+            <footer className="advanceChoices">
+              <button className="soft" onClick={close}>
+                취소 {d.keyboard && <kbd aria-hidden="true">Esc</kbd>}
+              </button>
+              <button
+                className="primary"
+                data-initial-focus
+                onClick={() => {
+                  close()
+                  applyStep(1)
+                }}
+              >
+                완료 {d.keyboard && <kbd aria-hidden="true">Space</kbd>}
+              </button>
+            </footer>
+          </>,
+        )
       case 'add':
         return popup(
           '도안 추가',
@@ -315,6 +370,26 @@ function App({ initial }: { initial: Book }) {
             <p className="info">
               {b.title} · {format[b.kind]}
             </p>
+            <label>
+              단 완료 확인
+              <select
+                value={advanceCheck}
+                onChange={(e) => {
+                  const mode = e.target.value as AdvanceCheck
+                  setAdvanceCheck(mode)
+                  try {
+                    saveAdvanceCheck(mode)
+                  } catch {
+                    notice('저장 공간을 사용할 수 없어 이번에만 적용돼요.')
+                  }
+                }}
+              >
+                <option value="space">스페이스바로 넘길 때만 확인</option>
+                <option value="always">버튼을 눌러도 항상 확인</option>
+                <option value="off">확인 없이 바로 완료</option>
+              </select>
+            </label>
+            <small>이 브라우저의 모든 도안에 적용돼요.</small>
             {p &&
               b.pieces.map((part, i) => (
                 <button
@@ -680,8 +755,9 @@ function App({ initial }: { initial: Book }) {
             <p>체크는 다시 누르면 지워져요. 코 마커로 멈춘 코를, 참고 고정으로 범례를 표시하세요.</p>
             <h3>단 이동</h3>
             <p>
-              현재 단 숫자로 이동하고 Space로 완료, Backspace로 되돌립니다. 필기는 Ctrl + Z / Y를
-              사용하세요.
+              기본 설정에서는 Space를 한 번 누르면 완료할 단이 표시되고 8초 안에 한 번 더 누르면 완료됩니다.
+              Esc로 취소하거나 Backspace로 한 단 되돌리세요. 도안 이름을 눌러 단 완료 확인 방식을 바꿀 수
+              있어요. 필기는 Ctrl + Z / Y를 사용하세요.
             </p>
             <p className="info">
               이 기기의 브라우저에 자동 저장합니다. 브라우저 데이터를 지우기 전에 백업하세요. 오프라인

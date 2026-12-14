@@ -11,6 +11,19 @@ const appPath = new URL('./', location.href).pathname
 // Keep the original Pages library and pending edits across the repository rename.
 // Local previews and other deployments retain their own storage namespaces.
 const dbName = 'knit:' + (appPath.toLowerCase() === '/dangalpi/' ? '/knitting-companion/' : appPath)
+export type AdvanceCheck = 'space' | 'always' | 'off'
+export function readAdvanceCheck(): AdvanceCheck {
+  try {
+    const mode = localStorage.getItem(dbName + ':advanceCheck')
+    if (mode === 'always' || mode === 'off') return mode
+  } catch {
+    // Use the safe default when local preferences are unavailable.
+  }
+  return 'space'
+}
+export function saveAdvanceCheck(mode: AdvanceCheck) {
+  localStorage.setItem(dbName + ':advanceCheck', mode)
+}
 const database = openDB<Library>(dbName, 1, {
   upgrade(db) {
     db.createObjectStore('books')

@@ -21,6 +21,7 @@ export type Dialog =
         | 'guide'
     }
   | { name: 'region'; index: number; draft: Region; bands?: Point[]; preview?: string }
+  | { name: 'advance'; keyboard: boolean }
 export type Base = { b: Book; edit: Edit; open: (d: Dialog) => void; notice: (s: string) => void }
 export function Icon({
   icon: Icon,
@@ -50,6 +51,7 @@ export function Modal({
   useEffect(() => {
     const d = ref.current!
     d.showModal()
+    d.querySelector<HTMLElement>('[data-initial-focus]')?.focus()
     return () => d.close()
   }, [])
   return (
