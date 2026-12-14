@@ -22,7 +22,36 @@ import {
   setRepeats,
   finalStitches,
   stitchesAfterStep,
+  matchingRows,
+  upcoming,
 } from '../src/model.ts'
+test('stitch search starts before the first row, combines overlapping rules and respects limits', () => {
+  const r = region(0, [0, 0, 1, 1], 'sleeve', 2, 2)
+  r.first = 11
+  r.times = 9
+  r.initial = 34
+  r.counters = [{ label: 'inc', start: 11, interval: 1, times: 0, delta: 2 }]
+  assert.deepEqual(matchingRows(r, 34), [0])
+  assert.deepEqual(matchingRows(r, 66), [16])
+  assert.deepEqual(matchingRows(r, 70), [18])
+  assert.deepEqual(matchingRows(r, 67), [])
+  assert.deepEqual(matchingRows(r, 72), [])
+  r.counters.push({ label: 'dec', start: 13, interval: 3, times: 3, delta: -4 })
+  assert.deepEqual(upcoming(r), [{ label: 'dec', row: 13, away: 2 }])
+  for (let count = 30; count <= 72; count++) {
+    const rows = Array.from({ length: 19 }, (_, i) => i)
+    assert.deepEqual(
+      matchingRows(r, count),
+      rows.filter((done) => status({ ...r, done }).before === count),
+    )
+  }
+  r.done = 9
+  assert.deepEqual(upcoming(r), [])
+  r.mode = 3
+  assert.deepEqual(matchingRows(r, 58), [])
+  r.initial = 0
+  assert.deepEqual(matchingRows(r, 2), [])
+})
 test('text guide adds vertical space without moving markers or crossing nearby rows', () => {
   const b = makeBook('guide', 'A', 'pdf')
   const r = region(0, [0.1, 0.1, 0.8, 0.036], 'A', 2, 2)

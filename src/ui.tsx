@@ -17,6 +17,7 @@ export type Dialog =
         | 'settings'
         | 'legacy'
         | 'jump'
+        | 'finder'
         | 'delete'
         | 'guide'
         | 'log'

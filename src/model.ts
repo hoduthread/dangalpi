@@ -256,6 +256,40 @@ export function status(r: Region) {
   const delta = due.reduce((n, t) => n + t.delta, 0)
   return { row, before, after: before + delta, due, delta }
 }
+
+// Index 0 is the cast-on count. A result is a number of finished rows,
+// independent of the printed starting number and the chart reading direction.
+export function matchingRows(r: Region, count: number): number[] {
+  if (!r.initial || !Number.isSafeInteger(count) || count < 1) return []
+  const end = openEnd(r) ? Math.min(r.done, 999999) : limit(r)
+  const changes = new Float64Array(end + 1)
+  for (const t of r.counters) {
+    if (!t.delta) continue
+    const last = Math.min(end, t.start - r.first + 1 + ((t.times || Infinity) - 1) * t.interval)
+    for (let i = t.start - r.first + 1; i <= last; i += t.interval) changes[i] += t.delta
+  }
+  const matches: number[] = []
+  let stitches = r.initial
+  for (let i = 0; i <= end; i++) {
+    stitches += changes[i]
+    if (stitches === count) matches.push(i)
+  }
+  return matches
+}
+
+export function upcoming(r: Region) {
+  const row = r.first + r.done
+  const last = openEnd(r) ? Infinity : r.first + limit(r) - 1
+  return r.counters
+    .flatMap((t) => {
+      const completed = hits(t, row)
+      const next = t.start + completed * t.interval
+      if ((t.times && completed >= t.times) || next > last || (t.interval === 1 && row >= t.start))
+        return []
+      return [{ label: t.label, row: next, away: next - row }]
+    })
+    .sort((a, b) => a.away - b.away)
+}
 export function validateRegion(r: Region, completed = false) {
   if (!r.title.trim()) return '구간 이름을 입력하세요.'
   if (

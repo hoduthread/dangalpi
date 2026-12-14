@@ -23,6 +23,7 @@ import { createRoot } from 'react-dom/client'
 import { RegionEditor, TextEditor } from './Editors'
 import { CounterEditor } from './Counters'
 import { WorkLog, LogButton } from './WorkLog'
+import { RowFinder } from './RowFinder'
 import { pauseTimer } from './workTime'
 import { sectionChanged, track } from './log'
 import {
@@ -340,6 +341,18 @@ function App({ initial }: { initial: Book }) {
   }
   function dialogUI(d: Dialog): ReactNode {
     switch (d.name) {
+      case 'finder':
+        return (
+          <RowFinder
+            {...props}
+            close={close}
+            follow={() => {
+              expand(false)
+              changeTool('pan')
+              scroll((n) => n + 1)
+            }}
+          />
+        )
       case 'counter':
         return <CounterEditor b={b} edit={edit} id={d.id} close={close} />
       case 'log':
@@ -366,7 +379,7 @@ function App({ initial }: { initial: Book }) {
               <span>{p?.name ?? r?.title}</span>
               <strong>{advanceLabel(b)}</strong>
               {stitches !== null ? (
-                <b className="advanceStitches">현재 {stitches}코</b>
+                <b className="advanceStitches">완료 후 예상 {stitches}코</b>
               ) : (
                 <span>{r && !r.initial ? '시작 코 수 미설정' : '코 수를 직접 확인하세요.'}</span>
               )}
@@ -783,6 +796,11 @@ function App({ initial }: { initial: Book }) {
             <button className="primary" disabled={measure && !p.setup_done}>
               적용
             </button>
+            {!measure && (
+              <button type="button" className="soft" onClick={() => open({ name: 'finder' })}>
+                코 수로 단 찾기
+              </button>
+            )}
           </form>,
         )
       }
@@ -865,6 +883,12 @@ function App({ initial }: { initial: Book }) {
               초록줄이 생깁니다. 책갈피 도구를 다시 선택하면 다른 줄로 옮기거나 지울 수 있어요.
             </p>
             <p>체크는 다시 누르면 지워져요. 코 마커로 멈춘 코를, 참고 고정으로 범례를 표시하세요.</p>
+            <h3>코 수로 단 찾기</h3>
+            <p>
+              PDF나 사진에서 시작 코 수와 늘림·줄임을 설정했다면 작업 패널에서 코 수로 단 찾기를 누르세요.
+              한 단을 마친 뒤 직접 센 코 수를 입력하면 맞는 위치와 다음에 뜰 원문을 볼 수 있어요. 편물과
+              비교한 다음 복원하거나 위치를 변경하세요.
+            </p>
             <h3>독립 카운터</h3>
             <p>
               작업 패널에서 독립 카운터를 추가하고 이름과 단위(단·코·회)를 정하세요. ＋와 −로 따로 세고,

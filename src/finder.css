@@ -1,0 +1,132 @@
+.resumeBox,
+.findInfo,
+.findResults,
+.findChoices {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.resumeBox,
+.findInfo {
+  background: var(--tint);
+  padding: 14px 16px;
+  border-radius: 14px;
+  font-size: 14px;
+}
+.resumeBox {
+  background: #f1f6f0;
+  border: 1px solid #d6e4d6;
+  color: #385641;
+  flex: none;
+}
+.resumeBox .spread {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.resumeBox small,
+.findInfo small,
+.findChoices small {
+  font-size: 13px;
+  color: #64665d;
+}
+.resumeBox button {
+  min-height: 40px;
+  background: white;
+  border: 1px solid #d6e4d6;
+  border-radius: 9px;
+  margin-top: 3px;
+}
+.resumeBox button:hover {
+  background: var(--mint);
+}
+.findInfo.chosen {
+  background: var(--mint);
+  color: #335640;
+}
+.modal .findForm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.findForm label {
+  grid-column: 1/-1;
+}
+.findForm button {
+  min-width: 76px;
+}
+.findResults {
+  gap: 12px;
+}
+.findChoices button {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--edge);
+  min-height: 44px;
+  font-size: 14px;
+}
+.findResults .spread button {
+  min-height: 36px;
+}
+.findResults button:disabled {
+  opacity: 0.45;
+}
+.findChoices button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--pale);
+  color: #91391f;
+}
+.findStrip {
+  overflow: auto;
+  border: 1px solid #d6e4d6;
+  border-radius: 4px;
+  background: white;
+  max-height: 22dvh;
+}
+.findStrip button {
+  width: 100%;
+  min-height: 38px;
+  cursor: zoom-in;
+}
+.findStrip button[aria-pressed='true'] {
+  width: 240%;
+  cursor: zoom-out;
+}
+.findStrip canvas {
+  display: block;
+  width: 100%;
+  min-width: 100%;
+  object-fit: contain;
+}
+@media (max-width: 885px) {
+  .progressPane:not(.expanded) .resumeBox.returning {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    margin: 0 12px 8px;
+    font-size: 13px;
+    padding: 8px 10px;
+    gap: 4px;
+  }
+  .progressPane:not(.expanded) .returning small,
+  .progressPane:not(.expanded) .returning svg {
+    display: none;
+  }
+  .progressPane:not(.expanded) .returning button {
+    grid-area: 1/2/3/3;
+    margin: 0;
+    padding: 0 8px;
+    min-height: 40px;
+  }
+  .resumeBox {
+    display: none;
+  }
+  .expanded .resumeBox {
+    display: grid;
+    margin: 12px 16px 0;
+  }
+}

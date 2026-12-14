@@ -35,6 +35,7 @@ import {
 } from './model'
 import { type Base, Icon } from './ui'
 import { Counters } from './Counters'
+import { Resume } from './RowFinder'
 type Props = Base & {
   locked: boolean
   advance: (action: 1 | 0 | -1) => void
@@ -111,7 +112,13 @@ export function Tasks({ r, open }: { r: Region; open: Base['open'] }) {
                 {goal ? ' / ' + goal : ''}회 완료
               </small>
             </span>
-            <em>{due ? '이번 단' : goal && done === goal ? '완료' : next + '단'}</em>
+            <em>
+              {due
+                ? '이번 단'
+                : (!openEnd(r) && next >= r.first + limit(r)) || (goal && done === goal)
+                  ? '완료'
+                  : next + '단 · ' + (next - row) + '단 뒤'}
+            </em>
           </button>
         )
       })}
@@ -241,7 +248,7 @@ export function Progress(props: Props) {
             )}
             {!complete && (
               <div className="spread fine">
-                <span>{done}단 완료</span>
+                <span>{r && done ? n - 1 + '단까지 완료' : done + '단 완료'}</span>
                 {r && r.times > 1 ? (
                   <span>
                     {r.mode === 5
@@ -339,6 +346,7 @@ export function Progress(props: Props) {
           </div>
         )}
       </div>
+      {!locked && !p && <Resume key={'resume:' + b.id} b={b} open={open} />}
       <Counters key={b.id} b={b} open={open} edit={edit} locked={locked} />
       <div className="detail" inert={locked}>
         {p ? (
