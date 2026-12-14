@@ -37,6 +37,55 @@ test.beforeEach(async ({ page }) => {
   await page.goto('./')
   await ready(page)
 })
+test('swapping sides preserves the reader, works for text, and stacks on narrow screens', async ({
+  page: p,
+}) => {
+  const swap = button(p, '좌우 바꾸기')
+  const panel = p.locator('.progressPane')
+  const reader = p.locator('.workspace, .textDesk')
+  const layout = async () => {
+    const [a, b] = await Promise.all([reader.boundingBox(), panel.boundingBox()])
+    if (b!.y >= a!.y + a!.height) return 'bottom'
+    if (b!.x >= a!.x + a!.width) return 'right'
+    if (a!.x >= b!.x + b!.width) return 'left'
+    return 'overlap'
+  }
+  expect(await layout()).toBe('right')
+  const panelWidth = (await panel.boundingBox())!.width
+  for (let i = 0; i < 5; i++) await button(p, '확대').click()
+  const view = p.locator('.paperScroll')
+  await view.evaluate((el) => el.scrollTo(120, 550))
+  await swap.click()
+  expect(await layout()).toBe('left')
+  expect((await panel.boundingBox())!.width).toBeCloseTo(panelWidth, 1)
+  expect(await view.evaluate((el) => [el.scrollLeft, el.scrollTop])).toEqual([120, 550])
+  await expect(p.locator('.zoom')).toContainText('150%')
+  await expect(button(p, '12단 완료')).toBeVisible()
+  await button(p, '집중 모드').click()
+  await swap.click()
+  expect(await layout()).toBe('right')
+  await expect(button(p, '원문 보기')).toBeVisible()
+  await swap.click()
+  await p.reload()
+  await ready(p)
+  expect(await layout()).toBe('left')
+  await p.setViewportSize({ width: 920, height: 780 })
+  expect(await layout()).toBe('left')
+  expect((await panel.boundingBox())!.width).toBe(305)
+  await p.setViewportSize({ width: 390, height: 844 })
+  await expect(swap).toBeHidden()
+  expect(await layout()).toBe('bottom')
+  await p.setViewportSize({ width: 1440, height: 900 })
+  await button(p, '도안 추가').click()
+  await button(p, '글 도안 입력').click()
+  await button(p, '예시 불러오기').click()
+  await button(p, '해석 결과 검토').click()
+  await button(p, '확정하고 시작').click()
+  await expect(p.locator('.textDesk')).toBeVisible()
+  expect(await layout()).toBe('left')
+  await swap.click()
+  expect(await layout()).toBe('right')
+})
 test('Space needs two distinct presses and Escape cancels without leaving focus', async ({ page: p }) => {
   const prompt = p.getByRole('dialog', { name: '단 완료 확인' })
   await button(p, '집중 모드').click()

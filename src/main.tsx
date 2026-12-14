@@ -1,4 +1,5 @@
 import {
+  ArrowLeftRight,
   BookOpen,
   Check,
   CheckCircle2,
@@ -47,10 +48,12 @@ import {
   library,
   migrate,
   readAdvanceCheck,
+  readPanelLeft,
   remove,
   restore,
   save,
   saveAdvanceCheck,
+  savePanelLeft,
   start,
   type AdvanceCheck,
   type Legacy,
@@ -73,6 +76,7 @@ function App({ initial }: { initial: Book }) {
     [tool, setTool] = useState<Tool>('pan'),
     [redraw, retouch] = useState<number>()
   const [advanceCheck, setAdvanceCheck] = useState(readAdvanceCheck)
+  const [panelLeft, setPanelLeft] = useState(readPanelLeft)
   const [busy, wait] = useState(''),
     [toast, say] = useState(''),
     [error, fail] = useState(''),
@@ -95,6 +99,14 @@ function App({ initial }: { initial: Book }) {
   }
   function close() {
     show(undefined)
+  }
+  function swapLayout() {
+    setPanelLeft(!panelLeft)
+    try {
+      savePanelLeft(!panelLeft)
+    } catch {
+      notice('저장 공간을 사용할 수 없어 이번에만 배치가 바뀌어요.')
+    }
   }
   function open(d: Dialog) {
     if (d.name === 'text') expandedText.current = dialog?.name !== 'add'
@@ -737,6 +749,10 @@ function App({ initial }: { initial: Book }) {
               내 도안에서 작업을 이어가거나 PDF·사진·글을 추가하세요. 사진은 햇빛 아이콘으로 대비를 높일 수
               있습니다.
             </p>
+            <p>
+              도안과 작업 패널이 나란히 보일 때는 상단의 좌우 바꾸기로 위치를 바꿀 수 있어요. 선택한 배치는
+              이 브라우저의 모든 도안에 적용됩니다.
+            </p>
             <h3>구간과 집중 모드</h3>
             <p>
               도안의 반복할 줄을 한 번만 선택하고 반복 횟수를 입력하세요. 두 줄을 총 9회 뜨면 18단입니다. 매
@@ -829,6 +845,15 @@ function App({ initial }: { initial: Book }) {
           <CheckCircle2 />
           {error || (saving ? '저장 중' : '기기에 저장됨')}
         </button>
+        <button
+          className="swapLayout"
+          title={panelLeft ? '작업 패널을 오른쪽으로 옮기기' : '작업 패널을 왼쪽으로 옮기기'}
+          aria-pressed={panelLeft}
+          onClick={swapLayout}
+        >
+          <ArrowLeftRight size={16} />
+          좌우 바꾸기
+        </button>
         <Icon label="사용법" icon={CircleHelp} size={21} onClick={() => open({ name: 'help' })} />
         <button className="primary add" onClick={add} aria-label="도안 추가">
           <Plus />
@@ -840,7 +865,7 @@ function App({ initial }: { initial: Book }) {
           {error}
         </button>
       )}
-      <main>
+      <main className={panelLeft ? 'panelLeft' : undefined}>
         {p ? (
           <TextReader {...props} />
         ) : (

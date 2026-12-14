@@ -258,6 +258,15 @@ header {
   color: #63836c;
   width: 16px;
 }
+.swapLayout {
+  flex: none;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--tint);
+  color: #54554c;
+  font-size: 14px;
+}
 .add {
   min-height: 39px;
   font-size: 14px;
@@ -265,8 +274,9 @@ header {
   border-radius: 10px;
 }
 main {
+  --panel-width: clamp(328px, 26.5vw, 408px);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(328px, 26.5vw, 408px);
+  grid-template-columns: minmax(0, 1fr) var(--panel-width);
   flex: 1;
   min-height: 0;
   max-width: 1960px;
@@ -274,6 +284,13 @@ main {
   margin: auto;
   padding: 20px 24px 24px;
   gap: 20px;
+}
+main.panelLeft {
+  grid-template-columns: var(--panel-width) minmax(0, 1fr);
+}
+main.panelLeft .progressPane {
+  grid-column: 1;
+  grid-row: 1;
 }
 .workspace,
 .meter,
@@ -1402,7 +1419,7 @@ footer .primary {
   main {
     padding: 12px;
     gap: 12px;
-    grid-template-columns: minmax(0, 1fr) 305px;
+    --panel-width: 305px;
   }
   header {
     padding: 0 18px;
@@ -1431,6 +1448,9 @@ footer .primary {
   }
 }
 @media (max-width: 885px) {
+  .swapLayout {
+    display: none;
+  }
   main {
     display: flex;
     flex-direction: column;

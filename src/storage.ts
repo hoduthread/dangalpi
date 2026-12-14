@@ -24,6 +24,16 @@ export function readAdvanceCheck(): AdvanceCheck {
 export function saveAdvanceCheck(mode: AdvanceCheck) {
   localStorage.setItem(dbName + ':advanceCheck', mode)
 }
+export function readPanelLeft() {
+  try {
+    return localStorage.getItem(dbName + ':panelSide') === 'left'
+  } catch {
+    return false
+  }
+}
+export function savePanelLeft(left: boolean) {
+  localStorage.setItem(dbName + ':panelSide', left ? 'left' : 'right')
+}
 const database = openDB<Library>(dbName, 1, {
   upgrade(db) {
     db.createObjectStore('books')
