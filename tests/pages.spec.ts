@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { preview } from 'vite'
-test('Dangalpi reuses the previous Pages library and reopens offline', async ({ page, context }) => {
+test('dangalpi reuses both previous Pages paths and reopens offline', async ({ page, context }) => {
   const serve = (base: string) =>
     preview({
       configFile: false,
@@ -13,6 +13,15 @@ test('Dangalpi reuses the previous Pages library and reopens offline', async ({ 
     await page.goto(origin + '/knitting-companion/')
     await page.getByRole('button', { name: '12단 완료' }).click()
     await expect(page.getByRole('button', { name: '13단 완료' })).toBeVisible()
+    await expect(page.locator('.saveStatus')).toHaveText('기기에 저장됨')
+    await page.goto('about:blank')
+  } finally {
+    await old.close()
+  }
+  const capitalized = await serve('/Dangalpi/')
+  try {
+    await page.goto(origin + '/Dangalpi/')
+    await expect(page.getByRole('button', { name: '13단 완료' })).toBeVisible()
     await page.getByLabel('도안 파일').setInputFiles('public/icon-192.png')
     await expect(page.locator('.first')).toBeVisible()
     await page.getByRole('button', { name: '체크', exact: true }).click()
@@ -24,11 +33,11 @@ test('Dangalpi reuses the previous Pages library and reopens offline', async ({ 
     })
     await page.goto('about:blank')
   } finally {
-    await old.close()
+    await capitalized.close()
   }
-  const server = await serve('/Dangalpi/')
+  const server = await serve('/dangalpi/')
   try {
-    const base = origin + '/Dangalpi/'
+    const base = origin + '/dangalpi/'
     const stray: string[] = []
     page.on('request', (r) => {
       if (r.url().startsWith('http') && !r.url().startsWith(base)) stray.push(r.url())
