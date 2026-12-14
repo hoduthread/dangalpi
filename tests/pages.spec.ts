@@ -1,16 +1,34 @@
 import { test, expect } from '@playwright/test'
 import { preview } from 'vite'
-test('Pages subpath loads and reopens offline without requesting root assets', async ({
-  page,
-  context,
-}) => {
-  const server = await preview({
-    configFile: false,
-    base: '/knitting-companion/',
-    preview: { host: '127.0.0.1', port: 4174, strictPort: true },
-  })
+test('Dangalpi reuses the previous Pages library and reopens offline', async ({ page, context }) => {
+  const serve = (base: string) =>
+    preview({
+      configFile: false,
+      base,
+      preview: { host: '127.0.0.1', port: 4174, strictPort: true },
+    })
+  const origin = 'http://127.0.0.1:4174'
+  const old = await serve('/knitting-companion/')
   try {
-    const base = 'http://127.0.0.1:4174/knitting-companion/'
+    await page.goto(origin + '/knitting-companion/')
+    await page.getByRole('button', { name: '12단 완료' }).click()
+    await expect(page.getByRole('button', { name: '13단 완료' })).toBeVisible()
+    await page.getByLabel('도안 파일').setInputFiles('public/icon-192.png')
+    await expect(page.locator('.first')).toBeVisible()
+    await page.getByRole('button', { name: '체크', exact: true }).click()
+    await page.locator('.page').click({ position: { x: 230, y: 230 } })
+    await expect(page.locator('.marks circle')).toHaveCount(1)
+    await expect(page.locator('.saveStatus')).toHaveText('기기에 저장됨')
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.ready
+    })
+    await page.goto('about:blank')
+  } finally {
+    await old.close()
+  }
+  const server = await serve('/Dangalpi/')
+  try {
+    const base = origin + '/Dangalpi/'
     const stray: string[] = []
     page.on('request', (r) => {
       if (r.url().startsWith('http') && !r.url().startsWith(base)) stray.push(r.url())
@@ -21,12 +39,18 @@ test('Pages subpath loads and reopens offline without requesting root assets', a
     const manifest = await page.request.get(base + 'manifest.webmanifest')
     expect((await manifest.json()).short_name).toBe('단갈피')
     await expect(page.locator('.page canvas')).toBeVisible()
+    await expect(page.locator('.bookName')).toContainText('icon-192')
+    await expect(page.locator('.marks circle')).toHaveCount(1)
+    await page.getByRole('button', { name: '내 도안', exact: true }).click()
+    await page.locator('.libraryItem').filter({ hasText: '모스 스웨터' }).click()
+    await expect(page.getByRole('button', { name: '13단 완료' })).toBeVisible()
     await page.evaluate(async () => {
       await navigator.serviceWorker.ready
     })
     await context.setOffline(true)
     await page.reload()
     await expect(page.locator('.page canvas')).toBeVisible()
+    await expect(page.getByRole('button', { name: '13단 완료' })).toBeVisible()
     await page.getByLabel('도안 파일').setInputFiles('public/icon-512.png')
     await expect(page.locator('.first')).toBeVisible()
     expect(stray).toEqual([])

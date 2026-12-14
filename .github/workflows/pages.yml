@@ -1,4 +1,4 @@
-name: Publish knitting companion
+name: Publish Dangalpi
 on:
   workflow_dispatch:
 permissions:

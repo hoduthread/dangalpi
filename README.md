@@ -1,6 +1,6 @@
 # 단갈피
 
-**뜨던 단을 기억하는 도안 작업실** · [단갈피 열기](https://hoduthread.github.io/knitting-companion/)
+**뜨던 단을 기억하는 도안 작업실** · [단갈피 열기](https://hoduthread.github.io/Dangalpi/)
 
 PDF와 사진 속 도안을 한 단씩 읽고, 멈춘 코를 표시해 다음에 이어 뜰 수 있습니다. 글 도안도 직접 입력할 수 있습니다. 설치 없이 예시 차트로 시작해 보세요.
 
