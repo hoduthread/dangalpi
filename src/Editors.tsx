@@ -1,4 +1,5 @@
 import { ChartOptions } from './ChartTools'
+import { RowLinks } from './RowLinks'
 import { tr } from './i18n.ts'
 import { ArrowRight, ChevronDown, Minus, Plus, Scan, Trash2, X } from 'lucide-react'
 import { useRef, useState, useEffect } from 'react'
@@ -22,6 +23,7 @@ import {
   type Piece,
   type Point,
   type Region,
+  type Book,
 } from './model'
 import { Icon, Modal, NumberField } from './ui'
 
@@ -165,7 +167,9 @@ function RepeatSetup({
   change,
   perRow,
   mode,
+  connect,
 }: {
+  connect: () => void
   r: Region
   change: EditRegion
   perRow: boolean
@@ -184,24 +188,44 @@ function RepeatSetup({
             {tr('차트 ↑')}
           </button>
         </div>
-        <small>{chart ? tr('아래 단부터 위로') : tr('한 줄에 한 단씩')}</small>
+        <small>{chart ? tr('아래 단부터 위로') : r.links ? tr('단 연결') : tr('한 줄에 한 단씩')}</small>
       </div>
-      <div className="repeatBox">
-        <div className="spread">
-          <span>{chart ? tr('차트 단수') : tr('선택한 줄 수')}</span>
-          <Stepper
-            label={rowsLabel}
-            value={r.rows}
-            change={(rows) =>
-              change({
-                rows,
-                bands: [],
-                cursor: 0,
-                ...(perRow ? { counters: [{ ...r.counters[0], times: 0 }] } : {}),
-              })
-            }
-          />
+      {!chart && (
+        <div className="linkEntry">
+          <button aria-label={r.links ? tr('단 연결 수정') : tr('단 연결')} onClick={connect}>
+            <b>{r.links ? tr('단 연결 수정') : tr('단 연결')}</b>
+            <small>
+              {r.links
+                ? tr('연결한 단 {0}개', r.rows) + (r.links.partner ? ' · A + B' : '')
+                : tr('여러 줄을 묶거나 같은 지시를 다시 뜰 때')}
+            </small>
+            <ArrowRight size={16} />
+          </button>
+          {r.links && (
+            <button className="link" onClick={() => change({ links: undefined, bands: [] })}>
+              {tr('연결 해제')}
+            </button>
+          )}
         </div>
+      )}
+      <div className="repeatBox">
+        {!r.links && (
+          <div className="spread">
+            <span>{chart ? tr('차트 단수') : tr('선택한 줄 수')}</span>
+            <Stepper
+              label={rowsLabel}
+              value={r.rows}
+              change={(rows) =>
+                change({
+                  rows,
+                  bands: [],
+                  cursor: 0,
+                  ...(perRow ? { counters: [{ ...r.counters[0], times: 0 }] } : {}),
+                })
+              }
+            />
+          </div>
+        )}
         <div className="spread">
           <span>
             {tr('반복 횟수')}
@@ -213,11 +237,23 @@ function RepeatSetup({
             change={(times) => change(setRepeats(r, times, perRow))}
           />
         </div>
+        {r.links && r.times > 1 && (
+          <div className="spread">
+            <span>{tr('마지막 반복은 몇 단까지?')}</span>
+            <Stepper
+              label={tr('마지막 반복 단수')}
+              value={r.links.last ?? r.rows}
+              change={(n) => change({ links: { ...r.links!, last: n === r.rows ? undefined : n } })}
+            />
+          </div>
+        )}
         <div className="spread repeatTotal" aria-live="polite">
           <span>
             {r.rows || '–'}
-            {chart ? tr('단') : tr('줄')} × {r.times || '–'}
+            {chart || r.links ? tr('단') : tr('줄')} ×{' '}
+            {(r.links?.last !== undefined ? r.times - 1 : r.times) || '–'}
             {tr('회')}
+            {r.links?.last !== undefined && ' + ' + tr('{0}단', r.links.last)}
           </span>
           <strong>{limit(r) > 0 ? tr('총') + ' ' + limit(r) + tr('단') : tr('단수 확인')}</strong>
         </div>
@@ -370,6 +406,7 @@ function StitchSetup({
 }
 
 export function RegionEditor({
+  book,
   initial,
   bands = [],
   index,
@@ -384,6 +421,7 @@ export function RegionEditor({
   startNow,
   showChart,
 }: {
+  book: Book
   showChart: (chart?: Region) => void
   initial: Region
   bands?: Point[]
@@ -399,6 +437,7 @@ export function RegionEditor({
   preview?: string
 }) {
   const [r, set] = useState(initial)
+  const [linking, connect] = useState(false)
   const [compact, fold] = useState(false)
   const title = tasks ? tr('단별 작업 · 코 수') : index < 0 ? tr('새 구간') : tr('구간 수정')
   const titleRef = useRef<HTMLHeadingElement>(null)
@@ -409,7 +448,9 @@ export function RegionEditor({
   const [advanced, showAdvanced] = useState(tasks || initial.mode === 4)
   const [length, setLength] = useState(initial.targetCm?.toString() ?? '')
   // Keep each choice's layout while trying different goals in the same editor.
-  const layouts = useRef(new Map<number, Pick<Region, 'rows' | 'times' | 'bands' | 'cursor' | 'mode'>>())
+  const layouts = useRef(
+    new Map<number, Pick<Region, 'rows' | 'times' | 'bands' | 'cursor' | 'mode' | 'links'>>(),
+  )
   // Resizing the selection only replaces its geometry. Keep the unsaved form intact.
   useEffect(() => {
     if (initial.rect === r.rect) return
@@ -446,8 +487,8 @@ export function RegionEditor({
     shaping && !shaping.delta ? tr('한 번에 바뀌는 코 수를 입력하세요.') : validateRegion(draft, completed)
   // Only preview the draft on the reader. Saving and cancelling stay independent.
   useEffect(() => {
-    if (r.mode === 5 && r.rows > 0 && Number.isInteger(r.rows) && !tasks && !completed) {
-      showChart({ ...r, cursor: draft.cursor })
+    if ((r.mode === 5 || r.links) && r.rows > 0 && Number.isInteger(r.rows) && !tasks && !completed) {
+      showChart({ ...r, across, cursor: draft.cursor })
     } else showChart()
     return () => showChart()
   }, [r, draft.cursor, tasks, completed, showChart])
@@ -458,12 +499,13 @@ export function RegionEditor({
   }
   const mode = (v: number) => {
     if (v === r.mode || (v === 0 && r.mode === 2)) return
-    const nextGoal = [0, 5].includes(v) ? 0 : v
-    if (goal !== nextGoal) {
-      const { rows, times, bands, cursor } = r
-      layouts.current.set(goal, { rows, times, bands, cursor, mode: r.mode })
+    const nextGoal = v
+    const oldGoal = r.mode === 5 ? 5 : goal
+    if (oldGoal !== nextGoal) {
+      const { rows, times, bands, cursor, links } = r
+      layouts.current.set(oldGoal, { rows, times, bands, cursor, mode: r.mode, links })
       const cached = layouts.current.get(nextGoal)
-      if (cached && (nextGoal !== 0 || (cached.mode === 5) === (v === 5))) {
+      if (cached) {
         change(cached)
         return
       }
@@ -484,9 +526,28 @@ export function RegionEditor({
               ? 1
               : r.rows,
       bands: lines ? detected : [],
+      links: undefined,
     }
     change(layout)
   }
+  if (linking)
+    return (
+      <RowLinks
+        book={book}
+        r={r}
+        cancel={() => connect(false)}
+        apply={(links) => {
+          change({
+            links,
+            rows: links.rows.length,
+            bands: [],
+            cursor: 0,
+            ...(simple && everyRow(r) ? { counters: [{ ...r.counters[0], times: 0 }] } : {}),
+          })
+          connect(false)
+        }}
+      />
+    )
   return (
     <aside className={'regionEditor modal' + (compact || redrawing ? ' compact' : '')} aria-label={title}>
       <div className="editorHeading">
@@ -527,7 +588,7 @@ export function RegionEditor({
                 </button>
               )}
             </div>
-            {preview && <Preview src={preview} r={r} />}
+            {preview && !r.links && <Preview src={preview} r={r} />}
             <div className="manageNav" role="group" aria-label={tr('구간 목표')}>
               <button aria-pressed={goal === 1} onClick={() => mode(1)}>
                 {tr('단수 지정')}
@@ -535,7 +596,7 @@ export function RegionEditor({
               <button
                 aria-pressed={goal === 0}
                 onClick={() => {
-                  if (goal !== 0) mode(layouts.current.get(0)?.mode === 5 ? 5 : 0)
+                  if (goal !== 0) mode(layouts.current.has(5) && !layouts.current.has(0) ? 5 : 0)
                 }}
               >
                 {tr('구간 반복')}
@@ -577,7 +638,15 @@ export function RegionEditor({
               </>
             )}
             {goal === 1 && <FirstFace r={r} change={change} />}
-            {repeatable && <RepeatSetup r={r} change={change} perRow={simple && everyRow(r)} mode={mode} />}
+            {repeatable && (
+              <RepeatSetup
+                r={r}
+                change={change}
+                perRow={simple && everyRow(r)}
+                mode={mode}
+                connect={() => connect(true)}
+              />
+            )}
             {r.mode === 5 && <ChartOptions r={r} change={change} />}
             {gridChanged && initial.across && initial.cursor > 0 && (
               <small>{tr('저장하면 이 단의 가로 카운트가 초기화돼요.')}</small>
@@ -649,7 +718,7 @@ export function RegionEditor({
                   </label>
                   {goal !== 1 && goal !== 3 && r.mode !== 5 && <FirstFace r={r} change={change} />}
                 </div>
-                {goal !== 3 && (
+                {goal !== 3 && !r.links && (
                   <p className="info">
                     {
                       [
@@ -686,7 +755,7 @@ export function RegionEditor({
                     }
                   />
                 </div>
-                {detected.length > 0 && [0, 2, 4].includes(r.mode) && (
+                {detected.length > 0 && !r.links && [0, 2, 4].includes(r.mode) && (
                   <button
                     className="soft"
                     onClick={() =>

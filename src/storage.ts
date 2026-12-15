@@ -1,4 +1,5 @@
 import { tr, language } from './i18n.ts'
+import { validBox } from './links.ts'
 import { openDB, type DBSchema } from 'idb'
 import {
   counterUnits,
@@ -206,14 +207,6 @@ export async function digest(file: Blob) {
   const bytes = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
   return Array.from(new Uint8Array(bytes), (n) => n.toString(16).padStart(2, '0')).join('')
 }
-const validBox = (x: Box) =>
-  Array.isArray(x) &&
-  x.length === 4 &&
-  x.every((v) => Number.isFinite(v) && v >= 0) &&
-  x[2] > 0 &&
-  x[3] > 0 &&
-  x[0] + x[2] <= 1.0001 &&
-  x[1] + x[3] <= 1.0001
 export function checkBook(b: Book) {
   const page = (n: number) => Number.isInteger(n) && n >= 0 && n < b.pages
   const wrong = () => {
@@ -279,6 +272,7 @@ export function checkBook(b: Book) {
   b.regions.forEach((r, i) => {
     if (
       !page(r.page) ||
+      (r.links?.partner && !page(r.links.partner.page)) ||
       !validBox(r.rect) ||
       !Number.isInteger(r.done) ||
       r.done < 0 ||

@@ -1,5 +1,6 @@
 import { validAcross, setChartRow, undoChartRow, type Across } from './chart.ts'
 import { tr } from './i18n.ts'
+import { inPassage, validLinks, type Links } from './links.ts'
 export type Box = [number, number, number, number]
 export type Point = [number, number]
 export type Task = { label: string; start: number; interval: number; times: number; delta: number }
@@ -21,6 +22,7 @@ export type Region = {
   reverseChart?: boolean
   across?: Across
   bands: Point[]
+  links?: Links
   notes: Record<string, string>
   initial: number
   counters: Task[]
@@ -130,7 +132,7 @@ export function removeBookmark(b: Book) {
   if (current(b)?.page !== b.page) b.focus = false
 }
 export const openEnd = (r: Region) => [3, 4].includes(r.mode)
-export const limit = (r: Region) => r.rows * r.times
+export const limit = (r: Region) => r.rows * (r.times - 1) + (r.links?.last ?? r.rows)
 // Earlier versions could encode "every row" as a finite task covering exactly
 // the original section. Only that legacy rule should grow when we add repeats.
 export function everyRow(r: Region) {
@@ -149,7 +151,8 @@ export function setRepeats(r: Region, times: number, followLength: boolean): Reg
     followLength && r.counters.length === 1 && r.counters[0].times
       ? [{ ...r.counters[0], times: 0 }]
       : r.counters
-  return { ...r, mode, times, counters }
+  const links = r.links && times <= 1 ? { ...r.links, last: undefined } : r.links
+  return { ...r, mode, times, counters, links }
 }
 export function finalStitches(r: Region) {
   if (!r.initial || openEnd(r)) return null
@@ -179,6 +182,7 @@ export const box = ([a, b]: Point, [x, y]: Point): Box => [
 ]
 export function band(r: Region, i = line(r)): Box {
   if ([1, 3].includes(r.mode)) return r.rect
+  if (r.links?.rows[i]) return inPassage(r.rect, r.links.rows[i])
   const [x, y, w, h] = r.rect
   const pair = r.bands[i]
   return pair ? [x, pair[0], w, pair[1] - pair[0]] : [x, y + (h * i) / r.rows, w, h / r.rows]
@@ -187,7 +191,7 @@ export function band(r: Region, i = line(r)): Box {
 // boundaries stay in the original page coordinates.
 export function readingBand(r: Region, i = line(r)): Box {
   const raw = band(r, i)
-  if (![0, 2, 4].includes(r.mode)) return raw
+  if (r.links || ![0, 2, 4].includes(r.mode)) return raw
   const [x, y, w, h] = raw
   const pad = Math.min(h * 0.2, 0.004)
   const prev = r.bands[i - 1]
@@ -196,7 +200,21 @@ export function readingBand(r: Region, i = line(r)): Box {
   const below = Math.min(pad, 1 - y - h, next ? Math.max(0, (next[0] - y - h) / 2) : pad)
   return [x, y - above, w, h + above + below]
 }
-export function locate(r: Region, y: number) {
+export function locate(r: Region, y: number, x?: number) {
+  if (r.links) {
+    let best = 0,
+      distance = Infinity
+    r.links.rows.forEach((area, i) => {
+      const [left, top, w, h] = inPassage(r.rect, area)
+      const dx = x === undefined ? 0 : Math.max(0, left - x, x - left - w)
+      const d = Math.hypot(dx, Math.max(0, top - y, y - top - h))
+      if (d < distance) {
+        best = i
+        distance = d
+      }
+    })
+    return best
+  }
   if (r.bands.length)
     return r.bands.reduce(
       (best, [a, b], i) =>
@@ -212,7 +230,7 @@ export function markedRow(b: Book, p: Point): Point | undefined {
   const active = current(b)
   const r = active && matches(active) ? active : b.regions.find(matches)
   if (!r) return
-  const [, top, , height] = band(r, locate(r, p[1]))
+  const [, top, , height] = band(r, locate(r, p[1], p[0]))
   return [top, top + height]
 }
 
@@ -239,6 +257,13 @@ export function crop(b: Book): Box | undefined {
   const r = current(b)
   if (!r || b.page !== r.page) return b.pin?.page === b.page ? b.pin.rect : undefined
   if ([1, 3].includes(r.mode) || (b.window === 3 && r.mode === 5)) return r.rect
+  if (r.links) {
+    // Keep the physical context around a reused instruction, even across columns.
+    if (b.window === 3) return r.rect
+    const [x, y, w, h] = band(r)
+    const top = Math.max(r.rect[1], y - h * b.window)
+    return [x, top, w, Math.min(r.rect[1] + r.rect[3], y + h * (1 + b.window)) - top]
+  }
   const i = line(r),
     all = b.window === 3,
     first = readingBand(r, all ? 0 : Math.max(0, i - b.window)),
@@ -311,6 +336,7 @@ export function upcoming(r: Region) {
 }
 export function validateRegion(r: Region, completed = false) {
   if (!r.title.trim()) return tr('구간 이름을 입력하세요.')
+  if (!validLinks(r)) return tr('연결한 단과 마지막 반복 단수를 확인하세요.')
   if (r.targetCm !== undefined && (!Number.isFinite(r.targetCm) || r.targetCm <= 0))
     return tr('목표 길이는 0보다 큰 숫자로 입력하거나 비워 두세요.')
   if (

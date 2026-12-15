@@ -281,6 +281,8 @@ export function Progress(props: Props) {
                       <ArrowUp size={14} />
                       {tr('차트')}
                     </>
+                  ) : r.links && r.times === 1 ? (
+                    tr('단 연결')
                   ) : r.mode === 3 && r.targetCm ? (
                     tr('목표') + ' ' + r.targetCm + 'cm'
                   ) : r.mode === 2 ? (
@@ -359,9 +361,13 @@ export function Progress(props: Props) {
                   </span>
                   {r && r.times > 1 ? (
                     <span>
-                      {r.mode === 5
-                        ? tr('반복') + ' ' + (Math.floor(done / r.rows) + 1) + ' / ' + r.times + tr('회')
-                        : (done % r.rows) + 1 + ' / ' + r.rows + tr('줄')}
+                      {r.links
+                        ? tr('{0}단', (done % r.rows) + 1) +
+                          ' / ' +
+                          tr('{0}단', Math.min(r.rows, max - done + (done % r.rows)))
+                        : r.mode === 5
+                          ? tr('반복') + ' ' + (Math.floor(done / r.rows) + 1) + ' / ' + r.times + tr('회')
+                          : (done % r.rows) + 1 + ' / ' + r.rows + tr('줄')}
                     </span>
                   ) : max > 0 ? (
                     <span>{Math.round((done * 100) / max)}%</span>

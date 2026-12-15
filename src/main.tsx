@@ -826,6 +826,7 @@ function App({ initial }: { initial: Book }) {
         const draft = d.name === 'region' ? d.draft : r!
         return (
           <RegionEditor
+            book={b}
             showChart={setChartPreview}
             startNow={index < 0 && b.index === b.regions.length}
             initial={draft}
@@ -844,7 +845,8 @@ function App({ initial }: { initial: Book }) {
                     prev.mode !== value.mode ||
                     prev.first !== value.first ||
                     prev.rows !== value.rows ||
-                    prev.times !== value.times
+                    prev.times !== value.times ||
+                    limit(prev) !== limit(value)
                   )
                     sectionChanged(v, index)
                   else if (
@@ -1069,6 +1071,11 @@ function App({ initial }: { initial: Book }) {
             <p>
               {tr(
                 '차트는 첫 단의 면에 따라 방향이 바뀌어요. 가로 무늬 반복을 켜면 초록 테두리는 지금 뜰 무늬, 진한 칸은 다음 코예요. 한 무늬만 그려진 도안은 ‘반복할 한 무늬만’을 선택하세요. 가로 카운트를 마친 뒤 단 완료를 눌러 다음 단으로 이동하세요.',
+              )}
+            </p>
+            <p>
+              {tr(
+                '글 도안의 단 연결에서 한 번에 뜰 단수를 입력하세요. 1단과 5단이 같다면 1, 5를 적고 두 단이 함께 쓸 지시문을 드래그하세요. 세로로 그으면 전체 폭을, 사각형으로 그리면 원하는 부분만 선택해요.',
               )}
             </p>
             <h3>{tr('화면 켜짐 유지와 도안 잠금')}</h3>

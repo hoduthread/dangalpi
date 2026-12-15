@@ -1,6 +1,7 @@
 import { AcrossBand } from './ChartTools'
 import { acrossProgress, chartDirection } from './chart'
 import { tr } from './i18n.ts'
+import { inPassage } from './links'
 import {
   BookmarkCheck,
   BookmarkPlus,
@@ -151,22 +152,24 @@ function Surface({ image }: { image: HTMLCanvasElement }) {
   }, [image])
   return <div className="image" ref={host} />
 }
-function Reference({ b, edit }: Base) {
-  const ref = b.reference!
+function Reference({ b, edit, linked }: Base & { linked?: { page: number; rect: Box } }) {
+  const ref = linked ?? b.reference!
   const { canvas, error } = useCanvas(b, ref.page)
   const [zoom, set] = useState(1)
   const [x, y, w, h] = ref.rect
   return (
-    <aside className="reference">
+    <aside className={linked ? 'linkedRef' : 'reference'}>
       <div className="spread">
         <b>
-          {tr('참고 ·')} {tr('{0}쪽', ref.page + 1)}
+          {linked ? 'B · ' : tr('참고 ·')} {tr('{0}쪽', ref.page + 1)}
         </b>
         <div className="row">
           <Icon label={tr('참고 축소')} icon={Minus} onClick={() => set(Math.max(1, zoom - 0.5))} />
           <button onClick={() => set(1)}>{zoom * 100}%</button>
           <Icon label={tr('참고 확대')} icon={Plus} onClick={() => set(Math.min(6, zoom + 0.5))} />
-          <Icon label={tr('참고 해제')} icon={X} onClick={() => edit((d) => delete d.reference)} />
+          {!linked && (
+            <Icon label={tr('참고 해제')} icon={X} onClick={() => edit((d) => delete d.reference)} />
+          )}
         </div>
       </div>
       {canvas ? (
@@ -225,6 +228,9 @@ export function Reader(props: Props) {
     here = r?.page === b.page ? r : undefined
   const visibleRow = editing ? (props.chartPreview?.page === b.page ? props.chartPreview : undefined) : here
   const across = !editing && here ? acrossProgress(here) : null
+  const partner = !editing ? here?.links?.partner : undefined
+  const [hidePartner, setHidePartner] = useState(false)
+  useEffect(() => setHidePartner(false), [b.id, b.index])
   const guide = !editing && b.pin?.page === b.page ? b.pin : undefined
   const strip = b.focus ? crop(b) : undefined
   const focus = !!strip
@@ -354,7 +360,13 @@ export function Reader(props: Props) {
       ) {
         const [x, y, w, h] = band(here)
         const pos = p.y + (y + h / 2) * p.height - v.y
-        if (lastFollow.current !== follow || isFirst) center(x + w / 2, y + h / 2)
+        const left = p.x + x * p.width - v.x
+        if (
+          lastFollow.current !== follow ||
+          isFirst ||
+          (here.links && (left < 0 || left + w * p.width > v.width))
+        )
+          center(x + w / 2, y + h / 2)
         else if (pos < 55 || pos > v.height - (mobile ? 88 : 55)) view.scrollTop += pos - v.height / 2
       } else if (guide && !here) center(guide.x, guide.rect[1])
       else view.scrollTo(0, 0)
@@ -611,7 +623,7 @@ export function Reader(props: Props) {
       const inGrid = here && inside(p, here.rect)
       const pair =
         !inGrid && detect(canvas, [0, 0, 1, 1]).find(([a, z]) => p[1] >= a && p[1] <= z && z - a < 0.05)
-      const i = here ? locate(here, p[1]) : 0
+      const i = here ? locate(here, p[1], p[0]) : 0
       const target: Box = inGrid
         ? band(here, i)
         : pair
@@ -706,7 +718,15 @@ export function Reader(props: Props) {
               aria-pressed={!!guide}
             />
           )}
-          {!editing && b.reference && (
+          {partner && (
+            <Icon
+              label={tr('참고 창')}
+              icon={PanelRightOpen}
+              aria-pressed={!hidePartner}
+              onClick={() => setHidePartner(!hidePartner)}
+            />
+          )}
+          {!editing && !partner && b.reference && (
             <Icon
               label={tr('참고 창')}
               icon={PanelRightOpen}
@@ -940,8 +960,17 @@ export function Reader(props: Props) {
             ))}
           </div>
         )}
-        {!editing && b.reference?.expanded && <Reference {...props} />}
+        {!editing && !partner && b.reference?.expanded && <Reference {...props} />}
       </div>
+      {partner && here && !hidePartner && (
+        <Reference
+          {...props}
+          linked={{
+            page: partner.page,
+            rect: inPassage(partner.rect, partner.rows[here.done % here.rows]),
+          }}
+        />
+      )}
     </section>
   )
 }

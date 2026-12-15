@@ -47,7 +47,7 @@ export function Resume({ b, open }: Pick<Base, 'b' | 'open'>) {
   if (!r) return null
   const future = current(b) ? upcoming(r) : []
   const end = finalStitches(r)
-  const lastRepeat = r.times > 1 && r.done >= limit(r) - r.rows
+  const lastRepeat = r.times > 1 && r.done >= (r.times - 1) * r.rows
   const count = r.initial && status(r).before
   return (
     <div className="resumeBox">
