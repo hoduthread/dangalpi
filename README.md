@@ -28,7 +28,7 @@ PDF와 사진 속 도안을 한 단씩 읽고, 멈춘 코를 표시해 다음에
 
 Google Drive API를 사용하는 웹 OAuth 클라이언트의 공개 ID를 GitHub Actions 저장소 변수 `GOOGLE_CLIENT_ID`에 설정하고 Pages 워크플로를 실행한다. 로컬 개발은 `VITE_GOOGLE_CLIENT_ID`를 쓴다. 공개 ID가 없으면 Google SDK를 불러오지 않으며 파일 백업과 로컬 기능은 그대로 동작한다. 클라이언트 비밀번호나 사용자 토큰을 빌드에 넣지 않는다.
 
-Google 로그인에 승인된 JavaScript 원본은 `https://dangalpi.com`과 기존 `https://hoduthread.github.io`다. [소개](https://dangalpi.com/about.html)와 [개인정보 안내](https://dangalpi.com/privacy.html)를 제공한다. Drive 권한은 `drive.file` 하나다. Drive API는 무료 Standard 등급으로 유지한다. 테스트 단계에서는 등록된 테스트 사용자만 접속할 수 있다. 실제 사용자에게 개방하기 전에 Google Auth Platform의 게시 상태를 확인한다.
+Google 로그인에 승인된 JavaScript 원본은 `https://dangalpi.com`과 기존 `https://hoduthread.github.io`다. [소개](https://dangalpi.com/about.html)와 [개인정보 안내](https://dangalpi.com/privacy.html)를 제공한다. Drive 권한은 `drive.file` 하나다. Drive API는 무료 Standard 등급으로 유지한다. Google 인증 플랫폼의 대상은 외부, 게시 상태는 프로덕션이다. 홈페이지 소유권 확인을 유지하려면 Search Console에서 발급한 `public/google*.html` 파일을 계속 배포한다.
 
 ## 사용 순서
 
