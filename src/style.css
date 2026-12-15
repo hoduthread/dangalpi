@@ -863,6 +863,76 @@ em {
   font-size: 14px;
   color: #64655c;
 }
+.meter > .sectionBar {
+  margin: -12px -4px 15px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--edge);
+}
+.sectionLinks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 13px;
+}
+.sectionLinks button {
+  padding: 0 6px;
+  gap: 4px;
+  min-height: 36px;
+  white-space: nowrap;
+  border-radius: 9px;
+}
+.sectionLinks .manageButton {
+  width: auto;
+  margin: 0;
+  border: 0;
+  font-size: inherit;
+}
+.addSection {
+  color: var(--accent);
+  font-weight: 650;
+}
+.doneToggle {
+  color: var(--green);
+  font-weight: 650;
+}
+.doneToggle span {
+  font-size: 12px;
+  min-width: 19px;
+  line-height: 19px;
+  border-radius: 10px;
+  background: var(--mint);
+}
+.doneToggle[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+.sectionLinks button:hover {
+  background: var(--tint);
+}
+.doneList {
+  max-height: min(24dvh, 220px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  margin: 4px 0;
+  padding: 3px;
+  background: var(--tint);
+  border-radius: 11px;
+}
+.doneList .sectionRow button:first-child svg {
+  color: var(--green);
+  flex: none;
+}
+.doneList .sectionRow small {
+  font-size: 12px;
+}
+.modal .wholeRegion {
+  max-height: 55dvh;
+}
+.modalHead h2 {
+  overflow-wrap: anywhere;
+}
 .manageNav,
 .manageShortcuts {
   display: flex;
@@ -1069,7 +1139,7 @@ em {
     font-size: 13px;
     color: #68695e;
   }
-  .meter .manageButton {
+  .meter > .manageButton {
     position: absolute;
     right: 12px;
     top: 10px;
@@ -1663,8 +1733,29 @@ footer .primary {
   .fine {
     display: none;
   }
-  .meter:has(.manageButton):not(:has(.first)) {
+  .meter:has(> .manageButton):not(:has(.first)) {
     grid-template-rows: minmax(34px, auto) auto auto auto;
+  }
+  .meter > .sectionBar {
+    grid-area: 1/1/2/-1;
+    margin: -6px 0 0;
+    padding-bottom: 4px;
+  }
+  .meter:has(> .sectionBar) .alertsSlot {
+    grid-row: 2;
+    margin-right: 0;
+  }
+  .meter:has(> .sectionBar) .counterHead {
+    grid-row: 3;
+  }
+  .meter:has(> .sectionBar) .countWrap {
+    grid-row: 4;
+  }
+  .meter:has(> .sectionBar) .bar {
+    grid-row: 5;
+  }
+  .meter:has(> .sectionBar) .actions {
+    grid-row: 3/6;
   }
   .meter:has(.first) .manageButton {
     top: 50%;
@@ -1845,6 +1936,9 @@ footer .primary {
     grid-row: 3/5;
     margin: 0 !important;
     gap: 6px;
+  }
+  .meter:has(> .sectionBar) .actions {
+    grid-row: 4/6;
   }
   .counterHead {
     grid-column: 1/-1;

@@ -74,14 +74,14 @@ export function Resume({ b, open }: Pick<Base, 'b' | 'open'>) {
   )
 }
 
-function RowPreview({ b, r }: { b: Book; r: Region }) {
+export function RegionPreview({ b, r, whole = false }: { b: Book; r: Region; whole?: boolean }) {
   const { canvas, error } = useCanvas(b, r.page)
   const ref = useRef<HTMLCanvasElement>(null)
   const [zoomed, zoom] = useState(false)
   useEffect(() => {
     if (!canvas || !ref.current) return
     const target = ref.current
-    const [x, y, w, h] = readingBand(r)
+    const [x, y, w, h] = whole ? r.rect : readingBand(r)
     target.width = Math.max(1, Math.round(w * canvas.width))
     target.height = Math.max(1, Math.round(h * canvas.height))
     target
@@ -97,9 +97,9 @@ function RowPreview({ b, r }: { b: Book; r: Region }) {
         target.width,
         target.height,
       )
-  }, [canvas, r])
+  }, [canvas, r, whole])
   return canvas ? (
-    <div className="findStrip">
+    <div className={whole ? 'findStrip wholeRegion' : 'findStrip'}>
       <button type="button" aria-label="원문 확대" aria-pressed={zoomed} onClick={() => zoom(!zoomed)}>
         <canvas ref={ref} aria-label="도안 원문 미리보기" />
       </button>
@@ -297,7 +297,7 @@ export function RowFinder({ b, edit, open, close, follow }: Props) {
                           {next !== candidate && next.title + ' · '}
                           {nextLabel(next)}
                         </span>
-                        <RowPreview b={b} r={next} />
+                        <RegionPreview b={b} r={next} />
                         <small>원문을 누르면 확대할 수 있어요.</small>
                         {next.notes[next.done] && <small>메모 · {next.notes[next.done]}</small>}
                       </>

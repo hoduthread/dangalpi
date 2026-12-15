@@ -33,7 +33,7 @@ import {
   step,
   total,
 } from './model'
-import { useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { type Base, Icon, Modal } from './ui'
 import { Counters } from './Counters'
 import { Resume } from './RowFinder'
@@ -43,6 +43,54 @@ type Props = Base & {
   select: () => void
   go: () => void
 }
+function SectionBar({ b, open, children }: Pick<Base, 'b' | 'open'> & { children?: ReactNode }) {
+  const [expanded, setExpanded] = useState(false)
+  const listId = useId()
+  return (
+    <div className="sectionBar">
+      <div className="sectionLinks">
+        {b.index > 0 && (
+          <button
+            className="doneToggle"
+            aria-expanded={expanded}
+            aria-controls={listId}
+            onClick={() => setExpanded(!expanded)}
+          >
+            완료 구간 <span>{b.index}</span>
+            <ChevronRight size={15} />
+          </button>
+        )}
+        {children}
+      </div>
+      {b.index > 0 && (
+        <div className="doneList" hidden={!expanded} id={listId}>
+          {expanded &&
+            b.regions.slice(0, b.index).map((s, i) => (
+              <div className="sectionRow" key={i}>
+                <button
+                  onClick={() => open({ name: 'completed', index: i })}
+                  title={s.title + ' 원문 보기'}
+                >
+                  <CheckCircle2 />
+                  <span>{s.title}</span>
+                  <small>
+                    {s.page + 1}쪽 · {s.done}단
+                  </small>
+                </button>
+                <Icon
+                  icon={Ellipsis}
+                  size={16}
+                  label={s.title + ' 수정'}
+                  onClick={() => open({ name: 'region', index: i, draft: s })}
+                />
+              </div>
+            ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function Sections({ b, open, select, go }: Props) {
   return (
     <div className="sections">
@@ -53,24 +101,28 @@ export function Sections({ b, open, select, go }: Props) {
         </h3>
         <Icon icon={Plus} label="구간 추가" onClick={select} />
       </div>
-      {b.regions.map((s, i) => (
-        <div key={i} className={'sectionRow ' + (i === b.index ? 'active' : '')}>
-          <button onClick={() => (i === b.index ? go() : open({ name: 'region', index: i, draft: s }))}>
-            {i < b.index ? <CheckCircle2 /> : i === b.index ? <span className="radio" /> : <Circle />}
-            <span>{s.title}</span>
-            <small>
-              {s.done}
-              {!openEnd(s) && ' / ' + limit(s)}단
-            </small>
-          </button>
-          <Icon
-            size={16}
-            icon={Ellipsis}
-            label={s.title + ' 수정'}
-            onClick={() => open({ name: 'region', index: i, draft: s })}
-          />
-        </div>
-      ))}
+      {b.index > 0 && <SectionBar b={b} open={open} />}
+      {b.regions.slice(b.index).map((s, offset) => {
+        const i = b.index + offset
+        return (
+          <div key={i} className={'sectionRow ' + (i === b.index ? 'active' : '')}>
+            <button onClick={() => (i === b.index ? go() : open({ name: 'region', index: i, draft: s }))}>
+              {i === b.index ? <span className="radio" /> : <Circle />}
+              <span>{s.title}</span>
+              <small>
+                {s.done}
+                {!openEnd(s) && ' / ' + limit(s)}단
+              </small>
+            </button>
+            <Icon
+              size={16}
+              icon={Ellipsis}
+              label={s.title + ' 수정'}
+              onClick={() => open({ name: 'region', index: i, draft: s })}
+            />
+          </div>
+        )
+      })}
       {!b.regions.length && <p>도안을 드래그해 첫 구간을 지정하세요.</p>}
     </div>
   )
@@ -167,9 +219,24 @@ export function Progress(props: Props) {
         : '코 수 확인 필요'
       : ''
   const prevDisabled = p ? !step(p) : !b.index && !done
+  const hasSections = !p && b.regions.length > 0
+  const manageButton = !locked && (
+    <button className="manageButton" aria-haspopup="dialog" onClick={() => open({ name: 'manage' })}>
+      <Ellipsis size={18} /> 작업 관리
+    </button>
+  )
   return (
     <aside className="progressPane" aria-label="현재 작업">
       <div className="meter">
+        {hasSections && !locked && (
+          <SectionBar key={b.id + ':' + b.index} b={b} open={open}>
+            <button className="addSection" onClick={select}>
+              <Plus size={16} />
+              구간 추가
+            </button>
+            {manageButton}
+          </SectionBar>
+        )}
         {r || p || complete ? (
           <>
             <div className="spread counterHead" inert={locked}>
@@ -329,11 +396,7 @@ export function Progress(props: Props) {
             </button>
           </div>
         )}
-        {!locked && (
-          <button className="manageButton" aria-haspopup="dialog" onClick={() => open({ name: 'manage' })}>
-            <Ellipsis size={18} /> 작업 관리
-          </button>
-        )}
+        {!hasSections && manageButton}
       </div>
       <Counters b={b} open={open} edit={edit} locked={locked} />
     </aside>

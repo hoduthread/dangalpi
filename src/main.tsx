@@ -23,7 +23,7 @@ import { createRoot } from 'react-dom/client'
 import { RegionEditor, TextEditor } from './Editors'
 import { CounterEditor } from './Counters'
 import { WorkLog, LogButton } from './WorkLog'
-import { RowFinder } from './RowFinder'
+import { RegionPreview, RowFinder } from './RowFinder'
 import { pauseTimer } from './workTime'
 import { sectionChanged, track } from './log'
 import {
@@ -334,6 +334,18 @@ function App({ initial }: { initial: Book }) {
   }
   function dialogUI(d: Dialog): ReactNode {
     switch (d.name) {
+      case 'completed': {
+        const region = b.regions[d.index]
+        return (
+          <Modal title={region.title} close={close} wide>
+            <p>
+              {region.page + 1}쪽 · {region.done}단 완료
+            </p>
+            <RegionPreview b={b} r={region} whole />
+            <small>원문을 누르면 확대할 수 있어요.</small>
+          </Modal>
+        )
+      }
       case 'manage':
         return (
           <WorkManager
@@ -865,7 +877,8 @@ function App({ initial }: { initial: Book }) {
             <h3>작업 관리</h3>
             <p>
               구간이나 부위 목록, 메모, 단별 작업, 카운터는 작업 관리에서 열 수 있어요. 첫 구간은 구간
-              지정으로 만들고, 다음부터는 구간 목록의 ＋를 누르세요.
+              지정으로 만들고, 다음부터는 작업 패널의 ＋ 구간 추가를 누르세요. 완료 구간을 펼치고 이름을
+              누르면 진행 위치를 바꾸지 않고 원문을 볼 수 있어요.
             </p>
             <h3>구간과 집중 모드</h3>
             <p>

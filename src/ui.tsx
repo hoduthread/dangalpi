@@ -24,6 +24,7 @@ export type Dialog =
         | 'log'
     }
   | { name: 'region'; index: number; draft: Region; bands?: Point[]; preview?: string }
+  | { name: 'completed'; index: number }
   | { name: 'advance'; keyboard: boolean }
   | { name: 'counter'; id?: string }
 export type Base = { b: Book; edit: Edit; open: (d: Dialog) => void; notice: (s: string) => void }
