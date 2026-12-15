@@ -1265,6 +1265,62 @@ form,
     display: none;
   }
 }
+.modal:has(> .settingsNav) {
+  min-height: min(510px, 89dvh);
+  max-height: 89dvh;
+}
+.settingsNav {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  padding: 4px;
+  background: var(--tint);
+  border-radius: 14px;
+}
+.settingsNav button {
+  position: relative;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 62px;
+  padding: 6px 0;
+  border-radius: 10px;
+  font-size: 14px;
+  color: #656459;
+  word-break: keep-all;
+}
+.settingsNav button[aria-pressed='true'] {
+  color: #aa4024;
+  background: white;
+  box-shadow: 0 1px 4px #3328201c;
+  font-weight: 700;
+}
+.settingsNav button:disabled {
+  opacity: 0.55;
+}
+.settingsBody {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  margin: -5px -6px;
+  padding: 5px 6px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  overflow-wrap: anywhere;
+}
+.settingsBody > * {
+  flex: none;
+}
+.settingsBody > a.link {
+  align-self: flex-start;
+  color: var(--muted);
+  font-size: 13px;
+}
+@media (max-width: 380px) {
+  .settingsNav button {
+    font-size: 13px;
+  }
+}
 .panelPosition {
   display: grid;
   gap: 7px;

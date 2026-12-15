@@ -7,7 +7,6 @@ import {
   ChevronRight,
   CircleHelp,
   Cloud,
-  Download,
   FileText,
   FolderOpen,
   HardDrive,
@@ -19,7 +18,6 @@ import {
   Plus,
   Text,
   Trash2,
-  Upload,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -50,7 +48,7 @@ import {
 } from './model'
 import { advanceLabel, Progress, TextReader, WorkManager } from './Progress'
 import { Reader, type Tool } from './Reader'
-import { DrivePanel } from './DrivePanel'
+import { SettingsDialog } from './SettingsDialog'
 import { useDriveSync, type Connection } from './useDriveSync'
 import { ScreenTools } from './ScreenTools'
 import { inspect } from './render'
@@ -516,27 +514,10 @@ function App({ initial }: { initial: Book }) {
               <b>글 도안 입력</b>
               <ChevronRight />
             </button>
-            <button className="menuItem" onClick={() => open({ name: 'backup' })}>
-              <Upload />
-              <b>백업에서 가져오기</b>
-              <ChevronRight />
-            </button>
             <p>
               <HardDrive /> 도안과 기록은 기본적으로 이 브라우저에 저장됩니다.
             </p>
           </>,
-        )
-      case 'drive':
-        return (
-          <DrivePanel
-            book={b}
-            connection={connection}
-            sync={sync}
-            change={connectDrive}
-            activate={activate}
-            close={close}
-            backup={() => open({ name: 'backup' })}
-          />
         )
       case 'folder':
         return popup(
@@ -580,10 +561,6 @@ function App({ initial }: { initial: Book }) {
             <button className="primary" onClick={add}>
               <Plus />
               도안 추가
-            </button>
-            <button className="soft" onClick={() => open({ name: 'drive' })}>
-              <Cloud size={18} />
-              다른 기기에서 이어 뜨기
             </button>
             <div className="librarySearch">
               <input
@@ -630,9 +607,6 @@ function App({ initial }: { initial: Book }) {
                 ))}
               <small>일치하는 도안이 없어요.</small>
             </div>
-            <button className="soft" onClick={() => open({ name: 'backup' })}>
-              백업 및 복원
-            </button>
           </>,
         )
       case 'fonts':
@@ -653,9 +627,18 @@ function App({ initial }: { initial: Book }) {
           />
         )
       case 'settings':
-        return popup(
-          '화면 설정',
-          <>
+        return (
+          <SettingsDialog
+            initial={d.section}
+            close={close}
+            book={b}
+            connection={connection}
+            sync={sync}
+            change={connectDrive}
+            activate={activate}
+            download={() => run('백업 만드는 중…', () => backup(b))}
+            restore={() => backupInput.current?.click()}
+          >
             <small>이 브라우저의 모든 도안에 적용돼요.</small>
             <button
               className="fontChoice spread"
@@ -701,29 +684,13 @@ function App({ initial }: { initial: Book }) {
               </select>
             </label>
 
-            <button className="fontChoice spread" onClick={() => open({ name: 'drive' })}>
-              다른 기기에서 이어 뜨기
-              <span>
-                <Cloud size={17} />
-                {sync?.error
-                  ? '저장 확인'
-                  : sync?.pending
-                    ? '동기화 중'
-                    : sync?.enabled(b.id)
-                      ? '자동 저장 켜짐'
-                      : connection
-                        ? '연결됨'
-                        : '선택'}{' '}
-                <ChevronRight size={16} />
-              </span>
-            </button>
             <button className="settingsHelp" onClick={() => open({ name: 'help' })}>
               <CircleHelp size={18} /> 단갈피 사용법 <ChevronRight size={16} />
             </button>
             <a className="link" href="./privacy.html" target="_blank" rel="noopener">
               개인정보 처리 안내
             </a>
-          </>,
+          </SettingsDialog>
         )
       case 'pattern':
         return popup(
@@ -763,10 +730,6 @@ function App({ initial }: { initial: Book }) {
             <button className="menuItem" onClick={() => open({ name: 'note' })}>
               <BookOpen />
               메모
-            </button>
-            <button className="menuItem" onClick={() => open({ name: 'backup' })}>
-              <Download />
-              백업 및 복원
             </button>
             <button className="menuItem danger" onClick={() => open({ name: 'delete' })}>
               <Trash2 />이 도안 삭제
@@ -814,28 +777,6 @@ function App({ initial }: { initial: Book }) {
                 삭제
               </button>
             </footer>
-          </>,
-        )
-      case 'backup':
-        return popup(
-          '백업 및 복원',
-          <>
-            <p>
-              현재 도안 한 개와 작업 로그, 진행 기록, 메모, 필기를 로그인 없이 파일로 저장합니다. 다른
-              기기에서는 이 파일을 불러오세요.
-            </p>
-            <button className="primary" onClick={() => run('백업 만드는 중…', () => backup(b))}>
-              <Download />
-              현재 도안 백업
-            </button>
-            <button className="soft" onClick={() => backupInput.current?.click()}>
-              <Upload />
-              백업 불러오기
-            </button>
-            <p>
-              웹 백업(.knit.zip) 또는 Windows 앱의 projects.json을 선택하세요. 기존 앱 도안은 원본 PDF나
-              사진도 필요합니다.
-            </p>
           </>,
         )
       case 'legacy':
@@ -1103,9 +1044,9 @@ function App({ initial }: { initial: Book }) {
             </p>
             <h3>화면 설정</h3>
             <p>
-              상단 톱니바퀴에서 화면 글꼴과 단 완료 확인 방식을 바꿀 수 있어요. 도안과 작업 패널이 나란히
-              보이면 작업 패널 위치도 고를 수 있어요. 이 설정은 같은 브라우저의 모든 도안에 적용됩니다.
-              PDF와 사진 속 글자는 그대로예요.
+              설정 및 백업 → 화면 설정에서 화면 글꼴과 단 완료 확인 방식을 바꿀 수 있어요. 도안과 작업
+              패널이 나란히 보이면 작업 패널 위치도 고를 수 있어요. 이 설정은 같은 브라우저의 모든 도안에
+              적용됩니다. PDF와 사진 속 글자는 그대로예요.
             </p>
             <h3>작업 관리</h3>
             <p>
@@ -1180,14 +1121,11 @@ function App({ initial }: { initial: Book }) {
               Backspace로 한 단 되돌리세요. 필기는 Ctrl + Z / Y를 사용하세요.
             </p>
             <p className="info">
-              이 기기의 브라우저에 자동 저장합니다. 내 도안에서 다른 기기에서 이어 뜨기를 열면 Drive
-              폴더별로 화면 설정 동기화와 이 도안 자동 저장을 켤 수 있어요. 다른 기기에서는 같은 폴더의
-              [자동] 기록을 열어 주세요. 브라우저 데이터를 지우기 전에 백업하세요. 오프라인 사용은 첫 접속
-              후 저장이 끝나야 가능합니다.
+              도안은 이 브라우저에 자동 저장돼요. 설정 및 백업 → 백업 및 복원에서 파일을 내려받거나 자동
+              동기화에서 Google Drive를 연결하세요. 도안 자동 저장과 화면 설정 동기화는 따로 켤 수 있어요.
+              다른 기기에서는 같은 폴더의 최신 기록을 사본으로 열어 주세요. 오프라인 사용은 첫 접속 후
+              저장이 끝나야 가능합니다.
             </p>
-            <button className="soft" onClick={() => open({ name: 'backup' })}>
-              백업 및 복원
-            </button>
           </>,
         )
     }
@@ -1260,7 +1198,9 @@ function App({ initial }: { initial: Book }) {
             <>
               <button
                 className={'saveStatus ' + (error ? 'danger' : '')}
-                onClick={() => open({ name: !error && sync?.enabled(b.id) ? 'drive' : 'backup' })}
+                onClick={() =>
+                  open({ name: 'settings', section: !error && sync?.enabled(b.id) ? 'drive' : 'backup' })
+                }
               >
                 {sync?.enabled(b.id) ? <Cloud /> : <CheckCircle2 />}
                 {error ||
@@ -1292,14 +1232,14 @@ function App({ initial }: { initial: Book }) {
           <div className="headerGroup" inert={locked}>
             <button
               className="ico openSettings"
-              title="화면 설정"
-              aria-label="화면 설정"
+              title="설정 및 백업"
+              aria-label="설정 및 백업"
               aria-haspopup="dialog"
               onClick={() => open({ name: 'settings' })}
             >
               <Settings size={20} />
               {sync?.error && <i className="syncWarning" title={sync.error} />}
-              <span>화면 설정</span>
+              <span>설정 및 백업</span>
             </button>
             <button className="primary add" onClick={add} aria-label="도안 추가">
               <Plus />
@@ -1312,7 +1252,7 @@ function App({ initial }: { initial: Book }) {
         <button
           className="saveError"
           disabled={locked || !!editing}
-          onClick={() => open({ name: 'backup' })}
+          onClick={() => open({ name: 'settings', section: 'backup' })}
         >
           {error}
         </button>

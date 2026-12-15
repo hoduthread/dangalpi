@@ -2,21 +2,20 @@ import { X, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import type { Book, Point, Region } from './model'
 export type Edit = (change: (b: Book) => void) => void
+export type SettingsSection = 'screen' | 'backup' | 'drive'
 export type Dialog =
+  | { name: 'settings'; section?: SettingsSection }
   | {
       name:
         | 'add'
         | 'library'
-        | 'drive'
         | 'folder'
         | 'help'
-        | 'backup'
         | 'note'
         | 'tasks'
         | 'text'
         | 'rename'
         | 'measure'
-        | 'settings'
         | 'pattern'
         | 'fonts'
         | 'legacy'

@@ -96,8 +96,8 @@ function fakeDrive(browser: Browser) {
   }
   const btn = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
   async function open(p: Page) {
-    await btn(p, '내 도안').click()
-    await btn(p, '다른 기기에서 이어 뜨기').click()
+    await btn(p, '설정 및 백업').click()
+    await btn(p, '자동 동기화').click()
     await btn(p, 'Google 계정으로 연결').click()
     await expect(p.getByText('demo@example.com')).toBeVisible()
   }
@@ -123,8 +123,8 @@ test('two browsers transfer immutable progress, reuse the original, and retain l
   await btn(a, '이름 변경').click()
   await a.locator('input[name=title]').fill('새 이름')
   await btn(a, '저장').click()
-  await btn(a, '내 도안').click()
-  await btn(a, '다른 기기에서 이어 뜨기').click()
+  await btn(a, '설정 및 백업').click()
+  await btn(a, '자동 동기화').click()
   await send.click()
   await expect(a.locator('.remoteList button')).toHaveCount(2)
   expect(files.filter((f) => f.appProperties.sha)).toHaveLength(1)
@@ -139,7 +139,9 @@ test('two browsers transfer immutable progress, reuse the original, and retain l
   await expect(b.locator('.bookName')).toContainText('새 이름')
   await btn(b, '내 도안').click()
   await expect(b.locator('.libraryItem')).toHaveCount(2)
-  await btn(b, '다른 기기에서 이어 뜨기').click()
+  await btn(b, '닫기').click()
+  await btn(b, '설정 및 백업').click()
+  await btn(b, '자동 동기화').click()
   await btn(b, '연결 해제').click()
   await expect(btn(b, 'Google 계정으로 연결')).toBeVisible()
   deny()
@@ -158,14 +160,14 @@ test('sync preferences both ways and coalesce automatic saves per device, includ
   const settings = (p: Page) => p.getByRole('switch', { name: '화면 설정 동기화' })
   const autosave = (p: Page) => p.getByRole('switch', { name: '이 도안 자동 저장' })
   async function panel(p: Page) {
-    await btn(p, '내 도안').click()
-    await btn(p, '다른 기기에서 이어 뜨기').click()
+    await btn(p, '설정 및 백업').click()
+    await btn(p, '자동 동기화').click()
     await expect(autosave(p)).toBeVisible()
   }
   const entries = () => files.filter((f) => f.appProperties.auto)
   const stored = (index = 0) => JSON.parse(entries()[index].bytes.toString()).book
   await btn(a, '좌우 바꾸기').click()
-  await btn(a, '화면 설정').click()
+  await btn(a, '설정 및 백업').click()
   await a.getByLabel('단 완료 확인').selectOption('off')
   await btn(a, '화면 글꼴').click()
   await btn(a, '통통한').click()
@@ -182,6 +184,11 @@ test('sync preferences both ways and coalesce automatic saves per device, includ
   await autosave(a).click()
   await expect.poll(() => entries().length).toBe(1)
   const first = entries()[0].id
+  await btn(a, '백업 및 복원').click()
+  await expect(btn(a, '현재 도안 백업')).toBeVisible()
+  await btn(a, '자동 동기화').click()
+  await expect(autosave(a)).toHaveAttribute('aria-checked', 'true')
+  await expect(settings(a)).toHaveAttribute('aria-checked', 'true')
   await btn(a, '닫기').click()
   await btn(a, '12단 완료').click()
   await btn(a, '13단 완료').click()
@@ -203,7 +210,7 @@ test('sync preferences both ways and coalesce automatic saves per device, includ
   await autosave(b).click()
   await expect.poll(() => entries().length).toBe(2)
   await btn(b, '닫기').click()
-  await btn(b, '화면 설정').click()
+  await btn(b, '설정 및 백업').click()
   await expect(b.getByLabel('단 완료 확인')).toHaveValue('off')
   await b.getByLabel('단 완료 확인').selectOption('always')
   await btn(b, '닫기').click()
@@ -214,7 +221,7 @@ test('sync preferences both ways and coalesce automatic saves per device, includ
   await btn(a, 'Drive 새로고침').click()
   await expect(a.getByText('Drive 동기화 완료')).toBeVisible()
   await btn(a, '닫기').click()
-  await btn(a, '화면 설정').click()
+  await btn(a, '설정 및 백업').click()
   await expect(a.getByLabel('단 완료 확인')).toHaveValue('always')
   await btn(a, '닫기').click()
   await a.context().setOffline(true)
@@ -249,8 +256,8 @@ test('automatic image progress leaves checkpoints untouched, recovers after fail
   const { device, btn, files, open } = fakeDrive(browser)
   const p = await device()
   const go = async () => {
-    await btn(p, '내 도안').click()
-    await btn(p, '다른 기기에서 이어 뜨기').click()
+    await btn(p, '설정 및 백업').click()
+    await btn(p, '자동 동기화').click()
   }
   const autosave = p.getByRole('switch', { name: '이 도안 자동 저장' })
   await p.getByLabel('도안 파일').setInputFiles({
