@@ -225,12 +225,29 @@ dialog:has(.shelf) {
 .shelfEntry .workActions {
   position: absolute;
   bottom: 47px;
-  inset-inline: 10px;
+  inset-inline: 10px 50px;
   min-height: 34px;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
   font-size: 13px;
   border-radius: 9px;
   background: var(--tint);
   color: var(--green);
+}
+.shelfEntry .shelfMore {
+  position: absolute;
+  bottom: 47px;
+  right: 10px;
+  width: 35px;
+  height: 34px;
+  background: var(--tint);
+}
+.shelfEntry .shelfMore[aria-expanded='true'] {
+  background: var(--pale);
+  color: var(--accent);
+}
+.shelfMovingTitle {
+  overflow-wrap: anywhere;
 }
 .workBar,
 .workBackups {

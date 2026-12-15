@@ -1,0 +1,63 @@
+.contextMenu {
+  position: fixed;
+  z-index: 30;
+  left: 0;
+  top: 0;
+  width: min(212px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  background: white;
+  border: 1px solid var(--edge);
+  box-shadow:
+    0 10px 36px #37281724,
+    0 2px 5px #37281710;
+  border-radius: 15px;
+}
+.contextMenuTitle {
+  margin: 0 5px 4px;
+  padding: 8px 7px 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--muted);
+  border-bottom: 1px solid var(--edge);
+}
+.contextMenu button {
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 40px;
+  gap: 11px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  font-size: 14px;
+  text-align: left;
+}
+.contextMenu button:hover,
+.contextMenu button:focus-visible {
+  outline: none;
+  background: var(--tint);
+}
+.contextMenu button.danger {
+  margin-top: 7px;
+  position: relative;
+}
+.contextMenu button.danger:before {
+  content: '';
+  position: absolute;
+  top: -4px;
+  inset-inline: 5px;
+  border-top: 1px solid var(--edge);
+}
+.contextMenu button.danger:hover,
+.contextMenu button.danger:focus-visible {
+  background: #fff1ec;
+}
+@media (pointer: coarse) {
+  .contextMenu button {
+    min-height: 45px;
+  }
+}

@@ -31,6 +31,161 @@ function pdf(lines: string[]) {
 }
 const btn = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 
+test('paper menu on a PDF keeps reading progress independent from reusable boxes, marks, pins and notes', async ({
+  page: p,
+}, info) => {
+  await openWorkspace(p, '/')
+  await p.getByLabel('도안 파일').setInputFiles({
+    name: 'menu.pdf',
+    mimeType: 'application/pdf',
+    buffer: pdf(['Row 1: knit all', 'Row 2: purl all', 'Row 3: knit all']),
+  })
+  const click = (name: string) => btn(p, name).click()
+  await click('도안 열기')
+  await expect(btn(p, '1단 완료')).toBeVisible()
+  const paper = p.locator('.page canvas')
+  await paper.waitFor()
+  const a = (await paper.boundingBox())!
+  const point = (x: number, y: number) =>
+    p.mouse.click(a.x + x * a.width, a.y + y * a.height, { button: 'right' })
+  const pick = (name: string) => p.getByRole('menuitem', { name, exact: true }).click()
+  const checkbox = p.getByRole('checkbox', { name: '체크박스' })
+  await point(0.35, 0.19)
+  await p.mouse.click(a.x + a.width * 0.19, a.y + a.height * 0.19)
+  await expect(p.getByRole('menu')).toHaveCount(0)
+  await expect(p.getByTestId('reading-line')).toHaveCount(0)
+  await point(0.35, 0.19)
+  await expect(p.getByRole('menuitem')).toHaveText([
+    '책갈피 추가',
+    '붙임 메모 추가',
+    '체크박스 추가',
+    '체크 표시',
+  ])
+  await pick('체크박스 추가')
+  await expect(checkbox).not.toBeChecked()
+  const c = (await checkbox.boundingBox())!
+  expect(Math.abs(c.x + c.width / 2 - (a.x + a.width * 0.35))).toBeLessThan(1.5)
+  expect(Math.abs(c.y + c.height / 2 - (a.y + a.height * 0.19))).toBeLessThan(1.5)
+  await checkbox.click()
+  await expect(checkbox).toBeChecked()
+  await checkbox.press('Space')
+  await expect(checkbox).not.toBeChecked()
+  await expect(btn(p, '1단 완료')).toBeVisible()
+  await expect(p.getByTestId('reading-line')).toHaveCount(0)
+  await checkbox.click({ button: 'right' })
+  await pick('체크하기')
+  await expect(checkbox).toBeChecked()
+  await checkbox.click({ button: 'right' })
+  await pick('체크박스 삭제')
+  await expect(checkbox).toHaveCount(0)
+  await click('필기 취소')
+  await expect(checkbox).toBeChecked()
+  await point(0.19, 0.19)
+  await pick('책갈피 추가')
+  await point(0.19, 0.27)
+  await pick('책갈피 추가')
+  await expect(p.locator('.savedPin')).toHaveCount(1)
+  await point(0.19, 0.27)
+  await pick('책갈피 지우기')
+  await p.getByRole('dialog').getByRole('button', { name: '삭제', exact: true }).click()
+  await expect(p.locator('.page .pin')).toHaveCount(1)
+  await expect(p.locator('.savedPin')).toHaveCount(0)
+  await point(0.56, 0.35)
+  await pick('체크 표시')
+  await expect(p.locator('.marks circle')).toHaveCount(1)
+  await point(0.56, 0.35)
+  await pick('체크 지우기')
+  await expect(p.locator('.marks circle')).toHaveCount(0)
+  await point(0.5, 0.4)
+  await pick('붙임 메모 추가')
+  await p.getByLabel('붙임 메모 내용').fill('두 번째 반복')
+  await click('완료')
+  await click('설정 및 백업')
+  await click('백업 및 복원')
+  const download = p.waitForEvent('download')
+  await click('현재 도안 백업')
+  const file = info.outputPath('menu.knit.zip')
+  await (await download).saveAs(file)
+  await p.getByLabel('백업 파일').setInputFiles(file)
+  await expect(p.locator('dialog')).toHaveCount(0)
+  await p.reload()
+  await expect(checkbox).toBeChecked()
+  await expect(p.locator('.paperNote')).toContainText('두 번째 반복')
+  await click('도안 잠금')
+  await point(0.19, 0.19)
+  await expect(p.getByRole('menu')).toHaveCount(0)
+  await click('도안 잠금 해제')
+  await click('지우개')
+  await p.mouse.click(c.x + c.width / 2, c.y + c.height / 2)
+  await expect(checkbox).toHaveCount(0)
+  await click('필기 취소')
+  await expect(checkbox).toBeChecked()
+  await expect(btn(p, '1단 완료')).toBeVisible()
+})
+test('paper menu preserves focus coordinates and Escape closes just the menu', async ({ page: p }) => {
+  await openWorkspace(p, '/')
+  await btn(p, '집중 모드').click()
+  await btn(p, '확대').click()
+  const crop = p.locator('.crop')
+  const where = (await p.getByTestId('active-row').boundingBox())!
+  const x = where.x + where.width * 0.4,
+    y = where.y + where.height / 2
+  const bounds = (await p.locator('.page canvas').boundingBox())!
+  const right = () => p.mouse.click(x, y, { button: 'right' })
+  await right()
+  await p.keyboard.press('Escape')
+  await expect(p.getByRole('menu')).toHaveCount(0)
+  await expect(btn(p, '원문 보기')).toBeVisible()
+  await right()
+  await p.getByRole('menuitem', { name: '체크박스 추가' }).click()
+  const checkbox = p.getByRole('checkbox', { name: '체크박스' })
+  await checkbox.click()
+  await expect(checkbox).toBeChecked()
+  await p.mouse.click(x + 45, y, { button: 'right' })
+  await p.getByRole('menuitem', { name: '원문에 메모 추가' }).click()
+  await expect(p.getByLabel('붙임 메모 내용')).toBeFocused()
+  await p.getByLabel('붙임 메모 내용').fill('기호 확인')
+  await btn(p, '완료').click()
+  await expect(btn(p, '집중 모드')).toBeVisible()
+  const original = (await crop.boundingBox())!,
+    box = (await checkbox.boundingBox())!
+  expect((box.x + box.width / 2 - original.x) / original.width).toBeCloseTo(
+    (x - bounds.x) / bounds.width,
+    2,
+  )
+  expect((box.y + box.height / 2 - original.y) / original.height).toBeCloseTo(
+    (y - bounds.y) / bounds.height,
+    2,
+  )
+  await expect(btn(p, '12단 완료')).toBeVisible()
+})
+test.describe('touch paper menu', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 820 } })
+  test('hold adds a checkbox and a swipe still pans', async ({ page: p }) => {
+    await openWorkspace(p, '/')
+    const rect = (await p.locator('.page canvas').boundingBox())!
+    const client = await p.context().newCDPSession(p)
+    const finger = (type: 'touchStart' | 'touchMove' | 'touchEnd', dy = 0) =>
+      client.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: type === 'touchEnd' ? [] : [{ x: rect.x + 120, y: rect.y + 122 + dy }],
+      })
+    await finger('touchStart')
+    await finger('touchMove', -40)
+    await finger('touchEnd')
+    await expect(p.getByRole('menu')).toHaveCount(0)
+    await finger('touchStart')
+    const add = p.getByRole('menuitem', { name: '체크박스 추가' })
+    await expect(add).toBeVisible({ timeout: 2300 })
+    await finger('touchEnd')
+    await add.tap()
+    const checkbox = p.getByRole('checkbox', { name: '체크박스' })
+    await checkbox.tap()
+    await expect(checkbox).toBeChecked()
+    await expect(btn(p, '12단 완료')).toBeVisible()
+  })
+})
+
 test('read immediately, count independently, recover the line and carry completed rows into sections', async ({
   page: p,
 }, info) => {

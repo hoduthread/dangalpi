@@ -44,7 +44,14 @@ export type Region = {
   initial: number
   counters: Task[]
 }
-export type Stroke = { tool: 'pen' | 'check' | 'highlight'; color: string; width: number; pts: Point[] }
+// A check with a boolean state is a reusable checkbox. Older round checks have no state.
+export type Stroke = {
+  tool: 'pen' | 'check' | 'highlight'
+  color: string
+  width: number
+  pts: Point[]
+  checked?: boolean
+}
 export type Piece = {
   name: string
   source: string

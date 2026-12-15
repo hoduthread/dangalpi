@@ -283,6 +283,13 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
     close()
     scroll(0)
   }
+  async function deleteBook(book: Book) {
+    const active = book.id === latest.current.id
+    const other = active ? (await library()).find((v) => v.id !== book.id) : undefined
+    await remove(book.id)
+    if (sync?.enabled(book.id)) sync.setBook(book, false)
+    if (active) await activate(other || demo(), undefined, true)
+  }
   async function run(label: string, action: () => Promise<void>) {
     if (busy) return
     wait(label)
@@ -571,11 +578,13 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             close={close}
             add={(folder) => open({ name: 'add', folder })}
             choose={(item) => run(tr('도안을 여는 중…'), () => activate(item))}
+            deleteBook={deleteBook}
             changed={(items) => {
               for (const item of items) {
                 if (item.id === latest.current.id)
                   replace({
                     ...latest.current,
+                    title: item.title,
                     folder: item.folder,
                     projectState: item.projectState,
                     favorite: item.favorite,
@@ -897,14 +906,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
               <button onClick={close}>{tr('취소')}</button>
               <button
                 className="primary"
-                onClick={() =>
-                  run(tr('도안을 정리하는 중…'), async () => {
-                    const other = (await library()).find((v) => v.id !== b.id)
-                    await remove(b.id)
-                    if (sync?.enabled(b.id)) sync.setBook(b, false)
-                    await activate(other || demo(), undefined, true)
-                  })
-                }
+                onClick={() => run(tr('도안을 정리하는 중…'), () => deleteBook(b))}
               >
                 {tr('삭제')}
               </button>
@@ -1232,6 +1234,11 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
               )}
             </p>
             <h3>{tr('책갈피와 필기')}</h3>
+            <p>
+              {tr(
+                '도안을 우클릭하거나 손 도구로 길게 누르면 그 자리에 책갈피, 붙임 메모, 체크박스를 추가할 수 있어요. 손 도구로 체크박스를 누르면 체크하거나 해제해요.',
+              )}
+            </p>
             <p>
               {tr(
                 '형광펜은 시작한 줄을 따라 좌우로 긋습니다. 짧게 누르면 한 곳만 칠해져요. −와 ＋로 높이를 조절하고 숫자를 누르면 1줄로 돌아갑니다.',

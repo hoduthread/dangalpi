@@ -10,15 +10,24 @@ import {
   FolderPlus,
   Inbox,
   Layers,
+  Ellipsis,
   Pencil,
   Plus,
   Search,
   Trash2,
 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { rowProgress, projectStates, type ProjectState, type Book } from './model'
 import { renderCover } from './render'
-import { bookshelf, saveLibrarySort, markBooks, type ShelfMark, type FolderChange } from './storage'
+import {
+  bookshelf,
+  duplicateBook,
+  saveLibrarySort,
+  markBooks,
+  type ShelfMark,
+  type FolderChange,
+} from './storage'
+import { ShelfMenu, type ShelfAnchor, type ShelfAction } from './ShelfMenu'
 import { Icon, Modal } from './ui'
 import { useShelfDrag } from './useShelfDrag'
 import './library.css'
@@ -32,6 +41,7 @@ type Props = WorkProps & {
   close: () => void
   add: (folder?: string) => void
   choose: (book: Book) => void
+  deleteBook: (book: Book) => Promise<void>
   changed: (books: Book[]) => void
 }
 
@@ -92,7 +102,16 @@ function Cover({ book, cache }: { book: Book; cache: Map<string, Blob> }) {
   )
 }
 
-export function LibraryDialog({ current, single, close, add, choose, changed, ...work }: Props) {
+export function LibraryDialog({
+  current,
+  single,
+  close,
+  add,
+  choose,
+  changed,
+  deleteBook,
+  ...work
+}: Props) {
   const [details, showDetails] = useState<WorkChoice>()
   const { sync } = work
   const [data, setData] = useState<Shelf>()
@@ -103,6 +122,9 @@ export function LibraryDialog({ current, single, close, add, choose, changed, ..
   const [order, sort] = useState('recent')
   const [selected, select] = useState<string[] | null>(single ? [current.id] : null)
   const [form, edit] = useState<Form | null>(single ? 'move' : null)
+  const [menu, setMenu] = useState<ShelfAnchor>()
+  const dismiss = useCallback(() => setMenu(undefined), [])
+  const [target, setTarget] = useState<{ action: 'rename' | 'delete' | 'move'; book: Book }>()
   const [newTarget, setNewTarget] = useState(false)
   const [waiting, wait] = useState(false)
   const [error, fail] = useState('')
@@ -156,7 +178,67 @@ export function LibraryDialog({ current, single, close, add, choose, changed, ..
     if (waiting) return
     if (single) return close()
     edit(null)
+    setTarget(undefined)
     fail('')
+  }
+  function projectFor(book: Book) {
+    const project = sync?.projects.find((p) => p.id === sync.projectId(book.id))
+    const review = !!project && (sync?.conflicts.has(book.id) || sync?.newer(book.id, project))
+    return { project, review }
+  }
+  function openBook(book: Book) {
+    const { project, review } = projectFor(book)
+    if (review) showDetails({ local: book, project })
+    else choose(book)
+  }
+  function menuAction(action: ShelfAction) {
+    if (!menu || waiting) return
+    const { book } = menu
+    dismiss()
+    fail('')
+    report('')
+    if (action === 'open') return openBook(book)
+    if (action === 'copy') return void changeBook(book, action)
+    setTarget({ book, action })
+    if (action === 'move') openForm('move')
+  }
+  async function changeBook(book: Book, action: 'copy' | 'delete' | 'rename', title = '') {
+    if (waiting) return
+    wait(true)
+    fail('')
+    try {
+      if (action === 'copy') {
+        const copy = await duplicateBook(
+          book.id,
+          books.map((item) => item.title),
+        )
+        setData((prev) => prev && { ...prev, books: [copy, ...prev.books] })
+        report(tr('‘{0}’을 만들었어요.', copy.title))
+      } else if (action === 'rename') {
+        const [updated] = await markBooks([book.id], { title })
+        setData(
+          (prev) =>
+            prev && { ...prev, books: prev.books.map((item) => (item.id === book.id ? updated : item)) },
+        )
+        changed([updated])
+        if (!title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())) search('')
+      } else {
+        await deleteBook(book)
+        if (book.id === current.id) return
+        cache.delete(book.id)
+        setData((prev) => prev && { ...prev, books: prev.books.filter((item) => item.id !== book.id) })
+        report(tr('‘{0}’ 도안을 이 브라우저에서 삭제했어요.', book.title))
+      }
+      setTarget(undefined)
+    } catch (e) {
+      fail(
+        e instanceof Error && !(e instanceof DOMException)
+          ? e.message
+          : tr('변경 내용을 저장하지 못했어요. 저장 공간을 확인하세요.'),
+      )
+    } finally {
+      wait(false)
+    }
   }
   async function mark(ids: string[], value: ShelfMark) {
     if (waiting || !ids.length) return
@@ -193,12 +275,14 @@ export function LibraryDialog({ current, single, close, add, choose, changed, ..
       setData(next)
       changed(next.changed)
       if (single) return close()
-      if (dropped && change.kind === 'move') {
+      if ((dropped || target?.action === 'move') && change.kind === 'move') {
         // Keep the current folder, filters and search for the next move.
         report(
           next.changed.length + tr('개 도안을') + ' ' + (change.name || tr('미분류')) + tr('에 옮겼어요.'),
         )
         if (selected?.some((id) => change.ids.includes(id))) select(null)
+        edit(null)
+        setTarget(undefined)
         return
       }
       if (change.kind === 'remove') {
@@ -229,6 +313,62 @@ export function LibraryDialog({ current, single, close, add, choose, changed, ..
       wait(false)
     }
   }
+  if (target && target.action !== 'move') {
+    const { book, action } = target
+    const rename = action === 'rename'
+    return (
+      <Modal key={action} title={tr(rename ? '도안 이름 변경' : '도안을 삭제할까요?')} close={cancel}>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            const title = String(new FormData(e.currentTarget).get('title') ?? '').trim()
+            if (rename && !title) return fail(tr('도안 이름을 입력하세요.'))
+            if (rename && title === book.title) return cancel()
+            void changeBook(book, action, title)
+          }}
+        >
+          {rename ? (
+            <label>
+              {tr('도안 이름')}
+              <input
+                name="title"
+                data-initial-focus
+                required
+                defaultValue={book.title}
+                onFocus={(e) => e.target.select()}
+              />
+            </label>
+          ) : (
+            <p>
+              “{book.title}
+              {tr(
+                '”의 저장된 사본, 진행 기록, 필기가 이 브라우저에서 삭제됩니다. 기기의 원본 파일은 유지됩니다.',
+              )}
+            </p>
+          )}
+          {error && (
+            <p role="alert" className="danger">
+              {error}
+            </p>
+          )}
+          <footer>
+            <button
+              type="button"
+              data-initial-focus={rename ? undefined : true}
+              disabled={waiting}
+              onClick={cancel}
+            >
+              {tr('취소')}
+            </button>
+            <button className="primary" disabled={waiting}>
+              {tr(rename ? '저장' : '삭제')}
+            </button>
+          </footer>
+        </form>
+      </Modal>
+    )
+  }
+  const moving = target?.action === 'move' ? target.book : undefined
   if (form)
     return (
       <Modal key={form} title={tr(titles[form])} close={cancel}>
@@ -238,7 +378,7 @@ export function LibraryDialog({ current, single, close, add, choose, changed, ..
             const name = String(new FormData(e.currentTarget).get('folder') ?? '').trim()
             if (newTarget && (!name || folders.includes(name)))
               return fail(name ? tr('이미 있는 폴더 이름이에요.') : tr('폴더 이름을 입력하세요.'))
-            if (form === 'move') void apply({ kind: 'move', ids: selected!, name })
+            if (form === 'move') void apply({ kind: 'move', ids: moving ? [moving.id] : selected!, name })
             else if (form === 'remove') void apply({ kind: 'remove', from: filter! })
             else if (form === 'rename') void apply({ kind: 'rename', from: filter!, name })
             else void apply({ kind: 'create', name })
@@ -253,8 +393,14 @@ export function LibraryDialog({ current, single, close, add, choose, changed, ..
           ) : form === 'move' && !single ? (
             <>
               <label>
-                {tr('도안')} {selected!.length}
-                {tr('개를 옮길 폴더')}
+                {moving ? (
+                  <span className="shelfMovingTitle">{moving.title}</span>
+                ) : (
+                  <span>
+                    {tr('도안')} {selected!.length}
+                    {tr('개를 옮길 폴더')}
+                  </span>
+                )}
                 {newTarget ? (
                   <input
                     name="folder"
@@ -264,7 +410,7 @@ export function LibraryDialog({ current, single, close, add, choose, changed, ..
                     placeholder={tr('새 폴더 이름')}
                   />
                 ) : (
-                  <select name="folder" aria-label={tr('이동할 폴더')} defaultValue="">
+                  <select name="folder" aria-label={tr('이동할 폴더')} defaultValue={moving?.folder ?? ''}>
                     <option value="">{tr('미분류')}</option>
                     {folders.map((f) => (
                       <option key={f}>{f}</option>
@@ -351,6 +497,7 @@ export function LibraryDialog({ current, single, close, add, choose, changed, ..
       key="shelf"
       title={tr('내 도안')}
       close={() => {
+        if (menu) return dismiss()
         if (!waiting) close()
       }}
       actions={
@@ -532,8 +679,7 @@ export function LibraryDialog({ current, single, close, add, choose, changed, ..
               <DriveWorks {...work} books={books} query={query} select={showDetails} />
             )}
             {visible.map((book) => {
-              const project = sync?.projects.find((p) => p.id === sync.projectId(book.id))
-              const review = !!project && (sync?.conflicts.has(book.id) || sync?.newer(book.id, project))
+              const { project, review } = projectFor(book)
               const active = current.id === book.id
               const checked = selected?.includes(book.id)
               const { done } = rowProgress(book)
@@ -542,13 +688,29 @@ export function LibraryDialog({ current, single, close, add, choose, changed, ..
                 <div
                   className="shelfEntry"
                   key={book.id}
+                  onContextMenu={(e) => {
+                    e.preventDefault()
+                    if (selected || drag || skipClick.current) return
+                    const trigger = e.currentTarget.querySelector<HTMLElement>('.shelfCard')!
+                    const rect = trigger.getBoundingClientRect()
+                    setMenu({
+                      book,
+                      trigger,
+                      x: e.clientX || rect.left + 12,
+                      y: e.clientY || rect.top + 16,
+                    })
+                  }}
                   data-moving={drag?.ids.includes(book.id) ? '' : undefined}
                 >
                   <button
                     className="libraryItem shelfCard"
                     onPointerDown={(e) => start(e, book, selected)}
-                    onContextMenu={(e) => {
-                      if (skipClick.current) e.preventDefault()
+                    onKeyDown={(e) => {
+                      if (selected || !(e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10'))) return
+                      e.preventDefault()
+                      const trigger = e.currentTarget
+                      const rect = trigger.getBoundingClientRect()
+                      setMenu({ book, trigger, x: rect.left + 12, y: rect.top + 16 })
                     }}
                     title={book.title}
                     aria-current={active ? 'true' : undefined}
@@ -556,9 +718,7 @@ export function LibraryDialog({ current, single, close, add, choose, changed, ..
                     onClick={() =>
                       selected
                         ? select(checked ? selected.filter((id) => id !== book.id) : [...selected, book.id])
-                        : review
-                          ? showDetails({ local: book, project })
-                          : choose(book)
+                        : openBook(book)
                     }
                   >
                     <Cover book={book} cache={cache} />
@@ -594,6 +754,19 @@ export function LibraryDialog({ current, single, close, add, choose, changed, ..
                       >
                         {review ? tr('비교') : tr('작품 관리')}
                       </button>
+                      <Icon
+                        className="shelfMore"
+                        icon={Ellipsis}
+                        label={tr('{0} 도안 메뉴', book.title)}
+                        aria-haspopup="menu"
+                        aria-expanded={menu?.book.id === book.id}
+                        onClick={(e) => {
+                          const trigger = e.currentTarget
+                          if (menu?.trigger === trigger) return dismiss()
+                          const rect = trigger.getBoundingClientRect()
+                          setMenu({ book, trigger, x: rect.left, y: rect.bottom + 3, fromButton: true })
+                        }}
+                      />
                       <button
                         className="shelfStar"
                         title={book.favorite ? tr('즐겨찾기 해제') : tr('즐겨찾기 추가')}
@@ -637,6 +810,7 @@ export function LibraryDialog({ current, single, close, add, choose, changed, ..
           </div>
         </div>
       </div>
+      {menu && <ShelfMenu anchor={menu} dismiss={dismiss} pick={menuAction} />}
     </Modal>
   )
 }

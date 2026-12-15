@@ -8,6 +8,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  BookmarkMinus,
   CircleCheck,
   Columns2,
   Eraser,
@@ -22,13 +23,17 @@ import {
   PenLine,
   Plus,
   Redo2,
+  Square,
+  SquareCheck,
   StickyNote,
   SunMedium,
   Target,
   Undo2,
+  Trash2,
   X,
 } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
+import { ContextMenu, type MenuAnchor, type MenuAction } from './ContextMenu'
 import {
   band,
   box,
@@ -114,12 +119,64 @@ function erase(items: Stroke[], p: Point, radius: number, ratio: number, clip: B
   })
   return remaining.length === items.length ? items : remaining
 }
-function Marks({ items, ratio }: { items: Stroke[]; ratio: number }) {
+function Marks({
+  items,
+  ratio,
+  clip = [0, 0, 1, 1],
+  toggle,
+}: {
+  items: Stroke[]
+  ratio: number
+  clip?: Box
+  toggle?: (i: number) => void
+}) {
   return (
     <svg className="marks" viewBox={'0 0 1000 ' + 1000 * ratio} preserveAspectRatio="none">
-      {items.map(({ tool, color, width, pts }, i) => {
+      {items.map(({ tool, color, width, pts, checked }, i) => {
         const [x, y] = pts[0],
           w = width * 1000
+        if (tool === 'check' && checked !== undefined) {
+          const interactive = !!toggle && inside(pts[0], clip)
+          return (
+            <g
+              key={i}
+              className="paperCheckbox"
+              transform={`translate(${x * 1000} ${y * 1000 * ratio}) scale(${w})`}
+              role="checkbox"
+              aria-label={tr('체크박스')}
+              aria-checked={checked}
+              aria-disabled={!interactive}
+              tabIndex={interactive ? 0 : undefined}
+              onKeyDown={(e) => {
+                if (!interactive || (e.key !== ' ' && e.key !== 'Enter')) return
+                e.preventDefault()
+                e.stopPropagation()
+                if (!e.repeat) toggle(i)
+              }}
+            >
+              <rect
+                x="-0.92"
+                y="-0.92"
+                width="1.84"
+                height="1.84"
+                rx=".32"
+                stroke={color}
+                strokeWidth=".16"
+                fill={checked ? color : 'white'}
+              />
+              {checked && (
+                <path
+                  d="M-.51 0l.35.36.68-.76"
+                  fill="none"
+                  stroke="white"
+                  strokeWidth=".22"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              )}
+            </g>
+          )
+        }
         if (tool === 'check')
           return (
             <g key={i} transform={`translate(${x * 1000} ${y * 1000 * ratio}) scale(${w})`}>
@@ -346,6 +403,26 @@ export function Reader(props: Props) {
       y = (event.clientY - p.y) / p.height
     return tool === 'eraser' ? [x, y] : [clamp(x, 0, 1), clamp(y, 0, 1)]
   }
+  const [menu, setMenu] = useState<MenuAnchor & { point: Point }>()
+  const dismissMenu = useCallback(() => setMenu(undefined), [])
+  const hold = useRef<number | undefined>(undefined)
+  const noteFromFocus = useRef<Point | undefined>(undefined)
+  const canMenu = !editing && !props.practiceStep && !props.locked && !!canvas
+  useEffect(() => {
+    dismissMenu()
+    return () => window.clearTimeout(hold.current)
+  }, [b.page, tool, focus, canMenu, percent, dismissMenu])
+  function showMenu(x: number, y: number) {
+    if (!canMenu || !page.current || pointers.current.size > 1) return
+    const paper = page.current.getBoundingClientRect()
+    const point: Point = [
+      clamp((x - paper.x) / paper.width, 0, 1),
+      clamp((y - paper.y) / paper.height, 0, 1),
+    ]
+    hideEraser()
+    clearDrag()
+    setMenu({ x, y, point, trigger: page.current })
+  }
   const zoomAnchor = useRef<Point | undefined>(undefined)
   const beforeFocus = useRef<{ page: number; left: number; top: number } | null>(null)
   function selectPreview(area: Box) {
@@ -503,7 +580,32 @@ export function Reader(props: Props) {
     space.h,
     locateEdit,
   ])
+  function createNote(p: Point) {
+    const paper = page.current!.getBoundingClientRect(),
+      frame = scroll.current!.getBoundingClientRect()
+    const x = Math.max(0, (frame.left - paper.left) / width)
+    const y = Math.max(0, (frame.top - paper.top) / height)
+    const right = Math.min(1, (frame.right - paper.left) / width)
+    const bottom = Math.min(1, (frame.bottom - paper.top - (mobile ? 62 : 0)) / height)
+    if (right <= x || bottom <= y) return
+    const note = makeSticky(b.page, p, width, height, [x, y, right - x, bottom - y])
+    edit((v) => {
+      if (v.hideStickies) v.hideStickies = false
+      ;(v.stickies ??= []).push(note)
+    })
+    setStickyId(note.id)
+    connect(false)
+    setTool('sticky')
+  }
+  // Place the editor only once the full page has its normal zoom and scroll position.
+  useLayoutEffect(() => {
+    if (focus || !page.current || !noteFromFocus.current) return
+    const point = noteFromFocus.current
+    noteFromFocus.current = undefined
+    createNote(point)
+  }, [focus])
   function clearDrag() {
+    window.clearTimeout(hold.current)
     drag.current = null
     setSelection(undefined)
     setPreview(undefined)
@@ -583,6 +685,11 @@ export function Reader(props: Props) {
   }
   function start(e: PointerEvent) {
     if (props.locked || !canvas || !page.current) return
+    if (e.button === 2 || (e.button === 0 && e.ctrlKey && /Mac/.test(navigator.platform))) return
+    if (menu) {
+      dismissMenu()
+      return
+    }
     e.currentTarget.setPointerCapture(e.pointerId)
     const at: Point = [e.clientX, e.clientY]
     pointers.current.set(e.pointerId, at)
@@ -613,8 +720,41 @@ export function Reader(props: Props) {
       items: inks,
       markerRow: action === 'highlight' ? (markedRow(b, p) ?? nearbyRow(canvas, p)) : undefined,
     }
+    if (canMenu && action === 'pan' && e.pointerType === 'touch') {
+      const pending = drag.current
+      hold.current = window.setTimeout(() => {
+        if (drag.current === pending && !pending.moved) showMenu(at[0], at[1])
+      }, 520)
+    }
     if (action === 'eraser') showEraser(e)
     if (['pen', 'check', 'eraser', 'highlight'].includes(action)) paint(drag.current, p)
+  }
+  function checkAt(p: Point) {
+    return inks.findLastIndex((v) => {
+      if (v.tool !== 'check') return false
+      const [x, y] = v.pts[0]
+      const dx = Math.abs(p[0] - x),
+        dy = Math.abs(p[1] - y) * ratio
+      return (v.checked === undefined ? Math.hypot(dx, dy) : Math.max(dx, dy)) < v.width + 4 / width
+    })
+  }
+  function toggleBox(index: number) {
+    return inks.map((s, i) => (i === index ? { ...s, checked: !s.checked } : s))
+  }
+  function checkItems(p: Point, box = false): Stroke[] {
+    const index = checkAt(p)
+    if (index >= 0)
+      return inks[index].checked === undefined ? inks.filter((_, i) => i !== index) : toggleBox(index)
+    return [
+      ...inks,
+      {
+        tool: 'check',
+        pts: [p],
+        color: palette[color],
+        width: box ? clamp(0.014, 11 / width, 18 / width) : [0.008, 0.014, 0.021][weight],
+        ...(box ? { checked: false } : {}),
+      },
+    ]
   }
   function paint(d: Drag, p: Point) {
     if (d.markerRow) {
@@ -639,27 +779,17 @@ export function Reader(props: Props) {
           clip,
         )
       d.pts.push(p)
+    } else if (d.action === 'check') {
+      d.items = checkItems(d.start)
     } else {
-      if (d.action !== 'check' && p !== d.start) d.pts.push(p)
-      const pts = d.pts
-      let items = inks
-      if (d.action === 'check') {
-        const idx = inks.findLastIndex(
-          (v) => v.tool === 'check' && dist(d.start, v.pts[0], v.pts[0], ratio) < v.width + 4 / width,
-        )
-        if (idx >= 0) {
-          d.items = items.filter((_, i) => i !== idx)
-          setPreview(d.items)
-          return
-        }
-      }
+      if (p !== d.start) d.pts.push(p)
       const stroke: Stroke = {
         tool: d.action as Stroke['tool'],
         color: palette[color],
-        width: (d.action === 'check' ? [0.008, 0.014, 0.021] : [0.0018, 0.0035, 0.006])[weight],
-        pts: [...pts],
+        width: [0.0018, 0.0035, 0.006][weight],
+        pts: [...d.pts],
       }
-      d.items = [...items, stroke]
+      d.items = [...inks, stroke]
     }
     setPreview(d.items)
   }
@@ -737,24 +867,18 @@ export function Reader(props: Props) {
           updateSticky(edit, selectedNote.id, { target: p, linked: true })
           connect(false)
         } else closeNote()
-      } else {
-        const paper = page.current!.getBoundingClientRect(),
-          frame = scroll.current!.getBoundingClientRect()
-        const x = Math.max(0, (frame.left - paper.left) / width)
-        const y = Math.max(0, (frame.top - paper.top) / height)
-        const right = Math.min(1, (frame.right - paper.left) / width)
-        const bottom = Math.min(1, (frame.bottom - paper.top - (mobile ? 62 : 0)) / height)
-        if (right <= x || bottom <= y) return
-        const note = makeSticky(b.page, p, width, height, [x, y, right - x, bottom - y])
-        edit((v) => (v.stickies ??= []).push(note))
-        setStickyId(note.id)
-      }
+      } else createNote(p)
     } else if (d.action === 'column' && guide) {
       edit((v) => {
         v.pin!.x = p[0]
       })
     } else if (d.action === 'pan') {
       if (!editing && tool === 'pan' && tap && e.button === 0) {
+        const index = checkAt(p)
+        if (index >= 0 && inks[index].checked !== undefined) {
+          commit(toggleBox(index))
+          return
+        }
         if (here?.mode === 4 && inside(p, here.rect))
           edit((v) => (v.regions[v.index].cursor = locate(here, p[1])))
         else if (freeReading(b)) {
@@ -763,22 +887,26 @@ export function Reader(props: Props) {
         }
       }
     } else if ((d.action === 'bookmark' && tap) || d.action === 'stitch') {
-      const inGrid = here && inside(p, here.rect)
-      const pair =
-        !inGrid && detect(canvas, [0, 0, 1, 1]).find(([a, z]) => p[1] >= a && p[1] <= z && z - a < 0.05)
-      const i = here ? locate(here, p[1], p[0]) : 0
-      const target: Box = inGrid
-        ? band(here, i)
-        : pair
-          ? [0, pair[0], 1, pair[1] - pair[0]]
-          : [0, clamp(p[1] - 0.008, 0, 0.984), 1, 0.016]
-      edit((v) => {
-        placeBookmark(v, { page: v.page, x: p[0], rect: target }, d.action === 'bookmark' && addingPin)
-        if (inGrid && here.mode === 4) v.regions[v.index].cursor = i
-        v.stitch = d.action === 'stitch'
-      })
+      bookmarkAt(p, d.action === 'stitch', d.action === 'bookmark' && addingPin)
       if (d.action === 'bookmark') setTool('pan')
     }
+  }
+  function bookmarkAt(p: Point, stitch: boolean, add: boolean) {
+    if (!canvas) return
+    const inGrid = here && inside(p, here.rect)
+    const pair =
+      !inGrid && detect(canvas, [0, 0, 1, 1]).find(([a, z]) => p[1] >= a && p[1] <= z && z - a < 0.05)
+    const i = here ? locate(here, p[1], p[0]) : 0
+    const target: Box = inGrid
+      ? band(here, i)
+      : pair
+        ? [0, pair[0], 1, pair[1] - pair[0]]
+        : [0, clamp(p[1] - 0.008, 0, 0.984), 1, 0.016]
+    edit((v) => {
+      placeBookmark(v, { page: v.page, x: p[0], rect: target }, add)
+      if (inGrid && here.mode === 4) v.regions[v.index].cursor = i
+      v.stitch = stitch
+    })
   }
   const drawing = ['highlight', 'pen', 'check', 'eraser'].includes(tool)
   const hints: Partial<Record<Tool, string>> = {
@@ -815,9 +943,68 @@ export function Reader(props: Props) {
     setAddingPin(kind === 'pin')
     setTool(kind === 'pin' ? 'bookmark' : 'reference')
   }
+  function clearBookmark() {
+    if (b.pin?.name) setManaging('removePin')
+    else edit(removeBookmark)
+    setTool('pan')
+  }
+  function paperMenu(anchor: MenuAnchor & { point: Point }) {
+    const p = anchor.point
+    const index = checkAt(p)
+    const mark = inks[index]
+    const onPin = guide && inside(p, guide.rect)
+    type Choice = 'pin' | 'removePin' | 'note' | 'box' | 'check' | 'removeCheck'
+    const actions: MenuAction<Choice>[] = [
+      onPin ? ['removePin', '책갈피 지우기', BookmarkMinus] : ['pin', '책갈피 추가', BookmarkPlus],
+      ['note', focus ? '원문에 메모 추가' : '붙임 메모 추가', StickyNote],
+    ]
+    if (!mark) {
+      actions.push(['box', '체크박스 추가', Square], ['check', '체크 표시', CircleCheck])
+    } else if (mark.checked !== undefined) {
+      actions.push(
+        ['check', mark.checked ? '체크 해제' : '체크하기', SquareCheck],
+        ['removeCheck', '체크박스 삭제', Trash2, true],
+      )
+    } else actions.push(['removeCheck', '체크 지우기', Trash2, true])
+    function pick(action: Choice) {
+      dismissMenu()
+      if (action === 'removePin') return clearBookmark()
+      if (action === 'pin') {
+        bookmarkAt(p, false, true)
+        setTool('pan')
+      } else if (action === 'note') {
+        if (focus) {
+          noteFromFocus.current = p
+          zoomAnchor.current = p
+          edit((d) => {
+            d.focus = false
+          })
+        } else createNote(p)
+      } else {
+        if (action === 'removeCheck') commit(inks.filter((_, i) => i !== index))
+        else commit(checkItems(p, action === 'box'))
+        if (action === 'box') setTool('pan')
+      }
+    }
+    return (
+      <ContextMenu
+        anchor={anchor}
+        title={tr('도안에 표시하기')}
+        actions={actions}
+        pick={pick}
+        dismiss={dismissMenu}
+      />
+    )
+  }
   const clip: Box = strip ?? [0, 0, 1, 1]
   return (
-    <section className="workspace">
+    <section
+      className="workspace"
+      onPointerDownCapture={(e) => {
+        if (menu && (e.target as Element).closest('.paperNote,.stickyTab,.stickyTarget')) dismissMenu()
+      }}
+    >
+      {menu && canMenu && paperMenu(menu)}
       {browsing && <PageBrowser book={b} close={() => setBrowsing(false)} go={pageTo} />}
       {managing && (
         <PlacesDialog
@@ -978,7 +1165,21 @@ export function Reader(props: Props) {
                   className={'page ' + tool}
                   ref={page}
                   style={{ width, height, top: -clip[1] * height, left: -clip[0] * width }}
-                  onContextMenu={(e) => e.preventDefault()}
+                  tabIndex={-1}
+                  onContextMenu={(e) => {
+                    if (
+                      e.defaultPrevented ||
+                      (e.target as Element).closest('.paperNote,.stickyTab,.stickyTarget')
+                    )
+                      return
+                    e.preventDefault()
+                    if (
+                      ('pointerType' in e.nativeEvent && e.nativeEvent.pointerType === 'touch') ||
+                      drag.current?.moved
+                    )
+                      return
+                    showMenu(e.clientX, e.clientY)
+                  }}
                   onPointerEnter={showEraser}
                   onPointerLeave={hideEraser}
                   onPointerDown={start}
@@ -991,7 +1192,16 @@ export function Reader(props: Props) {
                   }}
                 >
                   <Surface image={canvas} sizeMarks={sizeMarks} />
-                  <Marks ratio={ratio} items={preview || inks} />
+                  <Marks
+                    ratio={ratio}
+                    items={preview || inks}
+                    clip={clip}
+                    toggle={
+                      canMenu && tool === 'pan' && !preview
+                        ? (index) => commit(toggleBox(index))
+                        : undefined
+                    }
+                  />
                   {editing && editing.page === b.page && (
                     <div className="editingBand" style={rect(editing.rect)} />
                   )}
@@ -1196,15 +1406,7 @@ export function Reader(props: Props) {
               </button>
             )}
             {tool === 'bookmark' && b.pin && !addingPin && (
-              <button
-                className="clearBookmark"
-                aria-label={tr('책갈피 지우기')}
-                onClick={() => {
-                  if (b.pin?.name) setManaging('removePin')
-                  else edit(removeBookmark)
-                  setTool('pan')
-                }}
-              >
+              <button className="clearBookmark" aria-label={tr('책갈피 지우기')} onClick={clearBookmark}>
                 {tr('지우기')}
               </button>
             )}

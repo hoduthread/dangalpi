@@ -152,7 +152,7 @@ export async function saveLibrarySort(order: string) {
 }
 // Patch only the selected records. Organizing a shelf must not change the
 // last-open book, its knitting progress or the recent-work ordering.
-export type ShelfMark = { projectState: ProjectState } | { favorite: boolean }
+export type ShelfMark = { projectState: ProjectState } | { favorite: boolean } | { title: string }
 export async function markBooks(ids: string[], mark: ShelfMark) {
   const tx = (await database).transaction('books', 'readwrite')
   const books = await Promise.all(ids.map((id) => tx.store.get(id)))
@@ -162,6 +162,25 @@ export async function markBooks(ids: string[], mark: ShelfMark) {
   })
   await Promise.all([...updated.map((book) => tx.store.put(book, book.id)), tx.done])
   return updated
+}
+// Copy the file and the saved progress together, without switching the reader's last book.
+export async function duplicateBook(id: string, titles: string[]) {
+  const tx = (await database).transaction(['books', 'files'], 'readwrite')
+  const books = tx.objectStore('books')
+  const files = tx.objectStore('files')
+  const [source, file] = await Promise.all([books.get(id), files.get(id)])
+  if (!source) throw Error(tr('도안 목록이 바뀌었어요. 내 도안을 다시 열어 주세요.'))
+  if (!file && (source.kind === 'pdf' || source.kind === 'image'))
+    throw Error(tr('원본을 찾을 수 없어 사본을 만들지 못했어요.'))
+  const copy = snapshot(source)
+  copy.id = crypto.randomUUID()
+  copy.updated = Date.now()
+  const base = tr('{0} 사본', source.title)
+  const used = new Set(titles)
+  copy.title = base
+  for (let n = 2; used.has(copy.title); n++) copy.title = base + ' ' + n
+  await Promise.all([books.add(copy, copy.id), file && files.add(file, copy.id), tx.done])
+  return copy
 }
 export async function start() {
   const db = await database
@@ -362,6 +381,11 @@ export function checkBook(b: Book) {
     for (const e of items)
       if (
         !['check', 'pen', 'highlight'].includes(e.tool) ||
+        (e.checked !== undefined &&
+          (e.tool !== 'check' ||
+            typeof e.checked !== 'boolean' ||
+            e.pts.length !== 1 ||
+            !(e.width > 0 && e.width <= 1))) ||
         !/^#[0-9a-f]{6}$/i.test(e.color) ||
         !Number.isFinite(e.width) ||
         !e.pts.length ||
