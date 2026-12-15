@@ -109,9 +109,7 @@ export function FeedbackDialog({ close }: { close: () => void }) {
             />
           </label>
           <small>
-            {tr(
-              'Web3Forms는 의견을 최대 3년 보관해요. 개발자에게 의견과 IP 주소가 전달되며 도안과 작업 기록은 첨부되지 않아요.',
-            )}{' '}
+            {tr('도안과 작업 기록은 첨부되지 않아요. Web3Forms는 의견을 최대 30일 보관해요.')}{' '}
             <a className="link" href="./privacy.html#feedback" target="_blank" rel="noopener noreferrer">
               {tr('개인정보 처리 안내')}
             </a>

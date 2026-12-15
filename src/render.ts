@@ -1,6 +1,6 @@
 import { tr, language } from './i18n.ts'
 import { useEffect, useState } from 'react'
-import type { PDFDocumentLoadingTask } from 'pdfjs-dist'
+import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist'
 import { pdfSizes, type SizeList } from './pdfSizes'
 import { hasSizeList } from './patternSize'
 import { markBoxes, type SizeRun } from './sizeHighlights'
@@ -65,27 +65,49 @@ export async function inspectFile(
     await task.destroy()
   }
 }
-async function renderPage(b: Book, page: number, signal: AbortSignal, cover = false) {
+async function renderPage(
+  b: Book,
+  page: number,
+  signal: AbortSignal,
+  cover = false,
+  shared?: PDFDocumentProxy,
+) {
   let task: PDFDocumentLoadingTask | undefined
   try {
-    const blob = b.kind === 'demo' ? sheet(page) : await fileFor(b.id)
-    if (signal.aborted) return
-    if (!blob) throw Error(tr('원본을 찾지 못했습니다.'))
+    async function source() {
+      const blob = b.kind === 'demo' ? sheet(page) : await fileFor(b.id)
+      if (!blob) throw Error(tr('원본을 찾지 못했습니다.'))
+      return blob
+    }
     const canvas = document.createElement('canvas'),
       ctx = canvas.getContext('2d', { willReadFrequently: !cover })!
     let sizeMarks: Box[] = []
     if (b.kind === 'pdf') {
-      task = await pdf(blob)
-      const doc = await task.promise
+      let doc = shared
+      if (!doc) {
+        const blob = await source()
+        if (signal.aborted) return
+        task = await pdf(blob)
+        doc = await task.promise
+      }
       if (signal.aborted) return
       const p = await doc.getPage(page + 1)
+      if (signal.aborted) return
       const base = p.getViewport({ scale: 1 })
       const viewport = p.getViewport({
         scale: Math.min((cover ? 320 : 2100) / base.width, (cover ? 400 : 3400) / base.height),
       })
       canvas.width = Math.ceil(viewport.width)
       canvas.height = Math.ceil(viewport.height)
-      await p.render({ canvas, canvasContext: ctx, viewport }).promise
+      const render = p.render({ canvas, canvasContext: ctx, viewport })
+      const cancel = () => render.cancel()
+      signal.addEventListener('abort', cancel)
+      try {
+        await render.promise
+      } finally {
+        signal.removeEventListener('abort', cancel)
+        if (shared) p.cleanup()
+      }
       const size = b.sizeChoice
       if (!cover && !signal.aborted && hasSizeList(size) && size.highlight !== false) {
         try {
@@ -112,6 +134,8 @@ async function renderPage(b: Book, page: number, signal: AbortSignal, cover = fa
         }
       }
     } else {
+      const blob = await source()
+      if (signal.aborted) return
       const url = URL.createObjectURL(blob)
       try {
         const im = new Image()
@@ -132,6 +156,59 @@ async function renderPage(b: Book, page: number, signal: AbortSignal, cover = fa
     if (!signal.aborted) return { canvas, sizeMarks }
   } finally {
     await task?.destroy()
+  }
+}
+
+// Keep one document open for the picker and only retain canvases near the viewport.
+export function observePagePreviews(book: Book, grid: HTMLElement) {
+  let task: PDFDocumentLoadingTask | undefined
+  let closed = false
+  const visible = new Map<HTMLElement, AbortController>()
+  let queue = Promise.resolve()
+  async function draw(frame: HTMLElement, signal: AbortSignal) {
+    if (signal.aborted) return
+    try {
+      if (book.kind === 'pdf' && !task) {
+        const file = await fileFor(book.id)
+        if (!file) throw Error(tr('원본을 찾지 못했습니다.'))
+        if (closed) return
+        task = await pdf(file)
+        if (closed) {
+          await task.destroy()
+          return
+        }
+      }
+      const doc = await task?.promise
+      if (signal.aborted) return
+      const result = await renderPage(book, Number(frame.dataset.page), signal, true, doc)
+      if (result && !signal.aborted) frame.replaceChildren(result.canvas)
+    } catch {
+      if (!signal.aborted) frame.textContent = tr('미리보기 없음')
+    }
+  }
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        const frame = entry.target as HTMLElement
+        if (entry.isIntersecting && !visible.has(frame)) {
+          const controller = new AbortController()
+          visible.set(frame, controller)
+          queue = queue.then(() => draw(frame, controller.signal))
+        } else if (!entry.isIntersecting && visible.has(frame)) {
+          visible.get(frame)?.abort()
+          visible.delete(frame)
+          frame.replaceChildren()
+        }
+      }
+    },
+    { root: grid, rootMargin: '140px 0px' },
+  )
+  grid.querySelectorAll('[data-page]').forEach((frame) => observer.observe(frame))
+  return () => {
+    closed = true
+    observer.disconnect()
+    visible.forEach((controller) => controller.abort())
+    void task?.destroy()
   }
 }
 

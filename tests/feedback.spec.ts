@@ -23,8 +23,12 @@ test('feedback is optional, opt-in and keeps text on a delivery error', async ({
   await open.click()
   const form = page.locator('.feedbackForm')
   await expect(form).toBeVisible()
-  await expect(form).toContainText('최대 3년')
-  await expect(form).toContainText('IP 주소')
+  await expect(form).toContainText('최대 30일')
+  await expect(form).not.toContainText('IP 주소')
+  await expect(form.getByRole('link', { name: '개인정보 처리 안내' })).toHaveAttribute(
+    'href',
+    './privacy.html#feedback',
+  )
   expect(await form.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBeTruthy()
   await click('기능 제안')
   const message = page.getByLabel('의견 내용')
@@ -49,4 +53,10 @@ test('feedback is optional, opt-in and keeps text on a delivery error', async ({
   await open.click()
   await expect(message).toHaveValue('')
   await expect(email).toHaveValue('')
+  await page.goto('/privacy.html#feedback')
+  const storage = page.locator('[data-copy="feedbackStorage"]')
+  await expect(storage).toContainText('최대 30일')
+  await expect(storage).toContainText('IP 주소가 표시되지 않으며')
+  await expect(storage).toContainText('메일은 별도로 보관됩니다')
+  await expect(storage).toContainText('스팸 필터링 서비스')
 })

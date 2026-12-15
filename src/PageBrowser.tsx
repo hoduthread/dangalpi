@@ -1,0 +1,114 @@
+import { ArrowRight, Bookmark, StickyNote } from 'lucide-react'
+import { useEffect, useRef } from 'react'
+import { tr } from './i18n'
+import type { Book } from './model'
+import { observePagePreviews } from './render'
+import { Modal } from './ui'
+
+export function PageBrowser({
+  book,
+  close,
+  go,
+}: {
+  book: Book
+  close: () => void
+  go: (page: number) => void
+}) {
+  const grid = useRef<HTMLDivElement>(null)
+  useEffect(() => observePagePreviews(book, grid.current!), [book.id, book.kind, book.pages])
+
+  function select(page: number) {
+    if (!Number.isInteger(page) || page < 0 || page >= book.pages) return
+    if (page !== book.page) go(page)
+    close()
+  }
+
+  const pages = Array.from({ length: book.pages }, () => ({ notes: 0, titles: [] as string[] }))
+  if (!book.hideStickies) {
+    for (const note of book.stickies ?? []) if (pages[note.page]) pages[note.page].notes++
+  }
+  for (const region of book.regions) pages[region.page]?.titles.push(region.title)
+
+  return (
+    <Modal
+      wide
+      title={tr('페이지 미리보기')}
+      close={close}
+      actions={
+        book.pages > 1 && (
+          <form
+            className="pageJump"
+            onSubmit={(e) => {
+              e.preventDefault()
+              select(Number(new FormData(e.currentTarget).get('page')) - 1)
+            }}
+          >
+            <label htmlFor="pageNumber">{tr('쪽 번호')}</label>
+            <input
+              id="pageNumber"
+              type="number"
+              name="page"
+              required
+              inputMode="numeric"
+              min={1}
+              max={book.pages}
+              defaultValue={book.page + 1}
+              aria-label={tr('쪽 번호')}
+              onFocus={(e) => e.target.select()}
+            />
+            <span>/ {book.pages}</span>
+            <button className="soft" type="submit" aria-label={tr('쪽 이동')} title={tr('쪽 이동')}>
+              <ArrowRight size={16} />
+            </button>
+          </form>
+        )
+      }
+    >
+      <div className="pageGrid" ref={grid}>
+        {pages.map(({ notes, titles }, page) => {
+          const current = page === book.page
+          const pinned = page === book.pin?.page
+          const description = [
+            titles.join(' · '),
+            pinned && tr('책갈피'),
+            notes > 0 && tr('붙임 메모 {0}개', notes),
+          ]
+            .filter(Boolean)
+            .join(', ')
+          return (
+            <button
+              key={page}
+              className="pageCard"
+              aria-current={current ? 'page' : undefined}
+              data-initial-focus={current || undefined}
+              onClick={() => select(page)}
+              aria-label={tr('{0}쪽', page + 1)}
+              aria-description={description || undefined}
+            >
+              <span className="pageThumb" data-page={page} aria-hidden="true" />
+              <span className="pageCaption">
+                {tr('{0}쪽', page + 1)}
+                {pinned && (
+                  <span className="pageBookmark" title={tr('책갈피')}>
+                    <Bookmark size={16} fill="currentColor" />
+                  </span>
+                )}
+                {notes > 0 && (
+                  <span className="pageNotes" title={tr('붙임 메모 {0}개', notes)}>
+                    <StickyNote size={16} />
+                    {notes}
+                  </span>
+                )}
+              </span>
+              {titles.length > 0 && (
+                <span className="pageTitles" title={titles.join(' · ')}>
+                  {titles.join(' · ')}
+                </span>
+              )}
+            </button>
+          )
+        })}
+      </div>
+    </Modal>
+  )
+}

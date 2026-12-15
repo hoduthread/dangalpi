@@ -120,11 +120,11 @@ const copy: Record<string, Record<Exclude<ReturnType<typeof language>, 'ko'>, st
     es: 'Cuando envías comentarios, Web3Forms entrega la categoría, el mensaje y el correo opcional al equipo de Dangalpi para su revisión y respuesta. No se adjuntan automáticamente archivos de patrones, registros de trabajo ni datos de Google. Evita incluir texto de patrones o datos sensibles.',
   },
   feedbackStorage: {
-    en: 'Web3Forms stores submissions for up to 3 years and may process IP and email addresses to prevent spam. Notification emails include your IP address and are stored separately by the developer. See the [Web3Forms privacy policy].',
-    ja: 'Web3Formsは送信内容を最長3年間保管し、迷惑メール対策のためIPアドレスやメールアドレスを処理することがあります。通知メールにはIPアドレスが含まれ、開発者が別に保管します。詳細は[Web3Formsのプライバシーポリシー]をご覧ください。',
+    en: 'Web3Forms stores new submissions for up to 30 days. Notification emails do not show your IP address and are stored separately by the developer. Web3Forms may send IP and email addresses to spam filtering services. See the [Web3Forms privacy policy].',
+    ja: 'Web3Formsは新しく届いたご意見を最長30日間保管します。開発者が受け取る通知メールにはIPアドレスは表示されず、メールは別途保管されます。Web3Formsは迷惑メール対策のため、IPアドレスやメールアドレスをスパム対策サービスに送信することがあります。詳細は[Web3Formsのプライバシーポリシー]をご覧ください。',
     'zh-Hans':
-      'Web3Forms 最多保存反馈 3 年，并可能处理 IP 地址和邮箱地址以防范垃圾邮件。开发者收到的通知邮件包含 IP 地址，并单独保存。请参阅 [Web3Forms 隐私政策]。',
-    es: 'Web3Forms guarda los envíos hasta 3 años y puede procesar direcciones IP y de correo para evitar el spam. Los avisos por correo incluyen tu dirección IP y se guardan por separado. Consulta la [política de privacidad de Web3Forms].',
+      'Web3Forms 最多保留新提交的反馈 30 天。开发者收到的通知邮件不显示你的 IP 地址，邮件单独保存。Web3Forms 可能会将 IP 地址和邮箱地址发送给垃圾邮件过滤服务。请参阅 [Web3Forms 隐私政策]。',
+    es: 'Web3Forms guarda los nuevos envíos hasta 30 días. Los avisos por correo no muestran tu dirección IP y el equipo de Dangalpi los guarda por separado. Web3Forms puede enviar direcciones IP y de correo a servicios de filtrado de spam. Consulta la [política de privacidad de Web3Forms].',
   },
   services: {
     en: 'External services and contact',

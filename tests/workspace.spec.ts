@@ -3,6 +3,12 @@ import { existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
+async function pickPage(p: Page, page: number) {
+  await button(p, '쪽 선택').click()
+  const target = p.getByRole('dialog').getByRole('button', { name: page + '쪽', exact: true })
+  await expect(target.locator('canvas')).toBeVisible()
+  await target.click()
+}
 const sheet = (p: Page) => p.locator('.page canvas')
 const ready = async (p: Page) => {
   await expect(sheet(p)).toBeVisible({ timeout: 15000 })
@@ -384,7 +390,7 @@ test('completed sections fold, preview in place and follow undo across the last 
   await expect(p.locator('dialog .wholeRegion canvas')).toBeVisible()
   await button(p, '원문 확대').click()
   await p.keyboard.press('Escape')
-  await expect(p.getByLabel('쪽 선택')).toHaveValue('1')
+  await expect(button(p, '쪽 선택')).toHaveText(/^2\s*\//)
   await expect(button(p, '원문 보기')).toBeVisible()
   await expect(button(p, '1단 완료')).toBeVisible()
   await toggle.click()
@@ -842,7 +848,7 @@ test('work log saves confirmed rows and restores across sections without losing 
   await button(p, '이 시점으로 복원').click()
   await expect(button(p, '13단 완료')).toBeVisible()
   await expect(p.locator('.rowSummary span')).toHaveText(['전체 13단 / 96단', '누적 12단 완료'])
-  await expect(p.getByLabel('쪽 선택')).toHaveValue('0')
+  await expect(button(p, '쪽 선택')).toHaveText(/^1\s*\//)
   await manage(p)
   await button(p, '메모 편집').click()
   await expect(p.locator('textarea[name=memo]')).toHaveValue('유지할 메모')
@@ -854,7 +860,7 @@ test('work log saves confirmed rows and restores across sections without losing 
   await rows.filter({ hasText: '1단 완료' }).click()
   await button(p, '이 시점으로 복원').click()
   await expect(button(p, '2단 완료')).toBeVisible()
-  await expect(p.getByLabel('쪽 선택')).toHaveValue('1')
+  await expect(button(p, '쪽 선택')).toHaveText(/^2\s*\//)
   await openLog()
   await expect(p.locator('.todayStats b').first()).toHaveText('3단')
 })
@@ -1751,10 +1757,10 @@ test('edit repeated actions and step across section boundary', async ({ page: p 
   await button(p, '적용').click()
   await button(p, '24단 완료').click()
   await expect(button(p, '1단 완료')).toBeVisible()
-  await expect(p.getByLabel('쪽 선택')).toHaveValue('1')
+  await expect(button(p, '쪽 선택')).toHaveText(/^2\s*\//)
   await button(p, '한 단 되돌리기').click()
   await expect(button(p, '24단 완료')).toBeVisible()
-  await expect(p.getByLabel('쪽 선택')).toHaveValue('0')
+  await expect(button(p, '쪽 선택')).toHaveText(/^1\s*\//)
 })
 for (const [name, pages] of [
   ['LULU', 11],
@@ -1775,7 +1781,7 @@ for (const [name, pages] of [
     await ready(p)
     expect((await read(p)).pages).toBe(pages)
     if (pages > 1) {
-      await p.getByLabel('쪽 선택').selectOption('2')
+      await pickPage(p, 3)
       await expect.poll(async () => (await read(p)).page).toBe(2)
       await ready(p)
     }
@@ -1851,7 +1857,7 @@ test('editing next to the pattern survives text drags, page changes, layout swap
   await expect(p.locator('.zoom')).toContainText('110%')
   await expect(title).toHaveValue('어깨 늘림 2')
   await button(p, '편집 구간으로 이동').click()
-  await expect(p.getByLabel('쪽 선택')).toHaveValue('0')
+  await expect(button(p, '쪽 선택')).toHaveText(/^1\s*\//)
   await expect(p.locator('.editingBand')).toBeVisible()
   await button(p, '범위 다시 지정').click()
   await drag(p, 0.16, 0.37, 0.84, 0.54)
@@ -1883,7 +1889,7 @@ test('phone editor stays under the reader and folds without losing the draft', a
   await button(p, '편집 펼치기').click()
   await expect(p.getByLabel('구간 이름')).toHaveValue('취소 전')
   await button(p, '취소').click()
-  await expect(p.getByLabel('쪽 선택')).toHaveValue('0')
+  await expect(button(p, '쪽 선택')).toHaveText(/^1\s*\//)
   await expect(button(p, '원문 보기')).toBeVisible()
   await expect(button(p, '몸판 무늬')).toBeVisible()
 })
@@ -2057,7 +2063,7 @@ test('quick repeats on the actual two shoulder instructions, restore the 9th pai
   await p.getByLabel('도안 파일').setInputFiles(file!)
   await p.getByRole('dialog').getByRole('button', { name: '도안 열기' }).click()
   await expect(p.locator('.first')).toBeVisible()
-  await p.getByLabel('쪽 선택').selectOption('2')
+  await pickPage(p, 3)
   await ready(p)
   await button(p, '구간 지정').first().click()
   await drag(p, 0.06, 0.095, 0.84, 0.142)

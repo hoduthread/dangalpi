@@ -5,6 +5,7 @@ import { inPassage } from './links'
 import {
   BookmarkCheck,
   BookmarkPlus,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CircleCheck,
@@ -54,6 +55,7 @@ import { detect, nearbyRow, useCanvas } from './render'
 import { Icon, type Base } from './ui'
 import { PageNote, StickyBar, updateSticky } from './StickyNotes'
 import { makeSticky } from './stickies'
+import { PageBrowser } from './PageBrowser'
 const tools = {
   pan: ['이동', Hand],
   bookmark: ['책갈피', BookmarkPlus],
@@ -224,6 +226,7 @@ type Drag = {
 export function Reader(props: Props) {
   const { b, edit, open, notice, tool, setTool, follow, editing, editingIndex } = props
   const { canvas, error, sizeMarks } = useCanvas(b, b.page)
+  const [browsing, setBrowsing] = useState(false)
   const [color, setColor] = useState(0),
     [weight, setWeight] = useState(1)
   const eraserRadius = [5, 10, 18][weight]
@@ -761,6 +764,7 @@ export function Reader(props: Props) {
   const clip: Box = strip ?? [0, 0, 1, 1]
   return (
     <section className="workspace">
+      {browsing && <PageBrowser book={b} close={() => setBrowsing(false)} go={pageTo} />}
       <div className="readerBar spread" inert={props.locked}>
         <div className="row">
           <Icon
@@ -769,16 +773,17 @@ export function Reader(props: Props) {
             disabled={b.page === 0}
             onClick={() => pageTo(b.page - 1)}
           />
-          <label className="pagePick">
+          <button
+            className="pagePick"
+            aria-label={tr('쪽 선택')}
+            aria-description={tr('{0}쪽', b.page + 1) + ' / ' + b.pages}
+            aria-haspopup="dialog"
+            title={tr('페이지 미리보기')}
+            onClick={() => setBrowsing(true)}
+          >
             {b.page + 1} <span>/ {b.pages}</span>
-            <select aria-label={tr('쪽 선택')} value={b.page} onChange={(e) => pageTo(+e.target.value)}>
-              {Array.from({ length: b.pages }, (_, i) => (
-                <option key={i} value={i}>
-                  {tr('{0}쪽', i + 1)}
-                </option>
-              ))}
-            </select>
-          </label>
+            <ChevronDown size={16} />
+          </button>
           <Icon
             label={tr('다음 쪽')}
             icon={ChevronRight}

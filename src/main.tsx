@@ -24,6 +24,7 @@ import {
   PanelLeft,
   PanelRight,
   Pencil,
+  RefreshCw,
   Settings,
   Plus,
   Text,
@@ -67,6 +68,7 @@ import { SettingsDialog } from './SettingsDialog'
 import { Support } from './Support'
 import { FeedbackDialog, feedbackEnabled } from './Feedback'
 import { useDriveSync, type Connection } from './useDriveSync'
+import { useAppUpdate } from './useAppUpdate'
 import { ScreenTools } from './ScreenTools'
 import { inspect, inspectFile } from './render'
 import { demo } from './sample'
@@ -98,12 +100,9 @@ const format = { pdf: 'PDF', image: '사진', text: '글 도안', demo: '예시'
 const accept = '.pdf,.png,.jpg,.jpeg,application/pdf,image/jpeg,image/png'
 const readable = (e: unknown) => (e instanceof Error ? e.message : tr('다시 시도하세요.'))
 const output = createRoot(document.getElementById('root')!)
-if (import.meta.env.PROD && 'serviceWorker' in navigator)
-  navigator.serviceWorker
-    .register('./sw.js')
-    .catch(() => console.warn(tr('오프라인 저장을 시작하지 못했습니다.')))
 
 function App({ initial }: { initial: Book }) {
+  const update = useAppUpdate()
   const [choice, setChoice] = useState(getLanguageChoice)
   useEffect(() => {
     document.documentElement.lang = language()
@@ -402,6 +401,7 @@ function App({ initial }: { initial: Book }) {
       if (
         dialog ||
         busy ||
+        document.querySelector('dialog[open]') ||
         tool === 'sticky' ||
         modified ||
         e.defaultPrevented ||
@@ -599,6 +599,33 @@ function App({ initial }: { initial: Book }) {
         )
       case 'feedback':
         return <FeedbackDialog close={() => open({ name: 'settings' })} />
+      case 'update': {
+        const defer = () => {
+          if (update.applying) return
+          update.defer()
+          close()
+        }
+        const blocked =
+          error ||
+          busy ||
+          (saving ? tr('저장 중') : sync?.pending ? tr('Drive 동기화를 마친 후 업데이트할 수 있어요.') : '')
+        return (
+          <Modal title={tr('지금 업데이트할까요?')} close={defer}>
+            <p>{tr('이 탭을 새로고침해요. 저장한 도안과 단수는 그대로 남아요.')}</p>
+            {connection && <p>{tr('업데이트 후 Google Drive에 다시 연결해 주세요.')}</p>}
+            {blocked && <p role="status">{blocked}</p>}
+            {update.failed && <p role="alert">{tr('업데이트하지 못했어요. 다시 시도해 주세요.')}</p>}
+            <div className="updateActions">
+              <button className="soft" disabled={update.applying} onClick={defer}>
+                {tr('나중에')}
+              </button>
+              <button className="primary" disabled={!!blocked || update.applying} onClick={update.apply}>
+                {update.applying ? tr('업데이트 중…') : tr('지금 업데이트')}
+              </button>
+            </div>
+          </Modal>
+        )
+      }
       case 'settings':
         return (
           <SettingsDialog
@@ -612,6 +639,15 @@ function App({ initial }: { initial: Book }) {
             download={() => run(tr('백업 만드는 중…'), () => backup(b))}
             restore={() => backupInput.current?.click()}
           >
+            {update.available && (
+              <button
+                className="updateReady"
+                aria-haspopup="dialog"
+                onClick={() => open({ name: 'update' })}
+              >
+                <RefreshCw size={16} /> {tr('새 버전이 준비됐어요')} <ChevronRight size={16} />
+              </button>
+            )}
             <label className="spread languageChoice">
               {tr('언어')}
               <select
@@ -685,6 +721,16 @@ function App({ initial }: { initial: Book }) {
                 onClick={() => open({ name: 'feedback' })}
               >
                 <MessageSquareText size={18} /> {tr('의견 보내기')} <ChevronRight size={16} />
+              </button>
+            )}
+            {update.enabled && !update.available && (
+              <button
+                className="settingsHelp"
+                disabled={update.checking}
+                onClick={() => update.checkNow(notice)}
+              >
+                <RefreshCw size={18} /> {update.checking ? tr('확인 중…') : tr('업데이트 확인')}{' '}
+                <ChevronRight size={16} />
               </button>
             )}
             <Support />
@@ -1251,7 +1297,7 @@ function App({ initial }: { initial: Book }) {
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault()
-        if (locked || editing || dialog?.name === 'pdfSetup') return
+        if (locked || editing || dialog?.name === 'pdfSetup' || dialog?.name === 'update') return
         const f = e.dataTransfer.files[0]
         if (f) upload(f)
       }}
@@ -1368,6 +1414,7 @@ function App({ initial }: { initial: Book }) {
               onClick={() => open({ name: 'settings' })}
             >
               <Settings size={20} />
+              {update.available && <i className="updateDot" title={tr('새 버전이 준비됐어요')} />}
               {sync?.error && <i className="syncWarning" title={sync.error} />}
               <span>{tr('설정 및 백업')}</span>
             </button>
@@ -1378,6 +1425,18 @@ function App({ initial }: { initial: Book }) {
           </div>
         )}
       </header>
+      {update.announce && !locked && !dialog && !busy && tool === 'pan' && (
+        <div className="updateBanner">
+          <span role="status">
+            <RefreshCw size={16} />
+            {tr('새 버전이 준비됐어요')}
+          </span>
+          <button onClick={update.defer}>{tr('나중에')}</button>
+          <button aria-haspopup="dialog" onClick={() => open({ name: 'update' })}>
+            {tr('업데이트')}
+          </button>
+        </div>
+      )}
       {error && (
         <button
           className="saveError"

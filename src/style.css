@@ -436,12 +436,157 @@ main.panelLeft :is(.progressPane, .regionEditor) {
   font-weight: 500;
   color: var(--muted);
 }
-.pagePick select {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
+.pagePick {
+  height: 36px;
+  border-radius: 9px;
+  white-space: nowrap;
+}
+.pagePick:hover {
+  background: var(--tint);
+}
+dialog.wide:has(.pageGrid) {
+  width: min(660px, calc(100% - 24px));
+}
+.modal:has(.pageGrid) {
+  max-height: 90dvh;
+  padding: 18px;
+  gap: 10px;
+}
+.modal:has(.pageGrid) .modalHead {
+  flex-wrap: wrap;
+  padding-inline: 5px;
+}
+.pageJump {
+  flex-direction: row;
+  align-items: center;
+  white-space: nowrap;
+  gap: 8px;
+  margin-left: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+}
+.modal .pageJump label {
+  display: none;
+}
+.modal .pageJump input {
+  width: 64px;
+  min-height: 40px;
+  text-align: center;
+  padding: 0 4px;
+  color: var(--ink);
+  font-size: 16px;
+  appearance: textfield;
+}
+.pageJump input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.pageJump .soft {
+  padding: 0;
+  min-height: 40px;
+  width: 40px;
+  flex: none;
+  color: var(--ink);
+}
+.pageGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 5px;
+  gap: 12px;
+}
+.pageCard {
+  flex-direction: column;
+  justify-content: flex-start;
+  border-radius: 13px;
+  border: 2px solid transparent;
+  padding: 9px;
+  background: var(--tint);
+  gap: 4px;
+}
+.pageCard:hover {
+  border-color: #efc9b9;
+}
+.pageCard[aria-current] {
+  background: var(--pale);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.pageThumb {
   width: 100%;
-  cursor: pointer;
+  aspect-ratio: 4 / 5;
+  display: grid;
+  place-items: center;
+  position: relative;
+  color: var(--muted);
+  font-size: 13px;
+}
+.pageThumb canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 2px #3f34251a);
+}
+.pageCaption,
+.pageBookmark,
+.pageNotes {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.pageCaption {
+  margin-top: 5px;
+  min-height: 22px;
+}
+.pageBookmark {
+  color: var(--green);
+}
+.pageNotes {
+  background: #ffebb0;
+  border-radius: 6px;
+  font-size: 13px;
+  gap: 3px;
+  color: #715118;
+  padding: 3px 5px;
+}
+.pageTitles {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  color: #65655d;
+}
+@media (max-width: 540px) {
+  .modal:has(.pageGrid) {
+    padding: 12px;
+    gap: 5px;
+  }
+  .pageGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .pageJump {
+    order: 1;
+    width: 100%;
+  }
+  .modal .pageJump label {
+    display: block;
+    margin-right: auto;
+    white-space: normal;
+  }
+  .pageCard {
+    padding: 6px;
+  }
+  .pagePick svg {
+    display: none;
+  }
 }
 .zoom {
   position: absolute;
@@ -2545,6 +2690,88 @@ main.editing {
 }
 .openSettings {
   position: relative;
+}
+.updateDot {
+  position: absolute;
+  top: 1px;
+  left: 2px;
+  width: 8px;
+  height: 8px;
+  background: var(--green);
+  border-radius: 50%;
+}
+.updateBanner,
+.updateReady {
+  background: var(--mint);
+  color: #385b46;
+  font-size: 14px;
+  font-weight: 650;
+}
+.updateBanner {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 10px;
+}
+.updateBanner span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-right: 8px;
+  word-break: keep-all;
+}
+.updateBanner svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.updateBanner button {
+  min-height: 36px;
+  padding: 5px 12px;
+  border-radius: 9px;
+  white-space: nowrap;
+}
+.updateBanner button:last-child {
+  background: var(--green);
+  color: white;
+}
+.updateBanner button:last-child:not(:disabled):hover {
+  color: white;
+  background: #365440;
+}
+.updateReady {
+  padding: 13px;
+  border-radius: 12px;
+  text-align: left;
+}
+.updateReady svg:last-child {
+  margin-left: auto;
+}
+.updateActions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+@media (max-width: 540px) {
+  .updateBanner {
+    font-size: 13px;
+    gap: 3px;
+  }
+  .updateBanner span {
+    flex: 1;
+    margin: 0;
+    word-break: normal;
+    overflow-wrap: anywhere;
+  }
+  .updateBanner button {
+    padding-inline: 8px;
+  }
+  .updateBanner svg {
+    display: none;
+  }
 }
 .syncWarning {
   position: absolute;
