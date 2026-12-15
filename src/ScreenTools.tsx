@@ -3,11 +3,12 @@ import { useEffect, useState } from 'react'
 
 type Props = {
   locked: boolean
+  editing: boolean
   toggleLock: () => void
   notice: (message: string) => void
 }
 
-export function ScreenTools({ locked, toggleLock, notice }: Props) {
+export function ScreenTools({ locked, editing, toggleLock, notice }: Props) {
   const [wanted, setWanted] = useState(false)
   const [lit, setLit] = useState(false)
   const supported = !!navigator.wakeLock?.request
@@ -114,6 +115,7 @@ export function ScreenTools({ locked, toggleLock, notice }: Props) {
       </button>
       <button
         className="patternLock"
+        disabled={editing}
         title={locked ? '도안 잠금 해제' : '도안 잠금'}
         aria-label={locked ? '도안 잠금 해제' : '도안 잠금'}
         aria-pressed={locked}

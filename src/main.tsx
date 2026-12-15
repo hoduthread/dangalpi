@@ -80,8 +80,9 @@ function App({ initial }: { initial: Book }) {
   const [b, set] = useState(initial),
     latest = useRef(b)
   const [dialog, show] = useState<Dialog>(),
-    [tool, setTool] = useState<Tool>('pan'),
-    [redraw, retouch] = useState<number>()
+    [tool, setTool] = useState<Tool>('pan')
+  const [editorLeft, setEditorLeft] = useState(true)
+  const [editView, setEditView] = useState({ page: 0, zoom: 100, contrast: false })
   const [advanceCheck, setAdvanceCheck] = useState(readAdvanceCheck)
   const [panelLeft, setPanelLeft] = useState(readPanelLeft)
   const [locked, setLocked] = useState(false)
@@ -100,6 +101,15 @@ function App({ initial }: { initial: Book }) {
     backupInput = useRef<HTMLInputElement>(null)
   const r = current(b),
     p = b.pieces[b.active]
+  const editing = dialog?.name === 'region' ? dialog.draft : dialog?.name === 'tasks' ? r : undefined
+  const left = editing ? editorLeft : panelLeft
+  // Reader navigation while editing should not overwrite the saved reading position.
+  const readerBook = editing ? { ...b, ...editView, focus: false } : b
+  const editReader: Edit = (change) => {
+    const view = { ...readerBook }
+    change(view)
+    setEditView({ page: view.page, zoom: view.zoom, contrast: view.contrast })
+  }
   const notice = useCallback((s: string) => {
     say(s)
     window.clearTimeout(timer.current)
@@ -121,9 +131,14 @@ function App({ initial }: { initial: Book }) {
     return () => view.removeEventListener('wheel', block)
   }, [locked])
   function close() {
+    if (editing) setTool('pan')
     show(undefined)
   }
   function swapLayout() {
+    if (editing) {
+      setEditorLeft(!editorLeft)
+      return
+    }
     setPanelLeft(!panelLeft)
     try {
       savePanelLeft(!panelLeft)
@@ -132,6 +147,14 @@ function App({ initial }: { initial: Book }) {
     }
   }
   function open(d: Dialog) {
+    if (d.name === 'region' || d.name === 'tasks') {
+      if (!editing) {
+        const section = d.name === 'region' ? d.draft : r!
+        setEditView({ page: section.page, zoom: b.zoom, contrast: b.contrast })
+        setEditorLeft(true)
+      }
+      setTool('pan')
+    }
     if (d.name === 'text') expandedText.current = dialog?.name !== 'add'
     if (d.name === 'library')
       library()
@@ -179,7 +202,6 @@ function App({ initial }: { initial: Book }) {
     fail('')
     replace(updated)
     setTool('pan')
-    retouch(undefined)
     close()
     scroll(0)
     jumpPin(0)
@@ -241,15 +263,12 @@ function App({ initial }: { initial: Book }) {
   }
   function changeTool(t: Tool) {
     setTool(t)
-    if (t !== 'select') retouch(undefined)
   }
-  function select(index?: number) {
+  function select() {
     close()
-    retouch(index)
     setTool('select')
     edit((v) => {
       v.focus = false
-      if (index !== undefined) v.page = v.regions[index].page
     })
   }
   function applyStep(action: 1 | 0 | -1) {
@@ -698,7 +717,8 @@ function App({ initial }: { initial: Book }) {
               close()
               scroll((i) => i + 1)
             }}
-            redraw={() => select(index >= 0 ? index : undefined)}
+            redrawing={tool === 'select'}
+            redraw={() => setTool(tool === 'select' ? 'pan' : 'select')}
             erase={
               index < 0
                 ? undefined
@@ -882,6 +902,11 @@ function App({ initial }: { initial: Book }) {
             </p>
             <h3>구간과 집중 모드</h3>
             <p>
+              구간을 편집하면서 도안을 확대하거나 다른 쪽을 볼 수 있어요. 대상 모양의 구간 위치 버튼을
+              누르면 편집 중인 구간으로 돌아옵니다. 좁은 화면에서는 편집 패널을 접어도 입력한 내용이
+              유지돼요.
+            </p>
+            <p>
               단수 지정은 같은 영역을 보면서 정해진 단수만큼 뜹니다. 길이 도달은 목표 길이를 선택해서 적고,
               직접 잰 뒤 구간 종료를 누르세요. 평면뜨기라면 첫 단의 면을 지정하면 겉면과 안면이 번갈아
               표시됩니다.
@@ -959,7 +984,7 @@ function App({ initial }: { initial: Book }) {
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault()
-        if (locked) return
+        if (locked || editing) return
         const f = e.dataTransfer.files[0]
         if (f) upload(f)
       }}
@@ -990,55 +1015,72 @@ function App({ initial }: { initial: Book }) {
       />
       <header>
         <div className="headerGroup" inert={locked}>
-          <button className="brand" onClick={libraryOpen}>
+          <button className="brand" disabled={!!editing} onClick={libraryOpen}>
             <img src="./icon.svg" alt="" />
             단갈피
           </button>
           <span className="divider" />
-          <button className="libraryBtn" onClick={libraryOpen} aria-label="내 도안">
+          <button className="libraryBtn" disabled={!!editing} onClick={libraryOpen} aria-label="내 도안">
             <FolderOpen />
             <span>내 도안</span>
           </button>
           <ChevronRight className="crumb" />
-          <button className="bookName" aria-label="도안 관리" onClick={() => open({ name: 'settings' })}>
+          <button
+            className="bookName"
+            disabled={!!editing}
+            aria-label="도안 관리"
+            onClick={() => open({ name: 'settings' })}
+          >
             <b>{b.title}</b>
             {b.kind === 'demo' && <small>예시</small>}
             <ChevronDown />
           </button>
           <div className="grow" />
-          <button
-            className={'saveStatus ' + (error ? 'danger' : '')}
-            onClick={() => open({ name: 'backup' })}
-          >
-            <CheckCircle2 />
-            {error || (saving ? '저장 중' : '기기에 저장됨')}
-          </button>
-          <LogButton b={b} open={() => open({ name: 'log' })} />
+          {editing ? (
+            <span className="editingStatus">구간 편집 중</span>
+          ) : (
+            <>
+              <button
+                className={'saveStatus ' + (error ? 'danger' : '')}
+                onClick={() => open({ name: 'backup' })}
+              >
+                <CheckCircle2 />
+                {error || (saving ? '저장 중' : '기기에 저장됨')}
+              </button>
+              <LogButton b={b} open={() => open({ name: 'log' })} />
+            </>
+          )}
           <button
             className="swapLayout"
-            title={panelLeft ? '작업 패널을 오른쪽으로 옮기기' : '작업 패널을 왼쪽으로 옮기기'}
-            aria-pressed={panelLeft}
+            title={left ? '작업 패널을 오른쪽으로 옮기기' : '작업 패널을 왼쪽으로 옮기기'}
+            aria-pressed={left}
             onClick={swapLayout}
           >
             <ArrowLeftRight size={16} />
             좌우 바꾸기
           </button>
         </div>
-        <ScreenTools locked={locked} toggleLock={toggleLock} notice={notice} />
-        <div className="headerGroup" inert={locked}>
-          <Icon label="사용법" icon={CircleHelp} size={21} onClick={() => open({ name: 'help' })} />
-          <button className="primary add" onClick={add} aria-label="도안 추가">
-            <Plus />
-            <span>도안 추가</span>
-          </button>
-        </div>
+        <ScreenTools editing={!!editing} locked={locked} toggleLock={toggleLock} notice={notice} />
+        {!editing && (
+          <div className="headerGroup" inert={locked}>
+            <Icon label="사용법" icon={CircleHelp} size={21} onClick={() => open({ name: 'help' })} />
+            <button className="primary add" onClick={add} aria-label="도안 추가">
+              <Plus />
+              <span>도안 추가</span>
+            </button>
+          </div>
+        )}
       </header>
       {error && (
-        <button className="saveError" disabled={locked} onClick={() => open({ name: 'backup' })}>
+        <button
+          className="saveError"
+          disabled={locked || !!editing}
+          onClick={() => open({ name: 'backup' })}
+        >
           {error}
         </button>
       )}
-      <main ref={workspace} className={panelLeft ? 'panelLeft' : undefined}>
+      <main ref={workspace} className={[left ? 'panelLeft' : '', editing ? 'editing' : ''].join(' ')}>
         {p ? (
           <TextReader {...props} locked={locked} />
         ) : (
@@ -1050,12 +1092,15 @@ function App({ initial }: { initial: Book }) {
             setTool={changeTool}
             follow={follow}
             pinJump={pinJump}
-            redraw={redraw}
+            b={readerBook}
+            edit={editing ? editReader : edit}
+            editing={editing}
+            editingIndex={dialog?.name === 'region' ? dialog.index : b.index}
           />
         )}
-        <Progress {...panel} />
+        {editing && dialog ? dialogUI(dialog) : <Progress {...panel} />}
       </main>
-      {dialog && dialogUI(dialog)}
+      {dialog && !editing && dialogUI(dialog)}
       {dialog && document.getElementById('modalFeedback') && (busy || toast) ? (
         createPortal(
           <div className={busy ? 'busy' : 'toast'} role="status">

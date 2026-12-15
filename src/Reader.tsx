@@ -16,6 +16,7 @@ import {
   Plus,
   Redo2,
   SunMedium,
+  Target,
   Undo2,
   X,
 } from 'lucide-react'
@@ -36,6 +37,7 @@ import {
   sizes,
   type Box,
   type Point,
+  type Region,
   type Stroke,
 } from './model'
 import { detect, nearbyRow, useCanvas } from './render'
@@ -58,7 +60,8 @@ type Props = Base & {
   setTool: (t: Tool) => void
   follow: number
   pinJump: number
-  redraw?: number
+  editing?: Region
+  editingIndex: number
 }
 const palette = ['#d04f35', '#2f6399', '#26846a', '#8359a5', '#252823']
 const highlights = ['#ffc43a', '#ff7e88', '#50cbbd', '#82b6fd', '#cf9dff']
@@ -193,7 +196,7 @@ type Drag = {
   markerRow?: Point
 }
 export function Reader(props: Props) {
-  const { b, edit, open, notice, tool, setTool, follow, redraw } = props
+  const { b, edit, open, notice, tool, setTool, follow, editing, editingIndex } = props
   const { canvas, error } = useCanvas(b, b.page)
   const [color, setColor] = useState(0),
     [weight, setWeight] = useState(1)
@@ -214,7 +217,7 @@ export function Reader(props: Props) {
     inks = b.ink[b.page] || []
   const r = current(b),
     here = r?.page === b.page ? r : undefined
-  const guide = b.pin?.page === b.page ? b.pin : undefined
+  const guide = !editing && b.pin?.page === b.page ? b.pin : undefined
   const strip = b.focus ? crop(b) : undefined
   const focus = !!strip
   const zoomKey = focus ? 'focusZoom' : 'zoom'
@@ -226,7 +229,7 @@ export function Reader(props: Props) {
         (space.w - (mobile ? 16 : 102)) / strip[2],
         Math.max((space.h - 55) / (strip[3] * ratio), (space.w * 0.75) / strip[2]),
       )
-    : Math.min(space.w - (mobile ? 16 : 146), 790)
+    : Math.min(space.w - (mobile ? 16 : editing ? 24 : 146), 790)
   const width = (Math.max(80, base) * percent) / 100,
     height = width * ratio
   const pagePoint = (event: PointerEvent): Point => {
@@ -285,6 +288,7 @@ export function Reader(props: Props) {
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
+  const [locateEdit, locateAgain] = useState(0)
   const last = useRef(''),
     lastJump = useRef(0),
     lastFollow = useRef(0)
@@ -292,14 +296,27 @@ export function Reader(props: Props) {
     if (!canvas || !page.current) return
     const view = scroll.current!
     // Restore the original pan before checking whether the current row needs to scroll into view.
-    if (!focus && beforeFocus.current) {
+    if (!editing && !focus && beforeFocus.current) {
       const saved = beforeFocus.current
       beforeFocus.current = null
       if (saved.page === b.page) view.scrollTo(saved.left, saved.top)
     }
     const p = page.current.getBoundingClientRect(),
       v = view.getBoundingClientRect()
-    const key = [b.page, r?.page, r?.done, r?.cursor, b.index, follow, focus, b.window].join('/')
+    const key = [
+      b.page,
+      r?.page,
+      r?.done,
+      r?.cursor,
+      b.index,
+      follow,
+      focus,
+      b.window,
+      editing ? editing.rect.join(',') : '',
+      editing ? space.w : '',
+      editing ? space.h : '',
+      locateEdit,
+    ].join('/')
     const center = (x: number, y: number) => {
       view.scrollLeft += p.x + x * p.width - v.x - v.width / 2
       view.scrollTop += p.y + y * p.height - v.y - v.height / 2
@@ -314,7 +331,10 @@ export function Reader(props: Props) {
     } else if (key !== last.current) {
       const isFirst = !last.current
       last.current = key
-      if (focus) {
+      if (editing && editing.page === b.page) {
+        const [x, y, w, h] = editing.rect
+        center(x + w / 2, y + Math.min(h / 2, (v.height * 0.38) / p.height))
+      } else if (focus) {
         const [x, y, w, h] = here ? band(here) : strip
         const pos = p.y + (y + h / 2) * p.height - v.y
         if (isFirst || pos < 35 || pos > v.height - (mobile ? 115 : 66) || lastFollow.current !== follow)
@@ -331,7 +351,23 @@ export function Reader(props: Props) {
       else view.scrollTo(0, 0)
       lastFollow.current = follow
     }
-  }, [canvas, width, height, focus, r?.done, r?.cursor, b.window, b.index, b.page, follow, props.pinJump])
+  }, [
+    canvas,
+    width,
+    height,
+    focus,
+    r?.done,
+    r?.cursor,
+    b.window,
+    b.index,
+    b.page,
+    follow,
+    props.pinJump,
+    editing,
+    space.w,
+    space.h,
+    locateEdit,
+  ])
   function clearDrag() {
     drag.current = null
     setSelection(undefined)
@@ -361,6 +397,13 @@ export function Reader(props: Props) {
         /INPUT|SELECT|TEXTAREA/.test((e.target as Element)?.tagName)
       )
         return
+      if (editing) {
+        if (e.key === 'Escape' && tool === 'select') {
+          clearDrag()
+          setTool('pan')
+        }
+        return
+      }
       if ((e.ctrlKey || e.metaKey) && ['z', 'y'].includes(e.key.toLowerCase())) {
         e.preventDefault()
         if (!e.repeat) undo(e.shiftKey || e.key.toLowerCase() === 'y')
@@ -524,12 +567,16 @@ export function Reader(props: Props) {
         return
       }
       const bands = detect(canvas, area)
-      const draft =
-        redraw !== undefined
-          ? { ...b.regions[redraw], page: b.page, rect: area, bands: [] }
-          : region(b.page, area, '구간 ' + (b.regions.length + 1), Math.max(1, bands.length))
-      if (redraw === undefined) draft.bands = bands
-      open({ name: 'region', index: redraw ?? -1, draft, bands, preview: selectPreview(area) })
+      const draft = editing
+        ? { ...editing, page: b.page, rect: area, bands: [] }
+        : { ...region(b.page, area, '구간 ' + (b.regions.length + 1), Math.max(1, bands.length)), bands }
+      open({
+        name: 'region',
+        index: editing ? editingIndex : -1,
+        draft,
+        bands,
+        preview: selectPreview(area),
+      })
       setTool('pan')
     } else if (['check', 'pen', 'eraser', 'highlight'].includes(d.action)) {
       if (d.items !== inks) commit(d.items)
@@ -538,7 +585,7 @@ export function Reader(props: Props) {
         v.pin!.x = p[0]
       })
     } else if (d.action === 'pan') {
-      if (tool === 'pan' && tap && e.button === 0 && here?.mode === 4 && inside(p, here.rect))
+      if (!editing && tool === 'pan' && tap && e.button === 0 && here?.mode === 4 && inside(p, here.rect))
         edit((v) => (v.regions[v.index].cursor = locate(here, p[1])))
     } else if ((d.action === 'bookmark' && tap) || d.action === 'stitch') {
       const inGrid = here && inside(p, here.rect)
@@ -618,7 +665,7 @@ export function Reader(props: Props) {
               onClick={() => edit((d) => (d.contrast = !d.contrast))}
             />
           )}
-          {b.pin && (
+          {!editing && b.pin && (
             <Icon
               label="책갈피 관리"
               icon={BookmarkCheck}
@@ -629,7 +676,7 @@ export function Reader(props: Props) {
               aria-pressed={!!guide}
             />
           )}
-          {b.reference && (
+          {!editing && b.reference && (
             <Icon
               label="참고 창"
               icon={PanelRightOpen}
@@ -637,36 +684,51 @@ export function Reader(props: Props) {
               onClick={() => edit((d) => (d.reference!.expanded = !d.reference!.expanded))}
             />
           )}
-          <button
-            className="focusBtn"
-            aria-pressed={focus}
-            aria-label={focus ? '원문 보기' : '집중 모드'}
-            onClick={() => {
-              if (!r && !b.pin) {
-                notice('먼저 구간을 지정하거나 책갈피 도구로 읽을 줄을 표시하세요.')
-                return
-              }
-              const view = scroll.current
-              if (!focus && view) {
-                beforeFocus.current = { page: b.page, left: view.scrollLeft, top: view.scrollTop }
-              }
-              edit((d) => {
-                d.focus = !focus
-                d.page = r?.page ?? b.pin!.page
-              })
-              setTool('pan')
-            }}
-          >
-            {focus ? <Minimize2 /> : <Maximize2 />}
-            <span>{focus ? '원문 보기' : '집중 모드'}</span>
-          </button>
+          {editing ? (
+            <button
+              className="focusBtn"
+              aria-label="편집 구간으로 이동"
+              title="편집 구간으로 이동"
+              onClick={() => {
+                pageTo(editing.page)
+                locateAgain((n) => n + 1)
+              }}
+            >
+              <Target />
+              <span>구간 위치</span>
+            </button>
+          ) : (
+            <button
+              className="focusBtn"
+              aria-pressed={focus}
+              aria-label={focus ? '원문 보기' : '집중 모드'}
+              onClick={() => {
+                if (!r && !b.pin) {
+                  notice('먼저 구간을 지정하거나 책갈피 도구로 읽을 줄을 표시하세요.')
+                  return
+                }
+                const view = scroll.current
+                if (!focus && view) {
+                  beforeFocus.current = { page: b.page, left: view.scrollLeft, top: view.scrollTop }
+                }
+                edit((d) => {
+                  d.focus = !focus
+                  d.page = r?.page ?? b.pin!.page
+                })
+                setTool('pan')
+              }}
+            >
+              {focus ? <Minimize2 /> : <Maximize2 />}
+              <span>{focus ? '원문 보기' : '집중 모드'}</span>
+            </button>
+          )}
         </div>
       </div>
       <div className="desk" inert={props.locked}>
         <div className="paperScroll" ref={scroll}>
           <div
             className={'centering ' + (focus ? 'focused' : '')}
-            style={{ minWidth: width * clip[2] + (mobile ? 16 : 105) }}
+            style={{ minWidth: width * clip[2] + (mobile ? 16 : editing ? 24 : 105) }}
           >
             <div className="crop" style={{ width: width * clip[2], height: height * clip[3] }}>
               {canvas && (
@@ -688,7 +750,10 @@ export function Reader(props: Props) {
                 >
                   <Surface image={canvas} />
                   <Marks ratio={ratio} items={preview || inks} />
-                  {here && (
+                  {editing && editing.page === b.page && (
+                    <div className="editingBand" style={rect(editing.rect)} />
+                  )}
+                  {!editing && here && (
                     <div className="rowBand" style={rect(readingBand(here))} data-testid="active-row" />
                   )}
                   {guide && (
@@ -728,35 +793,37 @@ export function Reader(props: Props) {
           </div>
         </div>
         {!canvas && <div className="loading">{error || '도안을 여는 중…'}</div>}
-        <div className="toolbox">
-          {(Object.keys(tools) as ToolbarTool[]).map((t) => (
-            <Icon
-              key={t}
-              icon={tools[t][1]}
-              label={tools[t][0]}
-              className={t === 'highlight' ? 'split' : ''}
-              aria-pressed={tool === t || (t === 'stitch' && b.stitch)}
-              onClick={() => choose(t)}
-            />
-          ))}
-          {(hist.undo.length > 0 || hist.redo.length > 0) && (
-            <>
+        {!editing && (
+          <div className="toolbox">
+            {(Object.keys(tools) as ToolbarTool[]).map((t) => (
               <Icon
-                label="필기 취소"
-                className="split"
-                icon={Undo2}
-                onClick={() => undo()}
-                disabled={!hist.undo.length}
+                key={t}
+                icon={tools[t][1]}
+                label={tools[t][0]}
+                className={t === 'highlight' ? 'split' : ''}
+                aria-pressed={tool === t || (t === 'stitch' && b.stitch)}
+                onClick={() => choose(t)}
               />
-              <Icon
-                label="필기 다시 실행"
-                icon={Redo2}
-                onClick={() => undo(true)}
-                disabled={!hist.redo.length}
-              />
-            </>
-          )}
-        </div>
+            ))}
+            {(hist.undo.length > 0 || hist.redo.length > 0) && (
+              <>
+                <Icon
+                  label="필기 취소"
+                  className="split"
+                  icon={Undo2}
+                  onClick={() => undo()}
+                  disabled={!hist.undo.length}
+                />
+                <Icon
+                  label="필기 다시 실행"
+                  icon={Redo2}
+                  onClick={() => undo(true)}
+                  disabled={!hist.redo.length}
+                />
+              </>
+            )}
+          </div>
+        )}
         {drawing && (
           <div className="palette row">
             {tool !== 'eraser' &&
@@ -833,7 +900,7 @@ export function Reader(props: Props) {
             ))}
           </div>
         )}
-        {b.reference?.expanded && <Reference {...props} />}
+        {!editing && b.reference?.expanded && <Reference {...props} />}
       </div>
     </section>
   )

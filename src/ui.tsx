@@ -53,6 +53,7 @@ export function Modal({
   wide?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const backdropPress = useRef(false)
   useEffect(() => {
     const d = ref.current!
     d.showModal()
@@ -68,8 +69,16 @@ export function Modal({
         e.preventDefault()
         close()
       }}
+      onPointerDownCapture={(e) => {
+        backdropPress.current = e.target === e.currentTarget
+      }}
+      onPointerCancel={() => {
+        backdropPress.current = false
+      }}
       onClick={(e) => {
-        if (e.currentTarget === e.target) close()
+        // A drag from a field onto the backdrop also dispatches a click to the dialog.
+        if (backdropPress.current && e.currentTarget === e.target) close()
+        backdropPress.current = false
       }}
     >
       <div className="modal">

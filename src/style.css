@@ -356,11 +356,12 @@ main {
 main.panelLeft {
   grid-template-columns: var(--panel-width) minmax(0, 1fr);
 }
-main.panelLeft .progressPane {
+main.panelLeft :is(.progressPane, .regionEditor) {
   grid-column: 1;
   grid-row: 1;
 }
 .workspace,
+.regionEditor,
 .meter,
 .textDesk {
   border: 1px solid #e1dfd7;
@@ -1399,14 +1400,6 @@ form,
 .advancedToggle[aria-expanded='true'] svg {
   transform: rotate(180deg);
 }
-.regionFooter {
-  position: sticky;
-  bottom: 0;
-  background: white;
-  padding: 10px 0;
-  gap: 12px;
-  margin-bottom: -9px;
-}
 .regionFooter button {
   flex: 1;
   min-height: 46px;
@@ -2039,5 +2032,160 @@ footer .primary {
   }
   header .logButton.timing {
     font-size: 12px;
+  }
+}
+
+/* Keep the pattern usable next to the draft, including during range selection. */
+main.editing {
+  --panel-width: clamp(355px, 31vw, 432px);
+}
+.editingStatus {
+  padding: 6px 10px;
+  border-radius: 8px;
+  color: var(--green);
+  background: var(--mint);
+  font-size: 13px;
+  font-weight: 650;
+}
+.editing .centering {
+  padding: 18px 12px;
+}
+.editingBand {
+  border: 2px solid var(--accent);
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px #fff9;
+  background: #ff955514;
+}
+.regionEditor.modal {
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+.editorHeading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px 10px 18px;
+  min-height: 58px;
+  border-bottom: 1px solid var(--edge);
+}
+.editorHeading h2 {
+  font-size: 18px;
+  outline: none;
+}
+.editorHeading .link {
+  font-size: 13px;
+}
+.foldEditor {
+  display: none;
+}
+.editorFields {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 18px;
+  gap: 14px;
+}
+.editorFields > * {
+  flex: none;
+}
+.editorFields .regionHeading {
+  gap: 10px;
+}
+.editorFields .preview img {
+  max-height: 100px;
+}
+.editorFields .rule .fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.editorFields .typeChoice button {
+  padding-inline: 8px;
+}
+.editorFields .advancedToggle small {
+  font-size: 11px;
+}
+.editorFields .stitchSetup .fields {
+  gap: 6px;
+}
+.editorFields .stitchSetup .fields :is(input, select) {
+  padding-inline: 6px;
+}
+.regionEditor > .danger {
+  padding: 6px 16px;
+  font-size: 13px;
+}
+.regionEditor .regionFooter {
+  border-top: 1px solid var(--edge);
+  padding: 12px 18px;
+  gap: 12px;
+  flex: none;
+}
+@media (max-width: 885px) {
+  .editing .regionEditor {
+    flex: 0 0 min(52%, 490px);
+    border-radius: 0;
+    border-width: 1px 0 0;
+  }
+  .editorHeading {
+    min-height: 44px;
+    padding: 4px 12px 4px 16px;
+  }
+  .editorHeading h2 {
+    font-size: 16px;
+  }
+  .editorFields {
+    padding: 12px 16px;
+    gap: 11px;
+  }
+  .regionEditor .regionFooter {
+    padding: 8px 16px calc(8px + env(safe-area-inset-bottom));
+  }
+  .foldEditor {
+    display: flex;
+    gap: 4px;
+    font-size: 13px;
+    min-height: 36px;
+    color: var(--green);
+  }
+  .regionEditor.compact {
+    flex-basis: auto;
+  }
+  .regionEditor.compact > :not(.editorHeading) {
+    display: none;
+  }
+  .regionEditor.compact .foldEditor svg {
+    transform: rotate(180deg);
+  }
+  .editing .centering {
+    padding: 10px 8px;
+  }
+  .editing .floatHint {
+    left: 50%;
+    transform: translateX(-50%);
+    top: 5px;
+  }
+  .editorFields .preview img {
+    max-height: 60px;
+  }
+}
+@media (max-width: 370px) {
+  .editorFields .spread > small {
+    font-size: 11px;
+  }
+  .editorFields .repeatStepper .ico {
+    width: 31px;
+  }
+  .editorFields .repeatBox > .spread {
+    padding-inline: 7px;
+  }
+  .editingStatus {
+    display: none;
   }
 }
