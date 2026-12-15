@@ -20,6 +20,7 @@ import {
   FolderOpen,
   HardDrive,
   ImagePlus,
+  MessageSquareText,
   PanelLeft,
   PanelRight,
   Pencil,
@@ -64,6 +65,7 @@ import { Reader, type Tool } from './Reader'
 import { LibraryDialog } from './LibraryDialog'
 import { SettingsDialog } from './SettingsDialog'
 import { Support } from './Support'
+import { FeedbackDialog, feedbackEnabled } from './Feedback'
 import { useDriveSync, type Connection } from './useDriveSync'
 import { ScreenTools } from './ScreenTools'
 import { inspect, inspectFile } from './render'
@@ -595,6 +597,8 @@ function App({ initial }: { initial: Book }) {
             }}
           />
         )
+      case 'feedback':
+        return <FeedbackDialog close={() => open({ name: 'settings' })} />
       case 'settings':
         return (
           <SettingsDialog
@@ -674,6 +678,15 @@ function App({ initial }: { initial: Book }) {
             <button className="settingsHelp" onClick={() => open({ name: 'help' })}>
               <CircleHelp size={18} /> {tr('단갈피 사용법')} <ChevronRight size={16} />
             </button>
+            {feedbackEnabled && (
+              <button
+                className="settingsHelp"
+                aria-haspopup="dialog"
+                onClick={() => open({ name: 'feedback' })}
+              >
+                <MessageSquareText size={18} /> {tr('의견 보내기')} <ChevronRight size={16} />
+              </button>
+            )}
             <Support />
             <a className="link" href="./privacy.html" target="_blank" rel="noopener">
               {tr('개인정보 처리 안내')}

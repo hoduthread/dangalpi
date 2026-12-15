@@ -112,6 +112,20 @@ const copy: Record<string, Record<Exclude<ReturnType<typeof language>, 'ko'>, st
       '可在连接页面断开或在 [Google 账号关联管理] 中撤销权限。文件仍会保留。请在云端硬盘中删除云端副本，在图解管理中删除本机副本。多个记录可能共用一份原件。',
     es: 'Desconecta en la pantalla de conexión o revoca el acceso en las [conexiones de tu cuenta de Google]. Los archivos permanecen. Elimina las copias de Drive en Mi unidad y las locales en Gestionar patrón. Varios registros pueden compartir un original.',
   },
+  feedbackInfo: {
+    en: 'When you send feedback, Web3Forms delivers the category, message and optional reply email to the Dangalpi developer for review and response. Pattern files, work logs and Google account details are not attached automatically. Please leave out pattern text and sensitive information.',
+    ja: '送信すると、選択した種類、内容、任意の返信先メールアドレスがWeb3Formsを通じて開発者に届き、確認と返信に使われます。編み図ファイル、作業記録、Googleアカウント情報は自動添付されません。編み図の原文や機密情報は入力しないでください。',
+    'zh-Hans':
+      '提交后，Web3Forms 会将反馈类型、内容及选填的回复邮箱发送给开发者，以便查看和回复。图解文件、编织记录和 Google 账号信息不会自动附加。请勿填写图解原文或敏感信息。',
+    es: 'Cuando envías comentarios, Web3Forms entrega la categoría, el mensaje y el correo opcional al equipo de Dangalpi para su revisión y respuesta. No se adjuntan automáticamente archivos de patrones, registros de trabajo ni datos de Google. Evita incluir texto de patrones o datos sensibles.',
+  },
+  feedbackStorage: {
+    en: 'Web3Forms stores submissions for up to 3 years and may process IP and email addresses to prevent spam. Notification emails include your IP address and are stored separately by the developer. See the [Web3Forms privacy policy].',
+    ja: 'Web3Formsは送信内容を最長3年間保管し、迷惑メール対策のためIPアドレスやメールアドレスを処理することがあります。通知メールにはIPアドレスが含まれ、開発者が別に保管します。詳細は[Web3Formsのプライバシーポリシー]をご覧ください。',
+    'zh-Hans':
+      'Web3Forms 最多保存反馈 3 年，并可能处理 IP 地址和邮箱地址以防范垃圾邮件。开发者收到的通知邮件包含 IP 地址，并单独保存。请参阅 [Web3Forms 隐私政策]。',
+    es: 'Web3Forms guarda los envíos hasta 3 años y puede procesar direcciones IP y de correo para evitar el spam. Los avisos por correo incluyen tu dirección IP y se guardan por separado. Consulta la [política de privacidad de Web3Forms].',
+  },
   services: {
     en: 'External services and contact',
     ja: '外部サービスとお問い合わせ',

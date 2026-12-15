@@ -1,5 +1,44 @@
 // Korean UI strings mapped to English, Japanese, Simplified Chinese and Spanish.
 export const messages: Record<string, readonly [string, string, string, string]> = {
+  '의견 보내기': ['Send feedback', 'フィードバックを送る', '发送反馈', 'Enviar comentarios'],
+  '의견 종류': ['Feedback type', '種類', '反馈类型', 'Tipo de comentario'],
+  '사용 중 불편': ['Hard to use', '使いにくい点', '使用不便', 'Dificultad de uso'],
+  '오류 신고': ['Report a bug', '不具合の報告', '报告错误', 'Reportar un error'],
+  '기능 제안': ['Suggest a feature', '機能の提案', '功能建议', 'Sugerir una función'],
+  기타: ['Other', 'その他', '其他', 'Otro'],
+  '의견 내용': ['Your feedback', 'ご意見', '反馈内容', 'Tu comentario'],
+  '어떤 점이 불편했거나 도움이 됐나요?': [
+    'What got in your way or helped you knit?',
+    '使いにくかった点や役に立ったことを教えてください。',
+    '哪些地方不方便，或者对你有帮助？',
+    '¿Qué te resultó difícil o te ayudó a tejer?',
+  ],
+  '답변받을 이메일 (선택)': [
+    'Email for a reply (optional)',
+    '返信先メールアドレス（任意）',
+    '回复邮箱（选填）',
+    'Correo para recibir respuesta (opcional)',
+  ],
+  'Web3Forms는 의견을 최대 3년 보관해요. 개발자에게 의견과 IP 주소가 전달되며 도안과 작업 기록은 첨부되지 않아요.':
+    [
+      'Web3Forms stores feedback for up to 3 years and sends it with your IP address to the developer. No pattern or work log is attached.',
+      'Web3Formsはご意見を最長3年間保管し、IPアドレスとともに開発者に届けます。編み図や作業記録は添付されません。',
+      'Web3Forms 最多保存反馈 3 年，并将反馈及 IP 地址发送给开发者。不会附加图解或编织记录。',
+      'Web3Forms guarda los comentarios hasta 3 años y los envía con tu dirección IP al equipo de desarrollo. No se adjuntan patrones ni registros de trabajo.',
+    ],
+  '보내는 중…': ['Sending…', '送信中…', '发送中…', 'Enviando…'],
+  '전송을 확인하지 못했어요. 내용을 복사해 두거나 잠시 후 다시 시도해 주세요.': [
+    'We couldn’t confirm delivery. Copy your message or try again later.',
+    '送信を確認できませんでした。内容をコピーするか、しばらくしてからもう一度お試しください。',
+    '暂时无法确认是否发送成功。请先复制内容或稍后再试。',
+    'No se pudo confirmar el envío. Copia tu mensaje o inténtalo de nuevo más tarde.',
+  ],
+  '의견을 보냈어요. 고마워요!': [
+    'Feedback sent. Thank you!',
+    '送信しました。ありがとうございます！',
+    '反馈已发送，谢谢！',
+    '¡Gracias! Se ha enviado tu comentario.',
+  ],
   '메모 바깥의 연결할 곳을 누르세요.': [
     'Choose a point outside the note.',
     '付箋の外側の位置をタップしてください。',

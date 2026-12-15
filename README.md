@@ -32,6 +32,12 @@ Google Drive API를 사용하는 웹 OAuth 클라이언트의 공개 ID를 GitHu
 
 Google 로그인에 승인된 JavaScript 원본은 `https://dangalpi.com`과 기존 `https://hoduthread.github.io`다. [소개](https://dangalpi.com/about.html)와 [개인정보 안내](https://dangalpi.com/privacy.html)를 제공한다. Drive 권한은 `drive.file` 하나다. Drive API는 무료 Standard 등급으로 유지한다. Google 인증 플랫폼의 대상은 외부, 게시 상태는 프로덕션이다. 홈페이지 소유권 확인을 유지하려면 Search Console에서 발급한 `public/google*.html` 파일을 계속 배포한다.
 
+### 의견 보내기
+
+GitHub Actions 저장소 변수 `WEB3FORMS_ACCESS_KEY`에 Web3Forms의 공개용 Form Access Key를 지정하고 Pages를 배포한다. 로컬 빌드는 `VITE_WEB3FORMS_ACCESS_KEY`를 사용한다. 이 값은 브라우저에 공개되므로 계정 인증 정보나 비밀 키를 넣지 않는다. 공개용 폼 ID가 없으면 메뉴를 숨긴다.
+
+**설정 및 백업 → 의견 보내기**에서 분류와 본문, 선택한 경우에만 회신용 이메일을 보낸다. 전송 버튼을 누를 때만 Web3Forms에 요청한다. 실패 시 입력을 유지하고 자동으로 재전송하지 않는다. 테스트는 실제 전송을 가로채며 설정된 폼 ID가 있을 때 오류와 재시도를 함께 검사한다.
+
 ### 선택 후원 링크
 
 GitHub Actions의 저장소 변수 `BUYMEACOFFEE_URL`에 Buy Me a Coffee 공개 프로필 주소(`https://buymeacoffee.com/dangalpi`)를 넣고 Pages 워크플로를 실행한다. 로컬 개발에서는 `VITE_BUYMEACOFFEE_URL`을 사용한다. 주소가 없거나 형식이 잘못되면 후원 메뉴가 숨겨진다.

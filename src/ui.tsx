@@ -19,6 +19,7 @@ export type Dialog =
         | 'pattern'
         | 'size'
         | 'fonts'
+        | 'feedback'
         | 'legacy'
         | 'manage'
         | 'jump'
