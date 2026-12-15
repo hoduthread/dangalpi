@@ -34,7 +34,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { RegionEditor, TextEditor } from './Editors'
-import { GaugeDialog } from './GaugeControls'
+import { ToolDialog } from './KnittingTools'
 import { PatternSizeDialog, SizeLabel } from './PatternSizeDialog'
 import { FontPicker } from './FontPicker'
 import { fontLabel, getFont, fontStyle } from './fonts'
@@ -109,7 +109,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
   const [choice, setChoice] = useState(getLanguageChoice)
   useEffect(() => {
     document.documentElement.lang = language()
-    document.title = tr('단갈피 · 도안 작업실')
+    document.title = tr('단갈피 · 무료 뜨개 도안 리더와 뜨개 계산기')
   }, [choice])
   const [b, set] = useState(initial),
     latest = useRef(b)
@@ -788,9 +788,9 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             }}
           />
         )
-      case 'gauge':
+      case 'tools':
         return (
-          <GaugeDialog
+          <ToolDialog
             initial={b.gauge}
             close={close}
             save={(gauge) => {
@@ -816,11 +816,17 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
                 <ChevronRight />
               </button>
             )}
-            <button className="menuItem" onClick={() => open({ name: 'gauge' })}>
-              <Ruler />
-              {tr('게이지 계산기')}
-              <ChevronRight />
-            </button>
+            {b.gauge && (
+              <small className="workGauge">
+                {tr('작품 게이지')} · 10 cm ·{' '}
+                {[
+                  b.gauge.stitches && +((b.gauge.stitches * 10) / b.gauge.widthCm).toFixed(2) + tr('코'),
+                  b.gauge.rows && +((b.gauge.rows * 10) / b.gauge.heightCm).toFixed(2) + tr('단'),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </small>
+            )}
             {p &&
               b.pieces.map((part, i) => (
                 <button
@@ -1179,7 +1185,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             </p>
             <p>
               {tr(
-                '도안 이름 → 게이지 계산기에서 작품의 게이지를 저장하세요. 길이 도달 구간에 10cm당 단수를 직접 적어도 돼요. 밑단부터 30cm가 목표이고 이미 12cm를 떴다면 시작 길이에 12를 적으세요. 남은 18cm를 기준으로 계산해요.',
+                '뜨개 도구 → 게이지 계산기에서 작품의 게이지를 저장하세요. 길이 도달 구간에 10cm당 단수를 직접 적어도 돼요. 밑단부터 30cm가 목표이고 이미 12cm를 떴다면 시작 길이에 12를 적으세요. 남은 18cm를 기준으로 계산해요.',
               )}
             </p>
             <p>
@@ -1384,6 +1390,16 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
                 settings={(section) => open({ name: 'settings', section })}
               />
               <LogButton b={b} open={() => open({ name: 'log' })} />
+              <button
+                className="ico toolsButton"
+                title={tr('뜨개 도구')}
+                aria-label={tr('뜨개 도구')}
+                aria-haspopup="dialog"
+                onClick={() => open({ name: 'tools' })}
+              >
+                <Ruler size={20} />
+                <span>{tr('뜨개 도구')}</span>
+              </button>
             </>
           )}
           <button

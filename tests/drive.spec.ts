@@ -492,11 +492,11 @@ test('automatic image progress leaves checkpoints untouched, recovers after fail
 test('Continue carries a measured gauge and starting length to a second device', async ({ browser }) => {
   const { device, open, btn } = fakeDrive(browser)
   const a = await device()
-  await btn(a, '도안 관리').click()
+  await btn(a, '뜨개 도구').click()
   await btn(a, '게이지 계산기').click()
   await a.getByLabel('세로 단수').fill('14')
   await a.getByLabel('잰 길이 (cm)').fill('5')
-  await btn(a, '저장').click()
+  await btn(a, '현재 작품에 적용').click()
   await btn(a, '차트').click()
   await btn(a, '길이 도달').click()
   await a.getByLabel('목표 길이 (cm)').fill('30')

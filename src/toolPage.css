@@ -1,0 +1,80 @@
+.toolPage {
+  background: #f8f7f3;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.toolPageWrap {
+  max-width: 560px;
+  margin: auto;
+  padding: clamp(20px, 5vh, 60px) 16px 42px;
+}
+.toolPage a {
+  color: var(--green);
+  text-decoration: none;
+}
+.toolPage a:hover {
+  text-decoration: underline;
+}
+.toolPage .toolHome {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.toolPage h1 {
+  margin: 26px 0 10px;
+  font-size: clamp(25px, 6vw, 32px);
+  letter-spacing: -0.04em;
+}
+.toolPage p {
+  color: #666359;
+  line-height: 1.65;
+}
+.toolPage nav,
+.toolPage footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  align-items: center;
+  margin: 18px 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+.toolPage nav a {
+  padding: 9px 7px;
+  border-radius: 9px;
+}
+.toolPage nav a[aria-current] {
+  background: #fae7db;
+  color: #a33819;
+}
+.toolPage #calculator {
+  border-radius: 20px;
+  border: 1px solid var(--edge);
+  background: white;
+  box-shadow: 0 5px 22px #54442209;
+  padding: clamp(15px, 4vw, 26px);
+}
+.toolPage section {
+  margin: 24px 4px;
+}
+.toolPage h2 {
+  font-size: 17px;
+  margin-bottom: 6px;
+}
+.toolPage footer {
+  justify-content: space-between;
+  border-top: 1px solid var(--edge);
+  padding-top: 19px;
+}
+@media (max-width: 450px) {
+  .toolPage nav {
+    gap: 4px;
+    font-size: 13px;
+  }
+  .toolPage nav a {
+    padding-inline: 4px;
+  }
+}

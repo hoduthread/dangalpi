@@ -2087,7 +2087,7 @@ test('quick repeats on the actual two shoulder instructions, restore the 9th pai
   await p.keyboard.press('Space')
   await expect(button(p, '완료됨')).toBeVisible()
   await button(p, '작업 로그').click()
-  await p.locator('.logEntry').filter({ hasText: '16단 완료' }).click()
+  await p.locator('.logEntry').filter({ has: p.locator('.logBody b', { hasText: /^16단 완료/ }) }).click()
   await button(p, '이 시점으로 복원').click()
   await expect(p.locator('.sideLabel')).toContainText('66코 → 68코')
   await expect(button(p, '반복 9 / 9회')).toBeVisible()

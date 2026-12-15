@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>뜨개 게이지 계산기 · 단갈피</title>
+    <meta
+      name="description"
+      content="뜨개 게이지로 목표 너비에 필요한 코 수와 목표 길이에 필요한 단수를 계산해 보세요. 10cm보다 작은 스와치도 실제로 잰 크기를 입력할 수 있어요."
+    />
+    <link rel="canonical" href="https://dangalpi.com/tools/gauge/" />
+    <link rel="icon" href="../../icon.svg" />
+  </head>
+  <body class="toolPage">
+    <div class="toolPageWrap">
+      <a class="toolHome" href="../../"><img src="../../icon.svg" width="34" height="34" alt="" />단갈피</a>
+      <h1>게이지 계산기</h1>
+      <p data-intro>
+        뜨개 게이지로 목표 너비에 필요한 코 수와 목표 길이에 필요한 단수를 계산해 보세요. 10cm보다 작은
+        스와치도 실제로 잰 크기를 입력할 수 있어요.
+      </p>
+      <nav aria-label="뜨개 도구">
+        <a href="../gauge/" aria-current="page">게이지 계산기</a>
+        <a href="../shaping/">코 늘림·줄임 계산기</a>
+        <a href="../units/">단위 변환기</a>
+      </nav>
+      <div id="calculator" class="modal" data-tool="gauge">
+        <noscript>계산하려면 브라우저에서 JavaScript를 켜 주세요.</noscript>
+      </div>
+      <section>
+        <h2>계산 예시</h2>
+        <p>
+          5cm에 11코, 14단이라면 10cm 기준으로는 22코, 28단이에요. 너비 45cm에는 99코, 길이 18.5cm에는
+          올림해서 52단이 필요해요.
+        </p>
+      </section>
+      <footer><a href="../../">도안 작업실 열기</a><a href="../../about.html">단갈피 소개</a></footer>
+    </div>
+    <script type="module" src="/src/toolPage.tsx"></script>
+  </body>
+</html>

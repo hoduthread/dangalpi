@@ -19,7 +19,7 @@ export type Dialog =
         | 'rename'
         | 'measure'
         | 'pattern'
-        | 'gauge'
+        | 'tools'
         | 'size'
         | 'fonts'
         | 'feedback'

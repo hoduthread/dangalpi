@@ -1,3 +1,15 @@
+.welcomeTools {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.welcomeTools a {
+  color: var(--green);
+  font-weight: 650;
+  padding: 6px;
+  text-underline-offset: 4px;
+}
 .modal:has(.welcome) {
   text-align: center;
   gap: 0;

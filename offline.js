@@ -40,7 +40,8 @@ self.addEventListener('fetch', (e) => {
   let url = e.request.url
   if (e.request.mode === 'navigate') {
     const path = url.split('?')[0].slice(self.registration.scope.length)
-    url = new URL(assets.includes(path) ? path : 'index.html', self.registration.scope).href
+    const page = path.endsWith('/') ? path + 'index.html' : path
+    url = new URL(assets.includes(page) ? page : 'index.html', self.registration.scope).href
   }
   // Module requests carry Origin while precache GETs may not. Only match our
   // own immutable list of public files, never arbitrary pages or user data.

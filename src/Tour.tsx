@@ -31,6 +31,10 @@ export function Welcome({ close, practice, add }: Actions & { practice: () => vo
         <button className="soft" onClick={add}>
           <FolderOpen /> {tr('내 도안 불러오기')}
         </button>
+        <div className="welcomeTools">
+          <a href="./tools/gauge/">{tr('뜨개 도구')}</a>
+          <a href="./about.html">{tr('단갈피 소개')}</a>
+        </div>
         <button className="welcomeSkip" onClick={close}>
           {tr('다음부터 표시하지 않기')}
         </button>

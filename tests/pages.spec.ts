@@ -44,7 +44,7 @@ test('dangalpi reuses both previous Pages paths and reopens offline', async ({ p
       if (r.url().startsWith('http') && !r.url().startsWith(base)) stray.push(r.url())
     })
     await page.goto(base)
-    await expect(page).toHaveTitle('단갈피 · 도안 작업실')
+    await expect(page).toHaveTitle('단갈피 · 무료 뜨개 도안 리더와 뜨개 계산기')
     await expect(page.locator('.brand')).toContainText('단갈피')
     const manifest = await page.request.get(base + 'manifest.webmanifest')
     expect((await manifest.json()).short_name).toBe('단갈피')

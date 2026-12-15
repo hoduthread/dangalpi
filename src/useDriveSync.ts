@@ -154,6 +154,8 @@ export class FolderSync {
     private update: () => void,
   ) {
     this.options = read(folder)
+    // Show pending on the first render after reconnect, before start() runs.
+    for (const id of Object.keys(this.options.links)) if (this.enabled(id)) this.queued.set(id, undefined)
   }
   get settings() {
     return this.options.settings
@@ -177,7 +179,6 @@ export class FolderSync {
   }
   start() {
     this.active = true
-    for (const id of Object.keys(this.options.links)) if (this.enabled(id)) this.queued.set(id, undefined)
     const resume = () => {
       if (!document.hidden) this.retry()
     }

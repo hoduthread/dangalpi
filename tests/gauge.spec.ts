@@ -3,7 +3,7 @@ import { openWorkspace } from './openWorkspace'
 const btn = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const field = (p: Page, name: string) => p.getByLabel(name, { exact: true })
 async function calculator(p: Page) {
-  await btn(p, '도안 관리').click()
+  await btn(p, '뜨개 도구').click()
   await btn(p, '게이지 계산기').click()
 }
 test('swatch and section gauge work on a phone, survive a backup and never finish a section', async ({
@@ -16,13 +16,13 @@ test('swatch and section gauge work on a phone, survive a backup and never finis
   await field(p, '세로 단수').fill('14')
   await field(p, '잰 너비 (cm)').fill('5')
   await field(p, '잰 길이 (cm)').fill('0')
-  await expect(btn(p, '저장')).toBeDisabled()
+  await expect(btn(p, '현재 작품에 적용')).toBeDisabled()
   await field(p, '잰 길이 (cm)').fill('5')
   await expect(p.locator('div.gaugeResult strong')).toHaveText('22코 · 28단')
   await field(p, '목표 너비 (cm)').fill('45')
   await field(p, '목표 길이 (cm)').fill('18,5')
   await expect(p.locator('output.gaugeResult strong')).toHaveText(['99코', '52단'])
-  await btn(p, '저장').click()
+  await btn(p, '현재 작품에 적용').click()
   await btn(p, '차트').click()
   await btn(p, '길이 도달').click()
   const target = field(p, '목표 길이 (cm)'),
@@ -80,7 +80,7 @@ test('a length section can opt out, inherit a revised swatch or use a local rate
   await expect(progress).toHaveCount(0)
   await calculator(p)
   await field(p, '세로 단수').fill('26')
-  await btn(p, '저장').click()
+  await btn(p, '현재 작품에 적용').click()
   await expect(progress).toContainText('약 41단 남음')
   await btn(p, '목표 20cm').click()
   await field(p, '10cm당 단수').fill('')
