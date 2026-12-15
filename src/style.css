@@ -1371,8 +1371,57 @@ form,
   margin: 0;
   accent-color: var(--accent);
 }
-.stitchSetup .fields {
-  gap: 8px;
+.shaping {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  background: var(--tint);
+  padding: 12px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.shapingLine {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 46px minmax(0, 1fr) 46px;
+  align-items: center;
+  gap: 7px;
+}
+.shapingLine select {
+  grid-column: 3/-1;
+}
+.modal .shaping input {
+  font-weight: 650;
+  text-align: center;
+  font-size: 17px;
+  padding: 6px 3px;
+  appearance: textfield;
+}
+.shaping input::-webkit-inner-spin-button,
+.shaping input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.modal .openingCount {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+.modal .openingCount input {
+  width: 45%;
+  font-size: 16px;
+}
+.shapingPreview {
+  display: grid;
+  gap: 4px;
+  border-block: 1px solid var(--edge);
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+  color: var(--green);
+}
+.shapingPreview span {
+  font-weight: 500;
+  font-size: 13px;
 }
 .stitchResult {
   display: flex;
@@ -1427,12 +1476,6 @@ form,
   }
   .typeChoice button {
     padding: 8px 9px;
-  }
-  .stitchSetup .fields label {
-    font-size: 13px;
-  }
-  .stitchSetup .fields :is(select, input) {
-    padding: 8px;
   }
   .advancedToggle small {
     font-size: 11px;
@@ -2110,12 +2153,6 @@ main.editing {
 }
 .editorFields .advancedToggle small {
   font-size: 11px;
-}
-.editorFields .stitchSetup .fields {
-  gap: 6px;
-}
-.editorFields .stitchSetup .fields :is(input, select) {
-  padding-inline: 6px;
 }
 .regionEditor > .danger {
   padding: 6px 16px;

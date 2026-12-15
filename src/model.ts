@@ -123,7 +123,7 @@ export function removeBookmark(b: Book) {
 export const openEnd = (r: Region) => [3, 4].includes(r.mode)
 export const limit = (r: Region) => r.rows * r.times
 // Earlier versions could encode "every row" as a finite task covering exactly
-// the original section. Only treat that single, full-length stitch rule as simple.
+// the original section. Only that legacy rule should grow when we add repeats.
 export function everyRow(r: Region) {
   const t = r.counters[0]
   return (
@@ -149,6 +149,14 @@ export function finalStitches(r: Region) {
 }
 export const hits = (rule: Pick<Task, 'start' | 'interval' | 'times'>, row: number) =>
   Math.min(rule.times || Infinity, Math.max(0, 1 + Math.floor((row - rule.start) / rule.interval)))
+
+// Repeating the printed lines doesn't restart the shaping schedule.
+export function shapingPreview(r: Region, t: Task) {
+  const end = openEnd(r) ? Infinity : r.first + limit(r) - 1
+  const count = hits(t, end)
+  const rows = Array.from({ length: Math.min(count, 4) }, (_, i) => t.start + i * t.interval)
+  return { rows, more: count > rows.length, total: Number.isFinite(count) ? count : null }
+}
 export const line = (r: Region) =>
   r.mode === 4 ? r.cursor : r.mode === 5 ? r.rows - 1 - (r.done % r.rows) : r.done % r.rows
 export const face = (r: Region) =>

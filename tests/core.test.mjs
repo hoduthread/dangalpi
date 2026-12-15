@@ -19,6 +19,7 @@ import {
   countAt,
   validateRegion,
   everyRow,
+  shapingPreview,
   setRepeats,
   finalStitches,
   stitchesAfterStep,
@@ -76,6 +77,28 @@ test('text guide adds vertical space without moving markers or crossing nearby r
   }
   const chart = region(0, [0.1, 0.1, 0.8, 0.8], 'B', 24, 5)
   assert.deepEqual(readingBand(chart), band(chart))
+})
+test('regular shaping uses the printed first row and counts only scheduled changes', () => {
+  const r = region(0, [0, 0, 1, 1], '진동', 4, 2)
+  r.times = 4
+  r.initial = 34
+  const t = { label: '코늘림', start: 1, interval: 4, times: 0, delta: 2 }
+  r.counters = [t]
+  assert.deepEqual(shapingPreview(r, t), { rows: [1, 5, 9, 13], more: false, total: 4 })
+  assert.equal(finalStitches(r), 42)
+  for (r.done = 0; r.done < 16; r.done++) {
+    assert.equal(status(r).delta, r.done % 4 === 0 ? 2 : 0)
+  }
+  r.first = 11
+  t.start = 14
+  t.delta = -2
+  t.times = 2
+  const longer = setRepeats(r, 8, everyRow(r))
+  assert.deepEqual(shapingPreview(longer, t), { rows: [14, 18], more: false, total: 2 })
+  assert.equal(finalStitches(longer), 30)
+  r.mode = 3
+  t.times = 0
+  assert.deepEqual(shapingPreview(r, t), { rows: [14, 18, 22, 26], more: true, total: null })
 })
 test('two shoulder rows nine times: repeat both lines and count both increases until 70 stitches', () => {
   const b = makeBook('lulu', 'Lulu', 'pdf')

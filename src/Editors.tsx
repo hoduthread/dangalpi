@@ -4,6 +4,8 @@ import {
   band,
   countAt,
   everyRow,
+  shapingPreview,
+  type Task,
   finalStitches,
   setRepeats,
   faces,
@@ -216,67 +218,144 @@ function RepeatSetup({
   )
 }
 
+// The compact form edits one shaping rule. Other reminders keep their order and values.
+function shapingIndex(r: Region) {
+  const first = r.counters.findIndex((t) => t.delta !== 0)
+  return first >= 0 && r.counters.slice(first + 1).some((t) => t.delta !== 0) ? null : first
+}
+
 function StitchSetup({
   r,
   change,
-  enabled,
-  toggle,
+  index,
+  select,
+  valid,
 }: {
   r: Region
   change: EditRegion
-  enabled: boolean
-  toggle: () => void
+  index: number
+  select: (index: number) => void
+  valid: boolean
 }) {
-  const t = r.counters[0]
+  const t = r.counters[index]
   const [direction, setDirection] = useState(t?.delta < 0 ? -1 : 1)
-  const updateDelta = (delta: number, sign: number) => {
-    const label = ['코늘림', '코줄임'].includes(t.label) ? (sign < 0 ? '코줄임' : '코늘림') : t.label
-    change({ counters: [{ ...t, label, delta: sign * delta }] })
+  const removed = useRef<{ task: Task; index: number } | undefined>(undefined)
+  const fields = useRef<HTMLDivElement>(null)
+  function toggle() {
+    if (t) {
+      removed.current = { task: t, index }
+      change({ counters: r.counters.filter((_, i) => i !== index) })
+      select(-1)
+    } else {
+      const task = removed.current?.task ?? {
+        label: '코늘림',
+        interval: 1,
+        start: r.first,
+        times: 0,
+        delta: 1,
+      }
+      const at = removed.current?.index ?? r.counters.length
+      const counters = [...r.counters]
+      counters.splice(at, 0, task)
+      change({ counters })
+      select(at)
+      setDirection(task.delta < 0 ? -1 : 1)
+      requestAnimationFrame(() => fields.current?.scrollIntoView({ block: 'nearest' }))
+    }
   }
+  function update(data: Partial<Task>) {
+    const next = { ...t, ...data }
+    if ((data.start !== undefined || data.interval !== undefined) && everyRow(r)) next.times = 0
+    if (data.delta && ['코늘림', '코줄임'].includes(t.label))
+      next.label = data.delta < 0 ? '코줄임' : '코늘림'
+    change({ counters: r.counters.map((task, i) => (i === index ? next : task)) })
+  }
+  const preview = t && valid ? shapingPreview(r, t) : null
   return (
     <div className="stitchSetup">
       <label>
-        <input
-          type="checkbox"
-          checked={enabled}
-          onChange={() => {
-            setDirection(1)
-            toggle()
-          }}
-        />
-        매 단마다 코 수가 달라져요
+        <input type="checkbox" checked={!!t} onChange={toggle} />코 수가 달라져요
       </label>
-      {enabled && (
-        <>
-          <div className="fields">
-            <NumberField
-              label="시작 코 수"
-              n={r.initial}
-              optional
-              change={(initial) => change({ initial })}
+      {t && (
+        <div className="shaping" ref={fields}>
+          <div className="shapingLine">
+            <input
+              type="number"
+              inputMode="numeric"
+              aria-label="첫 작업 단"
+              min={r.first}
+              value={t.start || ''}
+              onFocus={(e) => e.target.select()}
+              onChange={(e) => update({ start: +e.target.value })}
             />
-            <NumberField
-              label="매 단 (코)"
-              n={Math.abs(t.delta)}
-              change={(v) => updateDelta(Math.abs(v), direction)}
+            <span>단부터</span>
+            <input
+              type="number"
+              inputMode="numeric"
+              aria-label="간격 (단)"
+              min={1}
+              value={t.interval || ''}
+              onFocus={(e) => e.target.select()}
+              onChange={(e) => update({ interval: +e.target.value })}
             />
-            <label>
-              증감
-              <select
-                value={direction}
-                onChange={(e) => {
-                  const next = +e.target.value
-                  setDirection(next)
-                  updateDelta(Math.abs(t.delta), next)
-                }}
-              >
-                <option value={1}>늘림</option>
-                <option value={-1}>줄임</option>
-              </select>
-            </label>
+            <span>단마다</span>
+          </div>
+          <div className="shapingLine">
+            <input
+              type="number"
+              inputMode="numeric"
+              aria-label="한 번에 바뀌는 코 수"
+              min={1}
+              value={Math.abs(t.delta) || ''}
+              onFocus={(e) => e.target.select()}
+              onChange={(e) => update({ delta: direction * Math.abs(+e.target.value) })}
+            />
+            <span>코씩</span>
+            <select
+              aria-label="증감"
+              value={direction}
+              onChange={(e) => {
+                const sign = +e.target.value
+                setDirection(sign)
+                update({ delta: sign * Math.abs(t.delta) })
+              }}
+            >
+              <option value={1}>늘림</option>
+              <option value={-1}>줄임</option>
+            </select>
           </div>
           <small>양쪽에서 1코씩이면 합쳐서 2코로 입력하세요.</small>
-        </>
+          {preview && (
+            <div className="shapingPreview" aria-live="polite">
+              <strong>
+                {preview.rows.map((n) => n + '단').join(' · ')}
+                {preview.more ? ' …' : ''}
+              </strong>
+              <span>
+                {preview.total === null
+                  ? '구간 끝까지 반복'
+                  : '총 ' +
+                    preview.total +
+                    '회 · ' +
+                    Math.abs(t.delta) * preview.total +
+                    '코 ' +
+                    (t.delta > 0 ? '늘림' : '줄임')}
+              </span>
+            </div>
+          )}
+          <label className="openingCount">
+            시작 코 수
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={99999}
+              placeholder="선택"
+              value={r.initial || ''}
+              onChange={(e) => change({ initial: +e.target.value })}
+            />
+          </label>
+        </div>
       )}
     </div>
   )
@@ -328,23 +407,24 @@ export function RegionEditor({
     set((prev) => ({ ...prev, page: initial.page, rect: initial.rect, bands: [], cursor: 0 }))
     fold(false)
   }, [initial.rect, initial.page, r.rect])
-  const [perRow, setPerRow] = useState(() => everyRow(initial))
+  const [stitchIndex, setStitchIndex] = useState(() => shapingIndex(initial))
   const change: EditRegion = (data) => set({ ...r, ...data })
   const detected = bands.length ? bands : initial.bands
   const repeatable = [0, 2, 5].includes(r.mode)
   const goal = repeatable ? 0 : r.mode
   const simple = !advanced && !tasks && goal !== 4
-  const linked = simple && perRow
+  const shaping = simple && stitchIndex !== null ? r.counters[stitchIndex] : undefined
+  const otherTasks = r.counters.length - Number(!!shaping)
   const cm = length.trim().replace(',', '.')
   const draft = {
     ...r,
     targetCm: r.mode === 3 && cm ? (/^(?:\d+\.?\d*|\.\d+)$/.test(cm) ? Number(cm) : NaN) : undefined,
   }
   const issue =
-    linked && !r.counters[0].delta ? '한 단에 바뀌는 코 수를 입력하세요.' : validateRegion(draft, completed)
+    shaping && !shaping.delta ? '한 번에 바뀌는 코 수를 입력하세요.' : validateRegion(draft, completed)
   const final = finalStitches(r)
   const toggleAdvanced = () => {
-    setPerRow(everyRow(r))
+    if (advanced) setStitchIndex(shapingIndex(r))
     showAdvanced(!advanced)
   }
   const mode = (v: number) => {
@@ -355,7 +435,6 @@ export function RegionEditor({
       layouts.current.set(goal, { rows, times, bands, cursor, mode: r.mode })
       const cached = layouts.current.get(nextGoal)
       if (cached && (nextGoal !== 0 || (cached.mode === 5) === (v === 5))) {
-        setPerRow(everyRow({ ...r, ...cached }))
         change(cached)
         return
       }
@@ -376,7 +455,6 @@ export function RegionEditor({
               : r.rows,
       bands: lines ? detected : [],
     }
-    setPerRow(everyRow({ ...r, ...layout }))
     change(layout)
   }
   return (
@@ -466,24 +544,17 @@ export function RegionEditor({
               </>
             )}
             {goal === 1 && <FirstFace r={r} change={change} />}
-            {repeatable && <RepeatSetup r={r} change={change} perRow={linked} mode={mode} />}
-            {simple && (perRow || !r.counters.length) && (
+            {repeatable && <RepeatSetup r={r} change={change} perRow={simple && everyRow(r)} mode={mode} />}
+            {simple && stitchIndex !== null && (
               <StitchSetup
                 r={r}
                 change={change}
-                enabled={perRow}
-                toggle={() => {
-                  change({
-                    initial: perRow ? initial.initial : r.initial,
-                    counters: perRow
-                      ? []
-                      : [{ label: '코늘림', interval: 1, start: r.first, times: 0, delta: 1 }],
-                  })
-                  setPerRow(!perRow)
-                }}
+                index={stitchIndex}
+                select={setStitchIndex}
+                valid={!issue}
               />
             )}
-            {simple && !perRow && r.counters.length > 0 && (
+            {simple && otherTasks > 0 && (
               <button className="soft" onClick={toggleAdvanced}>
                 단별 작업 {r.counters.length}개 확인 <ArrowRight size={16} />
               </button>
@@ -502,12 +573,6 @@ export function RegionEditor({
             <ArrowRight size={16} />
             <strong>완성 {final}코</strong>
           </div>
-        )}
-        {!issue && linked && !r.initial && !openEnd(r) && (
-          <p className="info">
-            총 {Math.abs(r.counters[0].delta) * limit(r)}코{' '}
-            {r.counters[0].delta > 0 ? '늘어납니다.' : '줄어듭니다.'}
-          </p>
         )}
         {!tasks && goal !== 4 && (
           <button className="advancedToggle" aria-expanded={advanced} onClick={toggleAdvanced}>
@@ -564,7 +629,11 @@ export function RegionEditor({
                     change={(first) =>
                       change({
                         first,
-                        ...(everyRow(r) ? { counters: [{ ...r.counters[0], start: first }] } : {}),
+                        counters: r.counters.map((t) =>
+                          t.delta && t.start === r.first && (!t.times || everyRow(r))
+                            ? { ...t, start: first }
+                            : t,
+                        ),
                       })
                     }
                   />
