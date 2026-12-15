@@ -30,6 +30,132 @@ function pdf(lines: string[]) {
 }
 const btn = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 
+test('read immediately, count independently, recover the line and carry completed rows into sections', async ({
+  page: p,
+}, info) => {
+  await p.goto('/')
+  const click = (name: string) => btn(p, name).click()
+  await p.getByLabel('도안 파일').setInputFiles({
+    name: 'read.pdf',
+    mimeType: 'application/pdf',
+    buffer: pdf(['Row 1: knit all', 'Row 2: purl all', 'Repeat as needed']),
+  })
+  await click('도안 열기')
+  await expect(btn(p, '1단 완료')).toBeVisible()
+  await expect(btn(p, '한 단 되돌리기')).toBeDisabled()
+  const paper = p.locator('.page canvas'),
+    mark = p.getByTestId('reading-line')
+  await paper.waitFor()
+  const a = (await paper.boundingBox())!,
+    x = a.x + a.width * 0.18,
+    y = a.y + a.height * 0.19
+  await p.mouse.move(x, y)
+  await p.mouse.down()
+  await p.mouse.move(x + 40, y)
+  await p.mouse.move(x, y)
+  await p.mouse.up()
+  await expect(mark).toHaveCount(0)
+  await p.mouse.click(x, y)
+  await expect(mark).toBeVisible()
+  await expect(p.locator('.page .pin')).toHaveCount(0)
+  const pos = () => mark.evaluate((el) => (el as HTMLElement).style.top)
+  const first = await pos()
+  await click('1단 완료')
+  await p.keyboard.press('Space')
+  await expect(p.getByRole('dialog')).toContainText('2단 완료')
+  await p.keyboard.press('Space')
+  await expect(btn(p, '3단 완료')).toBeVisible()
+  expect(await pos()).toBe(first)
+  await click('한 단 되돌리기')
+  await click('현재 단 설정')
+  await p.locator('input[name=value]').fill('7')
+  await click('적용')
+  await click('작업 로그')
+  await expect(p.locator('.todayStats b').first()).toHaveText('1단')
+  await p.locator('.logEntry').filter({ hasText: '2단 완료' }).click()
+  await click('이 시점으로 복원')
+  await expect(btn(p, '3단 완료')).toBeVisible()
+  await click('메모')
+  await p.locator('textarea[name=memo]').fill('나만의 메모')
+  await click('저장')
+  await click('집중 모드')
+  await click('1줄')
+  await expect(mark).toBeVisible()
+  await click('원문 보기')
+  await click('설정 및 백업')
+  await click('백업 및 복원')
+  const download = p.waitForEvent('download')
+  await click('현재 도안 백업')
+  const file = info.outputPath('reading.knit.zip')
+  await (await download).saveAs(file)
+  await p.getByLabel('백업 파일').setInputFiles(file)
+  await expect(p.locator('dialog')).toHaveCount(0)
+  await p.reload()
+  await expect(btn(p, '3단 완료')).toBeVisible()
+  expect(await pos()).toBe(first)
+  await click('메모')
+  await expect(p.locator('textarea[name=memo]')).toHaveValue('나만의 메모')
+  await click('닫기')
+  await click('구간 지정')
+  const b = (await paper.boundingBox())!
+  await p.mouse.move(b.x + 0.08 * b.width, b.y + 0.16 * b.height)
+  await p.mouse.down()
+  await p.mouse.move(b.x + 0.6 * b.width, b.y + 0.25 * b.height, { steps: 4 })
+  await p.mouse.up()
+  await expect(p.locator('.regionEditor')).toContainText('앞서 뜬 2단')
+  await p.getByLabel('줄 수', { exact: true }).fill('2')
+  await click('뜨기 시작')
+  await expect(mark).toHaveCount(0)
+  await expect(btn(p, '1단 완료')).toBeVisible()
+  await expect(p.locator('.rowSummary')).toContainText('전체 3단 / 4단')
+  await click('1단 완료')
+  await click('작업 로그')
+  await expect(p.locator('.todayStats b').first()).toHaveText('3단')
+})
+
+test('tap a line on mobile, move or clear it without disturbing a bookmark', async ({ browser }) => {
+  const p = await browser.newPage({
+    locale: 'ko-KR',
+    hasTouch: true,
+    viewport: { width: 360, height: 780 },
+  })
+  try {
+    await p.goto('http://127.0.0.1:4173/')
+    await p.getByLabel('도안 파일').setInputFiles({
+      name: 'mobile.pdf',
+      mimeType: 'application/pdf',
+      buffer: pdf(['Row 1: knit', 'Row 2: purl', 'Row 3: knit']),
+    })
+    await btn(p, '도안 열기').tap()
+    await expect(p.locator('.bookName b')).toHaveText('mobile')
+    const canvas = p.locator('.page canvas')
+    await canvas.waitFor()
+    const a = (await canvas.boundingBox())!
+    const tap = (y: number) => p.touchscreen.tap(a.x + a.width * 0.25, a.y + a.height * y)
+    const mark = p.getByTestId('reading-line')
+    await tap(0.19)
+    await expect(mark).toBeVisible()
+    const top = (await mark.boundingBox())!.y
+    await tap(0.23)
+    expect((await mark.boundingBox())!.y).toBeGreaterThan(top)
+    await tap(0.23)
+    await expect(mark).toHaveCount(0)
+    await btn(p, '책갈피').tap()
+    await tap(0.27)
+    await tap(0.19)
+    await expect(mark).toBeVisible()
+    await btn(p, '도안 잠금').tap()
+    await btn(p, '1단 완료').tap()
+    await btn(p, '도안 잠금 해제').tap()
+    await btn(p, '줄 표시 지우기').tap()
+    await expect(mark).toHaveCount(0)
+    await expect(p.locator('.page .pin')).toBeVisible()
+    await expect(btn(p, '2단 완료')).toBeInViewport()
+  } finally {
+    await p.close()
+  }
+})
+
 test('first import stages name and size, cancel discards, reopening preserves the choice', async ({
   page: p,
 }) => {
@@ -107,6 +233,8 @@ test('a PDF without a list accepts manual size input at import', async ({ page: 
   await p
     .getByLabel('도안 파일')
     .setInputFiles({ name: 'notes.pdf', mimeType: 'application/pdf', buffer: pdf(['Row 1: knit']) })
+  await expect(p.getByLabel('이 도안에서 뜰 사이즈')).toHaveCount(0)
+  await btn(p, '직접 입력').click()
   await p.getByLabel('이 도안에서 뜰 사이즈').fill('Size A')
   await p.getByLabel('사이즈 순서').fill('2')
   await p.getByRole('dialog').getByRole('button', { name: '도안 열기' }).click()

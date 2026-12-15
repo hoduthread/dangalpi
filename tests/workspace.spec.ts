@@ -1285,6 +1285,8 @@ test('clearing the only bookmark exits focus until it is explicitly selected aga
   await expect(p.locator('.first')).toBeVisible()
   await ready(p)
   await p.keyboard.press('Space')
+  await expect(p.getByRole('dialog', { name: '단 완료 확인' })).toBeVisible()
+  await p.keyboard.press('Escape')
   await expect(p.getByRole('dialog')).toHaveCount(0)
   const place = async () => {
     await button(p, '책갈피').click()

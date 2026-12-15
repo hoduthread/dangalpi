@@ -10,6 +10,8 @@ import {
   CircleCheck,
   Columns2,
   Eraser,
+  Eye,
+  EyeOff,
   Hand,
   Highlighter,
   Maximize2,
@@ -19,6 +21,7 @@ import {
   PenLine,
   Plus,
   Redo2,
+  StickyNote,
   SunMedium,
   Target,
   Undo2,
@@ -31,6 +34,8 @@ import {
   clamp,
   crop,
   current,
+  freeReading,
+  toggleReadingLine,
   inside,
   line,
   locate,
@@ -47,10 +52,13 @@ import {
 } from './model'
 import { detect, nearbyRow, useCanvas } from './render'
 import { Icon, type Base } from './ui'
+import { PageNote, StickyBar, updateSticky } from './StickyNotes'
+import { makeSticky } from './stickies'
 const tools = {
   pan: ['이동', Hand],
   bookmark: ['책갈피', BookmarkPlus],
   stitch: ['코 마커', Columns2],
+  sticky: ['붙임 메모', StickyNote],
   highlight: ['형광펜', Highlighter],
   pen: ['펜', PenLine],
   check: ['체크', CircleCheck],
@@ -211,6 +219,7 @@ type Drag = {
   scroll: Point
   items: Stroke[]
   markerRow?: Point
+  moved?: boolean
 }
 export function Reader(props: Props) {
   const { b, edit, open, notice, tool, setTool, follow, editing, editingIndex } = props
@@ -240,8 +249,42 @@ export function Reader(props: Props) {
   const [hidePartner, setHidePartner] = useState(false)
   useEffect(() => setHidePartner(false), [b.id, b.index])
   const guide = !editing && b.pin?.page === b.page ? b.pin : undefined
+  const reading = !editing && freeReading(b) && b.readingLine?.page === b.page ? b.readingLine : undefined
   const strip = b.focus ? crop(b) : undefined
   const focus = !!strip
+  const [stickyId, setStickyId] = useState<string>()
+  const [connecting, connect] = useState(false)
+  const stickyMode = tool === 'sticky' && !editing && !focus
+  const selectedNote =
+    stickyMode && !b.hideStickies
+      ? b.stickies?.find((n) => n.page === b.page && n.id === stickyId)
+      : undefined
+  const pageNotes =
+    !editing && !focus && !b.hideStickies && (stickyMode || tool === 'pan')
+      ? b.stickies?.filter((n) => n.page === b.page)
+      : undefined
+  function closeNote() {
+    connect(false)
+    setStickyId(undefined)
+    setTool('pan')
+  }
+  function selectNote(id: string) {
+    setStickyId(id)
+    connect(false)
+    setTool('sticky')
+    if (b.stickies?.at(-1)?.id !== id)
+      edit((d) => {
+        const list = d.stickies!
+        const pos = list.findIndex((n) => n.id === id)
+        if (pos >= 0) list.push(...list.splice(pos, 1))
+      })
+  }
+  useEffect(() => {
+    if (!stickyMode || !selectedNote) {
+      setStickyId(undefined)
+      connect(false)
+    }
+  }, [stickyMode, selectedNote?.id])
   const zoomKey = focus ? 'focusZoom' : 'zoom'
   const percent = b[zoomKey] ?? 100
   const ratio = canvas ? canvas.height / canvas.width : 1.3
@@ -297,6 +340,7 @@ export function Reader(props: Props) {
     edit((d) => (d[zoomKey] = next))
   }
   function pageTo(n: number) {
+    if (selectedNote) closeNote()
     edit((d) => {
       d.page = n
       d.focus = false
@@ -377,6 +421,15 @@ export function Reader(props: Props) {
         )
           center(x + w / 2, y + h / 2)
         else if (pos < 55 || pos > v.height - (mobile ? 88 : 55)) view.scrollTop += pos - v.height / 2
+      } else if (reading) {
+        const [, y, , h] = reading.rect
+        if (
+          isFirst ||
+          lastFollow.current !== follow ||
+          p.y + y * p.height < v.y ||
+          p.y + (y + h) * p.height > v.bottom
+        )
+          center(0.5, y + h / 2)
       } else if (guide && !here) center(guide.x, guide.rect[1])
       else view.scrollTo(0, 0)
       if (here && across && !across.finished) {
@@ -449,6 +502,11 @@ export function Reader(props: Props) {
       }
       if (e.key === 'Escape') {
         clearDrag()
+        if (stickyMode) {
+          if (connecting) connect(false)
+          else closeNote()
+          return
+        }
         setTool('pan')
         edit((d) => (d.focus = false))
       }
@@ -575,8 +633,10 @@ export function Reader(props: Props) {
     if (!d || d.id !== e.pointerId) return
     const p = pagePoint(e)
     // Let users scroll to find a line without placing a bookmark on release.
-    if (d.action === 'bookmark' && Math.hypot(e.clientX - d.at[0], e.clientY - d.at[1]) >= 5)
-      d.action = 'pan'
+    if (Math.hypot(e.clientX - d.at[0], e.clientY - d.at[1]) >= 5) {
+      d.moved = true
+      if (d.action === 'bookmark' || d.action === 'sticky') d.action = 'pan'
+    }
     if (d.action === 'pan')
       scroll.current!.scrollTo(d.scroll[0] + d.at[0] - e.clientX, d.scroll[1] + d.at[1] - e.clientY)
     else if (['select', 'reference'].includes(d.action)) setSelection(box(d.start, p))
@@ -588,7 +648,7 @@ export function Reader(props: Props) {
     const d = drag.current
     if (!d || d.id !== e.pointerId || !canvas) return
     const p = pagePoint(e),
-      tap = Math.hypot(e.clientX - d.at[0], e.clientY - d.at[1]) < 5
+      tap = !d.moved && Math.hypot(e.clientX - d.at[0], e.clientY - d.at[1]) < 5
     if (d.markerRow) paint(d, p)
     clearDrag()
     const area = box(d.start, p)
@@ -622,13 +682,42 @@ export function Reader(props: Props) {
       setTool('pan')
     } else if (['check', 'pen', 'eraser', 'highlight'].includes(d.action)) {
       if (d.items !== inks) commit(d.items)
+    } else if (d.action === 'sticky' && tap && stickyMode) {
+      if (b.hideStickies) return
+      if (selectedNote) {
+        if (connecting) {
+          if (inside(p, selectedNote.rect)) {
+            notice(tr('메모 바깥의 연결할 곳을 누르세요.'))
+            return
+          }
+          updateSticky(edit, selectedNote.id, { target: p, linked: true })
+          connect(false)
+        } else closeNote()
+      } else {
+        const paper = page.current!.getBoundingClientRect(),
+          frame = scroll.current!.getBoundingClientRect()
+        const x = Math.max(0, (frame.left - paper.left) / width)
+        const y = Math.max(0, (frame.top - paper.top) / height)
+        const right = Math.min(1, (frame.right - paper.left) / width)
+        const bottom = Math.min(1, (frame.bottom - paper.top - (mobile ? 62 : 0)) / height)
+        if (right <= x || bottom <= y) return
+        const note = makeSticky(b.page, p, width, height, [x, y, right - x, bottom - y])
+        edit((v) => (v.stickies ??= []).push(note))
+        setStickyId(note.id)
+      }
     } else if (d.action === 'column' && guide) {
       edit((v) => {
         v.pin!.x = p[0]
       })
     } else if (d.action === 'pan') {
-      if (!editing && tool === 'pan' && tap && e.button === 0 && here?.mode === 4 && inside(p, here.rect))
-        edit((v) => (v.regions[v.index].cursor = locate(here, p[1])))
+      if (!editing && tool === 'pan' && tap && e.button === 0) {
+        if (here?.mode === 4 && inside(p, here.rect))
+          edit((v) => (v.regions[v.index].cursor = locate(here, p[1])))
+        else if (freeReading(b)) {
+          const bounds = nearbyRow(canvas, p)
+          edit((v) => toggleReadingLine(v, p, bounds))
+        }
+      }
     } else if ((d.action === 'bookmark' && tap) || d.action === 'stitch') {
       const inGrid = here && inside(p, here.rect)
       const pair =
@@ -649,12 +738,18 @@ export function Reader(props: Props) {
   }
   const drawing = ['highlight', 'pen', 'check', 'eraser'].includes(tool)
   const hints: Partial<Record<Tool, string>> = {
+    sticky: !selectedNote
+      ? b.hideStickies
+        ? tr('붙임 메모가 숨겨져 있어요.')
+        : tr('메모를 붙일 곳을 누르세요.')
+      : undefined,
     bookmark: b.pin ? tr('옮길 줄을 누르세요') : tr('책갈피를 놓을 줄을 누르세요'),
     stitch: tr('멈춘 코를 누르세요'),
     select: tr('읽을 구간을 드래그하세요'),
     reference: tr('참고할 영역을 드래그하세요'),
   }
   const choose = (t: ToolbarTool) => {
+    if (t === 'sticky' && focus) edit((d) => (d.focus = false))
     if (t === 'stitch' && b.stitch) {
       edit((d) => (d.stitch = false))
       setTool('pan')
@@ -763,8 +858,13 @@ export function Reader(props: Props) {
               aria-pressed={focus}
               aria-label={focus ? tr('원문 보기') : tr('집중 모드')}
               onClick={() => {
-                if (!r && !b.pin) {
-                  notice(tr('먼저 구간을 지정하거나 책갈피 도구로 읽을 줄을 표시하세요.'))
+                const page = r?.page ?? reading?.page ?? guide?.page ?? b.readingLine?.page ?? b.pin?.page
+                if (page === undefined) {
+                  notice(
+                    freeReading(b)
+                      ? tr('도안에서 읽을 줄을 먼저 눌러 주세요.')
+                      : tr('먼저 구간을 지정하거나 책갈피 도구로 읽을 줄을 표시하세요.'),
+                  )
                   return
                 }
                 const view = scroll.current
@@ -773,7 +873,7 @@ export function Reader(props: Props) {
                 }
                 edit((d) => {
                   d.focus = !focus
-                  d.page = r?.page ?? b.pin!.page
+                  d.page = page
                 })
                 setTool('pan')
               }}
@@ -785,7 +885,13 @@ export function Reader(props: Props) {
         </div>
       </div>
       <div className="desk" inert={props.locked}>
-        <div className="paperScroll" ref={scroll}>
+        <div
+          className="paperScroll"
+          ref={scroll}
+          onClick={(e) => {
+            if (selectedNote && !connecting && !(e.target as Element).closest('.page')) closeNote()
+          }}
+        >
           <div
             className={'centering ' + (focus ? 'focused' : '')}
             style={{ minWidth: width * clip[2] + (mobile ? 16 : editing ? 24 : 105) }}
@@ -812,6 +918,13 @@ export function Reader(props: Props) {
                   <Marks ratio={ratio} items={preview || inks} />
                   {editing && editing.page === b.page && (
                     <div className="editingBand" style={rect(editing.rect)} />
+                  )}
+                  {reading && (
+                    <div
+                      className="rowBand readingLine"
+                      data-testid="reading-line"
+                      style={rect(reading.rect)}
+                    />
                   )}
                   {visibleRow && (
                     <div
@@ -840,6 +953,19 @@ export function Reader(props: Props) {
                       )}
                     </>
                   )}
+                  {pageNotes?.map((note) => (
+                    <PageNote
+                      key={note.id}
+                      note={note}
+                      edit={edit}
+                      width={width}
+                      height={height}
+                      interactive={!props.locked && !connecting}
+                      active={selectedNote?.id === note.id}
+                      select={selectNote}
+                      close={closeNote}
+                    />
+                  ))}
                   {selection && <div className="selection" style={rect(selection)} />}
                   {tool === 'eraser' && (
                     <div
@@ -860,9 +986,20 @@ export function Reader(props: Props) {
           </div>
         </div>
         {!canvas && <div className="loading">{error || tr('도안을 여는 중…')}</div>}
+        {selectedNote && canvas && (
+          <StickyBar
+            key={selectedNote.id}
+            edit={edit}
+            note={selectedNote}
+            view={scroll}
+            close={closeNote}
+            connecting={connecting}
+            connect={connect}
+          />
+        )}
         {!editing && (
           <div className="toolbox">
-            {(Object.keys(tools) as ToolbarTool[]).map((t) => (
+            {(Object.keys(tools) as ToolbarTool[]).flatMap((t) => [
               <Icon
                 key={t}
                 icon={tools[t][1]}
@@ -870,8 +1007,19 @@ export function Reader(props: Props) {
                 className={t === 'highlight' ? 'split' : ''}
                 aria-pressed={tool === t || (t === 'stitch' && b.stitch)}
                 onClick={() => choose(t)}
-              />
-            ))}
+              />,
+              t === 'sticky' && !!b.stickies?.length && !focus && (stickyMode || tool === 'pan') && (
+                <Icon
+                  key="visibility"
+                  label={b.hideStickies ? tr('붙임 메모 모두 보기') : tr('붙임 메모 모두 숨기기')}
+                  icon={b.hideStickies ? Eye : EyeOff}
+                  onClick={() => {
+                    edit((d) => (d.hideStickies = !b.hideStickies))
+                    if (!b.hideStickies && stickyMode) closeNote()
+                  }}
+                />
+              ),
+            ])}
             {(hist.undo.length > 0 || hist.redo.length > 0) && (
               <>
                 <Icon
@@ -944,7 +1092,7 @@ export function Reader(props: Props) {
           </div>
         )}
         {hints[tool] && (
-          <div className="floatHint row">
+          <div className={stickyMode ? 'floatHint row noteHint' : 'floatHint row'}>
             {hints[tool]}
             {tool === 'bookmark' && b.pin && (
               <button
@@ -970,7 +1118,7 @@ export function Reader(props: Props) {
             ))}
           </div>
         )}
-        {!editing && !partner && b.reference?.expanded && <Reference {...props} />}
+        {!editing && !stickyMode && !partner && b.reference?.expanded && <Reference {...props} />}
       </div>
       {partner && here && !hidePartner && (
         <Reference

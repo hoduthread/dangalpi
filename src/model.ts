@@ -85,6 +85,11 @@ export type Book = {
   window: number
   stitch: boolean
   regions: Region[]
+  // Rows worked before the first section remain part of the overall total.
+  freeRows?: number
+  readingLine?: { page: number; rect: Box }
+  stickies?: import('./stickies.ts').Sticky[]
+  hideStickies?: boolean
   index: number
   ink: Record<number, Stroke[]>
   pin?: { page: number; x: number; rect: Box }
@@ -137,6 +142,23 @@ export function region(page: number, rect: Box, title: string, rows = 1, mode = 
   }
 }
 export const current = (b: Book): Region | undefined => b.regions[b.index]
+export const freeReading = (b: Book) => !b.regions.length && b.kind !== 'text'
+
+export function clearReadingLine(b: Book) {
+  if (b.readingLine?.page === b.page && freeReading(b)) b.focus = false
+  delete b.readingLine
+}
+
+export function toggleReadingLine(b: Book, p: Point, bounds: Point) {
+  if (!freeReading(b)) return
+  if (b.readingLine?.page === b.page && inside(p, b.readingLine.rect)) {
+    clearReadingLine(b)
+    return
+  }
+  const top = Math.max(0, bounds[0] - 0.002)
+  const bottom = Math.min(1, bounds[1] + 0.002)
+  b.readingLine = { page: b.page, rect: [0, top, 1, bottom - top] }
+}
 export function duplicateRegion(r: Region): Region {
   const copy = structuredClone(r)
   copy.title = tr('{0} 사본', r.title)
@@ -147,7 +169,7 @@ export function duplicateRegion(r: Region): Region {
 export function removeBookmark(b: Book) {
   delete b.pin
   b.stitch = false
-  if (current(b)?.page !== b.page) b.focus = false
+  if (current(b)?.page !== b.page && b.readingLine?.page !== b.page) b.focus = false
 }
 export const openEnd = (r: Region) => [3, 4].includes(r.mode)
 export const limit = (r: Region) => repeatPlan(r).total
@@ -276,6 +298,12 @@ export function markerPoints(
 }
 export function crop(b: Book): Box | undefined {
   const r = current(b)
+  if (freeReading(b) && b.readingLine?.page === b.page) {
+    const [, y, , h] = b.readingLine.rect
+    if (b.window === 3) return [0, 0, 1, 1]
+    const top = Math.max(0, y - b.window * h)
+    return [0, top, 1, Math.min(1, y + (1 + b.window) * h) - top]
+  }
   if (!r || b.page !== r.page) return b.pin?.page === b.page ? b.pin.rect : undefined
   if ([1, 3].includes(r.mode) || (b.window === 3 && r.mode === 5)) return r.rect
   if (r.links) {
@@ -294,6 +322,10 @@ export function crop(b: Book): Box | undefined {
   return [first[0], top, first[2], bottom - top]
 }
 export function move(b: Book, action: 1 | -1 | 0) {
+  if (freeReading(b)) {
+    if (action) b.freeRows = clamp((b.freeRows ?? 0) + action, 0, 999999)
+    return
+  }
   let r = current(b)
   if (action === -1) {
     if (!r || !r.done) {
@@ -518,10 +550,12 @@ export function rowProgress(b: Book) {
     const goal = b.pieces.reduce((sum, piece) => sum + total(piece), 0)
     return { done, goal, row: phase(p) === 'row' ? done + 1 : null }
   }
-  const done = b.regions.reduce((sum, r) => sum + r.done, 0)
+  const prior = b.freeRows ?? 0
+  if (freeReading(b)) return { done: prior, goal: null, row: prior + 1 }
+  const done = b.regions.reduce((sum, r) => sum + r.done, prior)
   const goal = b.regions.some((r, i) => i >= b.index && openEnd(r))
     ? null
-    : b.regions.reduce((sum, r) => sum + (openEnd(r) ? r.done : limit(r)), 0)
+    : b.regions.reduce((sum, r) => sum + (openEnd(r) ? r.done : limit(r)), prior)
   return { done, goal, row: current(b) ? done + 1 : null }
 }
 export function movePiece(p: Piece, forward: boolean) {

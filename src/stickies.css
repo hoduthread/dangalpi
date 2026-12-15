@@ -1,0 +1,372 @@
+[data-paper='0'] {
+  --paper: #ffec9e;
+}
+[data-paper='1'] {
+  --paper: #ffd7df;
+}
+[data-paper='2'] {
+  --paper: #c6f0d9;
+}
+[data-paper='3'] {
+  --paper: #cdeaff;
+}
+[data-paper='4'] {
+  --paper: #e5dbff;
+}
+[data-paper='5'] {
+  --paper: #fff;
+  --paper-edge: #949ba5;
+  --paper-opacity: 0.32;
+  --editor-tint: 15%;
+}
+
+.noteHint {
+  pointer-events: none;
+}
+.noteHint button {
+  pointer-events: auto;
+}
+.stickyBar {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: calc(100% - 96px);
+  padding: 5px;
+  background: #fffffe;
+  border: 1px solid #dfded7;
+  border-radius: 14px;
+  box-shadow:
+    0 4px 14px #3534201a,
+    0 1px 3px #35342012;
+  user-select: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.stickyBar > span {
+  margin-inline: 8px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.stickyBar select {
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  background: var(--tint);
+  padding: 0 7px;
+  height: 36px;
+  min-width: 0;
+}
+.noteFontSize {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.stickyBar .noteFontSize select {
+  max-width: none;
+  font-variant-numeric: tabular-nums;
+}
+.noteFontSize svg {
+  margin-left: 4px;
+  color: var(--muted);
+}
+.stickyBar button {
+  flex: none;
+  min-width: 38px;
+  min-height: 38px;
+  border-radius: 9px;
+  gap: 4px;
+}
+.stickyBar button:not(.ico, .stickySwatch) {
+  padding: 0 9px;
+}
+.stickyBar .noteDone {
+  background: var(--mint);
+  color: #315d48;
+  font-weight: 700;
+}
+.stickyBar .removeSticky {
+  color: #ac341c;
+  background: var(--pale);
+}
+.stickyBar .stickySwatch {
+  background: none;
+  color: var(--ink);
+}
+.stickyBar .paperColor {
+  border: 1px solid var(--edge);
+  padding: 0 8px;
+  gap: 7px;
+  white-space: nowrap;
+}
+.paperColor svg {
+  color: var(--muted);
+}
+.stickySwatch i {
+  display: grid;
+  place-items: center;
+  background: var(--paper);
+  border: 1px solid var(--paper-edge, #0002);
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+}
+.stickySwatch[aria-pressed='true'] i {
+  box-shadow:
+    0 0 0 2px white,
+    0 0 0 3px var(--green);
+}
+@media (max-width: 660px) {
+  .paperNote textarea {
+    scroll-margin-bottom: 68px;
+  }
+  .stickyBar + .toolbox {
+    display: none;
+  }
+  .stickyBar {
+    width: 390px;
+    max-width: calc(100% - 12px);
+    padding: 4px;
+    gap: 2px;
+    justify-content: space-evenly;
+    font-size: 13px;
+  }
+  .stickyBar .noteDone svg {
+    display: none;
+  }
+  .stickyBar .paperColor {
+    padding: 0 4px;
+    gap: 1px;
+  }
+  .stickyBar button:not(.ico, .stickySwatch) {
+    padding: 0 6px;
+  }
+  .stickyBar select {
+    max-width: 31%;
+    padding: 0 3px;
+  }
+}
+@media (max-width: 380px) {
+  .stickyBar .paperColor svg,
+  .noteFontSize svg {
+    display: none;
+  }
+  .stickyBar button {
+    min-width: 34px;
+  }
+  .stickyBar select {
+    padding-inline: 0;
+  }
+}
+
+.page > .paperNote,
+.page > .stickyTab:not(:disabled),
+.page > .stickyTarget {
+  pointer-events: auto;
+  touch-action: none;
+  color: #373127;
+}
+.page .paperNote[inert] {
+  pointer-events: none;
+}
+.page .paperNote {
+  isolation: isolate;
+  cursor: default;
+  --note-bar: 32px;
+  border-radius: 4px;
+}
+.paperNote::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--paper-edge, transparent);
+  z-index: -1;
+  border-radius: inherit;
+}
+.paperNote:not(.translucent) {
+  filter: drop-shadow(1px 4px 4px #39290626);
+}
+.paperNote.translucent::before {
+  opacity: var(--paper-opacity, 0.55);
+}
+.paperNote.translucent .noteRead {
+  text-shadow:
+    1px 0 2px var(--paper),
+    0 1px 2px var(--paper),
+    0 0 4px var(--paper);
+}
+.paperNote.selected {
+  z-index: 1;
+  outline: 1px dashed #82673599;
+  outline-offset: 2px;
+}
+.paperNote .foldNote,
+.paperNote .moveNote,
+.paperNote .sizeNote {
+  position: absolute;
+  touch-action: none;
+  color: #554024;
+}
+.paperNote .foldNote {
+  right: 0;
+  top: 0;
+  width: var(--note-bar);
+  height: var(--note-bar);
+  border-radius: 4px;
+}
+.paperNote .foldNote:hover {
+  background: #55402414;
+}
+.paperNote .moveNote {
+  top: 0;
+  left: 0;
+  right: var(--note-bar);
+  height: var(--note-bar);
+  cursor: grab;
+  justify-content: flex-start;
+  padding-left: 10px;
+}
+.moveNote svg {
+  opacity: 0.65;
+}
+.paperNote .moveNote:active {
+  cursor: grabbing;
+}
+.paperNote .sizeNote {
+  right: 0;
+  bottom: 0;
+  cursor: nwse-resize;
+  width: 32px;
+  height: 30px;
+  justify-content: end;
+  align-items: end;
+  padding: 0 4px 4px 0;
+}
+.sizeNote svg {
+  width: 16px;
+  height: 16px;
+}
+.paperNote .noteRead,
+.paperNote textarea {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  text-align: left;
+  font-weight: 560;
+  font-size: inherit;
+  line-height: 1.45;
+  padding: 3px 12px 8px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.paperNote button.noteRead:hover {
+  color: inherit;
+}
+.paperNote .noteRead {
+  padding-top: 10px;
+  touch-action: pan-y;
+  align-items: start;
+  justify-content: start;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.paperNote .noteRead span {
+  display: block;
+}
+.paperNote textarea {
+  top: var(--note-bar);
+  resize: none;
+  user-select: text;
+  -webkit-user-select: text;
+  border: none;
+  background: none;
+  color: inherit;
+  outline-offset: -2px;
+  scrollbar-width: thin;
+  touch-action: pan-y;
+  cursor: text;
+  height: calc(100% - var(--note-bar) - 21px);
+}
+.paperNote.translucent textarea {
+  background: color-mix(in srgb, var(--paper) var(--editor-tint, 46%), transparent);
+}
+.paperNote textarea::placeholder {
+  color: #554024aa;
+  font-size: 13px;
+}
+.page .paperNote.mini:not(.selected) {
+  overflow: hidden;
+}
+.paperNote.mini:not(.selected) .noteRead {
+  padding: 1px 5px;
+}
+.page .stickyTab {
+  isolation: isolate;
+  filter: drop-shadow(0 2px 2px #3332);
+}
+.page .stickyTab:enabled {
+  cursor: grab;
+}
+.page .stickyTab:enabled:active {
+  cursor: grabbing;
+  z-index: 2;
+}
+.stickyTab.selected {
+  outline: 2px solid var(--green);
+  border-radius: 6px;
+  z-index: 1;
+}
+.stickyTab:before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  z-index: -1;
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--paper-edge, transparent);
+  border-radius: 6px;
+}
+.page .stickyWire {
+  inset: 0;
+  stroke: var(--accent);
+  stroke-width: 1.8;
+  fill: none;
+}
+.stickyWire circle {
+  stroke: white;
+  stroke-width: 1.3;
+  fill: var(--accent);
+}
+.page .stickyTarget {
+  height: 36px;
+  width: 36px;
+  transform: translate(-50%, -50%);
+  cursor: move;
+}
+.stickyTarget:after {
+  content: '';
+  width: 13px;
+  height: 13px;
+  background: var(--accent);
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--accent);
+}
+@media (pointer: coarse) {
+  .page .paperNote {
+    --note-bar: 40px;
+  }
+  .paperNote .sizeNote {
+    width: 40px;
+    height: 40px;
+  }
+}

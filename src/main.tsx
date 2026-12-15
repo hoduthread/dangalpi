@@ -28,7 +28,7 @@ import {
   Text,
   Trash2,
 } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { RegionEditor, TextEditor } from './Editors'
@@ -45,6 +45,7 @@ import { partialRanges } from './repeats'
 import {
   countAt,
   current,
+  freeReading,
   limit,
   makeBook,
   move,
@@ -387,7 +388,8 @@ function App({ initial }: { initial: Book }) {
     if (r) edit((v) => (v.page = r.page))
     scroll((n) => n + 1)
   }
-  useEffect(() => {
+  // The restored counter must accept shortcuts as soon as it is painted.
+  useLayoutEffect(() => {
     const keyboard = (e: KeyboardEvent) => {
       const modified = e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.isComposing
       if (dialog?.name === 'advance') {
@@ -398,9 +400,11 @@ function App({ initial }: { initial: Book }) {
       if (
         dialog ||
         busy ||
+        tool === 'sticky' ||
         modified ||
         e.defaultPrevented ||
         (e.target as HTMLElement)?.isContentEditable ||
+        (e.target as HTMLElement)?.closest?.('.paperNote,.stickyTab,.stickyTarget,.stickyBar') ||
         /INPUT|TEXTAREA|SELECT/.test((e.target as Element)?.tagName)
       )
         return
@@ -493,13 +497,15 @@ function App({ initial }: { initial: Book }) {
           tr('단 완료 확인'),
           <>
             <div className="advanceSummary">
-              <span>{p?.name ?? r?.title}</span>
+              <span>{p?.name ?? r?.title ?? b.title}</span>
               <strong>{logLabel(advanceLabel(b) ?? '', true)}</strong>
               {stitches !== null ? (
                 <b className="advanceStitches">
                   {tr('완료 후 예상')} {stitches}
                   {tr('코')}
                 </b>
+              ) : freeReading(b) ? (
+                <span>{tr('누적 {0}단 완료', b.freeRows ?? 0)}</span>
               ) : (
                 <span>{r && !r.initial ? tr('시작 코 수 미설정') : tr('코 수를 직접 확인하세요.')}</span>
               )}
@@ -882,7 +888,7 @@ function App({ initial }: { initial: Book }) {
             showChart={setChartPreview}
             startNow={index < 0 && b.index === b.regions.length}
             initial={draft}
-            showRepeats={d.name==='region' && d.showRepeats}
+            showRepeats={d.name === 'region' && d.showRepeats}
             preview={d.name === 'region' ? d.preview : undefined}
             bands={d.name === 'region' ? d.bands : undefined}
             index={index}
@@ -891,8 +897,10 @@ function App({ initial }: { initial: Book }) {
             close={close}
             save={(value) => {
               edit((v) => {
-                if (index < 0) v.regions.push(value)
-                else {
+                if (index < 0) {
+                  delete v.readingLine
+                  v.regions.push(value)
+                } else {
                   const prev = v.regions[index]
                   if (
                     prev.mode !== value.mode ||
@@ -980,7 +988,7 @@ function App({ initial }: { initial: Book }) {
       case 'measure':
       case 'jump': {
         const measure = d.name === 'measure',
-          n = measure ? countAt(p, p.completed_rows) : r!.first + r!.done
+          n = measure ? countAt(p, p.completed_rows) : r ? r.first + r.done : (b.freeRows ?? 0) + 1
         return popup(
           measure ? tr('실측 코 수') : tr('현재 단으로 이동'),
           <form
@@ -998,10 +1006,10 @@ function App({ initial }: { initial: Book }) {
                       manual: t.manual_done,
                       count: x,
                     })
-                  } else {
-                    setChartRow(current(v)!, x - r!.first)
-                    v.page = r!.page
-                  }
+                  } else if (r) {
+                    setChartRow(current(v)!, x - r.first)
+                    v.page = r.page
+                  } else if (freeReading(v)) v.freeRows = x - 1
                 }),
               )
               close()
@@ -1013,7 +1021,9 @@ function App({ initial }: { initial: Book }) {
                 ? p.setup_done
                   ? tr('지금까지 뜬 코 수를 기준으로 다시 계산합니다.')
                   : tr('먼저 코잡기를 완료하세요.')
-                : tr('이 단 직전까지 완료한 것으로 기록합니다. 단별 작업과 예상 코 수도 함께 바뀝니다.')}
+                : r
+                  ? tr('이 단 직전까지 완료한 것으로 기록합니다. 단별 작업과 예상 코 수도 함께 바뀝니다.')
+                  : tr('이 단 직전까지 완료한 것으로 기록해요. 읽는 줄은 그대로예요.')}
             </p>
             <label>
               {measure ? tr('현재 코 수') : tr('뜨고 있는 단')}
@@ -1023,14 +1033,14 @@ function App({ initial }: { initial: Book }) {
                 inputMode="numeric"
                 required
                 defaultValue={n ?? ''}
-                min={measure ? 1 : r!.first}
-                max={measure ? 99999 : openEnd(r!) ? 999999 : r!.first + limit(r!) - 1}
+                min={measure ? 1 : (r?.first ?? 1)}
+                max={measure ? 99999 : !r || openEnd(r) ? 999999 : r.first + limit(r) - 1}
               />
             </label>
             <button className="primary" disabled={measure && !p.setup_done}>
               {tr('적용')}
             </button>
-            {!measure && (
+            {!measure && r && (
               <button type="button" className="soft" onClick={() => open({ name: 'finder' })}>
                 {tr('코 수로 단 찾기')}
               </button>
@@ -1084,6 +1094,11 @@ function App({ initial }: { initial: Book }) {
           tr('단갈피 사용법'),
           <>
             <h3>{tr('도안 열기')}</h3>
+            <p>
+              {tr(
+                '구간 없이 바로 단을 셀 수 있어요. 손 도구로 읽을 줄을 누르고, 다시 누르면 표시가 사라져요. 줄 표시는 단수와 따로 움직여요.',
+              )}
+            </p>
             <p>
               {tr(
                 '내 도안에서 별을 누르면 최근 작업순 목록 위에 표시돼요. 표지 아래에서 뜨는 중, 잠시 보류, 완성을 고를 수 있어요. 작품 상태를 바꿔도 단수와 작업 기록은 그대로예요.',
@@ -1141,6 +1156,23 @@ function App({ initial }: { initial: Book }) {
             <p>
               {tr(
                 '자물쇠를 누르면 확대, 이동, 필기와 편집이 잠겨요. 단 완료와 되돌리기는 그대로 사용할 수 있어요. 자물쇠를 다시 누르면 잠금이 풀립니다.',
+              )}
+            </p>
+            <h3>{tr('붙임 메모')}</h3>
+            <p>
+              {tr('메모를 붙일 곳을 누르세요.')}{' '}
+              {tr(
+                '메모를 누르면 이동 손잡이와 오른쪽 위 접기(−) 버튼이 나타나요. 오른쪽 아래를 끌면 크기가 바뀌어요. 편집 중이 아닌 메모는 두 번 눌러도 접혀요. 연결선을 켜고 도안을 누르면 그 자리에 연결돼요.',
+              )}
+            </p>
+            <p>
+              {tr(
+                '편집 도구는 메모 옆에, 휴대폰에서는 도안 아래쪽에 나타나요. 완료를 누르거나 도안의 다른 곳을 누르면 편집이 끝나요. 도구 모음의 눈 아이콘으로 메모를 모두 숨기거나 다시 볼 수 있어요.',
+              )}
+            </p>
+            <p>
+              {tr(
+                '접힌 메모도 끌어서 옮길 수 있어요. 길게 누르거나 우클릭하면 접힌 채로 배경색을 바꿀 수 있어요.',
               )}
             </p>
             <h3>{tr('책갈피와 필기')}</h3>

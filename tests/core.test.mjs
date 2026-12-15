@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   makeBook,
+  toggleReadingLine,
+  clearReadingLine,
   region,
   move,
   rowProgress,
@@ -27,6 +29,37 @@ import {
   matchingRows,
   upcoming,
 } from '../src/model.ts'
+test('count without sections, keep a separate reading line, carry prior work into a section', () => {
+  const b = makeBook('read', 'read', 'pdf', 'notes.pdf', 2)
+  assert.deepEqual(rowProgress(b), { done: 0, row: 1, goal: null })
+  move(b, -1)
+  toggleReadingLine(b, [0.5, 0.21], [0.2, 0.22])
+  const line = structuredClone(b.readingLine)
+  move(b, 1)
+  move(b, 1)
+  assert.deepEqual(b.readingLine, line)
+  assert.deepEqual(rowProgress(b), { done: 2, row: 3, goal: null })
+  b.window = 0
+  assert.deepEqual(crop(b), line.rect)
+  b.page = 1
+  assert.equal(crop(b), undefined)
+  move(b, -1)
+  assert.equal(b.page, 1)
+  b.page = 0
+  b.focus = true
+  toggleReadingLine(b, [0.2, 0.21], [0.2, 0.22])
+  assert.equal(b.readingLine, undefined)
+  assert.equal(b.focus, false)
+  b.pin = { page: 0, x: 0.5, rect: [0, 0.1, 1, 0.05] }
+  toggleReadingLine(b, [0.5, 0.998], [0.996, 1.01])
+  assert.equal(b.readingLine.rect[1] + b.readingLine.rect[3], 1)
+  clearReadingLine(b)
+  assert.deepEqual(crop(b), b.pin.rect)
+  b.regions.push(region(0, [0, 0, 1, 1], 'cuff', 3))
+  assert.deepEqual(rowProgress(b), { done: 1, row: 2, goal: 4 })
+  for (let i = 0; i < 3; i++) move(b, 1)
+  assert.deepEqual(rowProgress(b), { done: 4, row: null, goal: 4 })
+})
 test('stitch search starts before the first row, combines overlapping rules and respects limits', () => {
   const r = region(0, [0, 0, 1, 1], 'sleeve', 2, 2)
   r.first = 11

@@ -3,6 +3,7 @@ import { tr, language, logLabel } from './i18n.ts'
 import {
   countAt,
   current,
+  freeReading,
   phase,
   status,
   stitchesAfterStep,
@@ -16,7 +17,7 @@ import { dailyRows, dayStart, duration, pauseTimer, rowsToday, worked } from './
 
 // Only progress is rewindable. Keep annotations, notes, and the pattern itself live.
 type Point =
-  | { index: number; rows: [number, number][] }
+  | { index: number; rows: [number, number][]; freeRows?: number }
   | {
       piece: number
       progress: Pick<Piece, 'completed_rows' | 'manual_done' | 'setup_done' | 'finished' | 'corrections'>
@@ -36,7 +37,12 @@ export type LogEntry = {
 
 function point(b: Book): Point {
   const p = b.pieces[b.active]
-  if (!p) return { index: b.index, rows: b.regions.map((r) => [r.done, r.cursor]) }
+  if (!p)
+    return {
+      index: b.index,
+      rows: b.regions.map((r) => [r.done, r.cursor]),
+      freeRows: freeReading(b) || b.freeRows ? (b.freeRows ?? 0) : undefined,
+    }
   const { completed_rows, manual_done, setup_done, finished, corrections } = p
   return {
     piece: b.active,
@@ -67,6 +73,8 @@ export function position(b: Book) {
     }
   }
   const r = current(b)
+  if (freeReading(b))
+    return { part: tr('단수 카운터'), position: (b.freeRows ?? 0) + 1 + '단 뜰 차례', stitches: null }
   if (!r) {
     const last = b.regions.at(-1)
     return {
@@ -148,7 +156,7 @@ export function sectionChanged(b: Book, index: number, removed = false) {
     const target = entry.point
     if (!target || !('rows' in target) || index >= target.rows.length) continue
     if (target.index >= index || target.rows[index].some(Boolean)) {
-      entry.archivedRows = target.rows.reduce((sum, [n]) => sum + n, 0)
+      entry.archivedRows = target.rows.reduce((sum, [n]) => sum + n, target.freeRows ?? 0)
       delete entry.point
     } else if (removed) target.rows.splice(index, 1)
   }
@@ -158,6 +166,7 @@ export function canRestore(b: Book, entry: LogEntry) {
   const target = entry.point
   if (!target) return false
   if ('piece' in target) return !!b.pieces[target.piece]
+  if (!target.rows.length) return freeReading(b) && target.freeRows !== undefined
   return b.kind !== 'text' && target.rows.length > 0 && target.rows.length <= b.regions.length
 }
 
@@ -175,6 +184,8 @@ function applyPoint(b: Book, target: Point) {
     })
   } else {
     b.index = target.index
+    if (target.freeRows !== undefined) b.freeRows = target.freeRows
+    if (freeReading(b)) return
     b.regions.forEach((r, i) => {
       const [done, cursor] = target.rows[i] ?? [0, 0]
       r.done = done
@@ -277,6 +288,7 @@ export function validLog(b: Book) {
       return (
         b.kind !== 'text' &&
         natural(t.index) &&
+        (t.freeRows === undefined || (natural(t.freeRows) && t.freeRows <= 999999)) &&
         Array.isArray(t.rows) &&
         t.index <= t.rows.length &&
         t.rows.length <= b.regions.length &&

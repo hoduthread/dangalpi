@@ -36,7 +36,7 @@ export function PatternSizeDialog({ book, importing, sizes, busy, close, save }:
   // Never infer a position from an older, possibly incomplete list.
   const labels = found?.labels ?? (hasSizeList(saved) ? saved.labels : undefined)
   const [highlight, setHighlight] = useState(saved?.highlight !== false)
-  const [manual, setManual] = useState(!labels)
+  const [manual, setManual] = useState(!labels && !importing)
   const [selected, pick] = useState(saved?.index ?? -1)
   const label = text.trim()
   const invalid = manual && !!order && (!/^\d{1,5}$/.test(order) || !Number(order))
@@ -108,14 +108,18 @@ export function PatternSizeDialog({ book, importing, sizes, busy, close, save }:
               {importing ? tr('내 사이즈') : tr('사이즈 순서')}
               {importing && <small> · {tr('선택 사항')}</small>}
             </b>
-            {labels && (
+            {labels ? (
               <button type="button" className="link" onClick={() => setManual(!manual)}>
                 {manual ? tr('목록에서 선택') : tr('직접 입력')}
               </button>
-            )}
+            ) : !manual ? (
+              <button type="button" className="link" onClick={() => setManual(true)}>
+                {tr('직접 입력')}
+              </button>
+            ) : null}
           </div>
         )}
-        {!manual && labels ? (
+        {!manual && !labels ? null : !manual && labels ? (
           <>
             <div className="sizeOptions" role="group" aria-label={tr('내 사이즈')}>
               {labels.map((s, i) => (
@@ -188,7 +192,12 @@ export function PatternSizeDialog({ book, importing, sizes, busy, close, save }:
           <button type="button" onClick={close}>
             {tr('취소')}
           </button>
-          <button type="submit" className="primary" disabled={!ready}>
+          <button
+            type="submit"
+            className="primary"
+            disabled={!ready}
+            data-initial-focus={importing || undefined}
+          >
             {importing ? tr('도안 열기') : tr('저장')}
           </button>
         </footer>

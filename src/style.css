@@ -912,12 +912,6 @@ em {
 .manualTools button:last-child {
   margin-left: auto;
 }
-.first p {
-  margin: 12px 0 20px;
-}
-.first .primary {
-  width: 100%;
-}
 .manageButton {
   margin-top: 16px;
   padding-top: 12px;
@@ -2064,20 +2058,6 @@ footer .primary {
   .meter:has(> .sectionBar) .actions {
     grid-row: 3/6;
   }
-  .meter:has(.first) .manageButton {
-    top: 50%;
-    transform: translateY(-50%);
-  }
-  .meter:has(.first) .first {
-    margin-right: 94px;
-    gap: 5px;
-  }
-  .meter:has(.first) .first .primary {
-    margin: 0;
-    padding: 8px 10px;
-    width: auto;
-    flex: none;
-  }
   .counterHead button:first-child {
     font-size: 15px;
   }
@@ -2096,19 +2076,6 @@ footer .primary {
   .bar {
     height: 4px;
   }
-  .first {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    grid-column: 1/-1;
-  }
-  .first p {
-    display: none;
-  }
-  .first h2 {
-    font-size: 17px;
-  }
-
   .progressPane {
     flex-shrink: 0;
     max-height: 60%;
@@ -2281,9 +2248,6 @@ footer .primary {
   .sideLabel {
     gap: 0;
   }
-  .first h2 {
-    font-size: 14px;
-  }
   .actions .primary {
     font-size: 15px;
     gap: 4px;
@@ -2309,9 +2273,6 @@ footer .primary {
   .modal select,
   textarea {
     font-size: 16px;
-  }
-  .first h2 {
-    font-size: 15px;
   }
   .toast {
     bottom: 140px;
@@ -2693,4 +2654,108 @@ html:is(:lang(en), :lang(es)) .shapingLine {
 }
 html:is(:lang(en), :lang(es)) .shapingLine span {
   font-size: 13px;
+}
+/* The reader is ready to count even before any pattern sections exist. */
+.freeCounter {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.freeCounter .sectionLinks {
+  margin: -12px -4px 0;
+  border-bottom: 1px solid var(--edge);
+  padding-bottom: 9px;
+}
+.freeCounter .sectionLinks button {
+  min-height: 40px;
+}
+.freeCount {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.freeCount > small {
+  font-size: 13px;
+  color: var(--green);
+  font-weight: 600;
+}
+.freeMeter .freeCounter .actions {
+  margin: 0;
+  grid-area: auto;
+}
+.readingHint {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+  justify-content: space-between;
+  color: #68695e;
+  font-size: 13px;
+  min-height: 40px;
+}
+.readingHint span {
+  width: 100%;
+  text-align: center;
+  word-break: keep-all;
+}
+.readingHint button {
+  min-height: 40px;
+}
+.readingJump {
+  color: #315d48;
+}
+@media (max-width: 885px) {
+  .meter.freeMeter {
+    display: block;
+    padding: 6px 14px calc(5px + env(safe-area-inset-bottom));
+  }
+  .freeCounter {
+    grid-template-columns: minmax(0, 1fr) minmax(152px, 47%);
+    gap: 6px 10px;
+    align-items: center;
+  }
+  .freeCounter .sectionLinks,
+  .readingHint {
+    grid-column: 1/-1;
+  }
+  .freeCounter .sectionLinks {
+    margin: 0 -4px;
+    padding-bottom: 4px;
+  }
+  .freeCount {
+    gap: 1px 12px;
+  }
+  .freeCount > small {
+    font-size: 12px;
+  }
+  .readingHint {
+    min-height: 34px;
+    font-size: 12px;
+  }
+  .readingHint button {
+    min-height: 34px;
+  }
+  .freeMeter .freeCounter .actions .primary {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: 15px;
+  }
+}
+@media (max-width: 390px) {
+  .freeCounter .sectionLinks button {
+    padding-inline: 3px;
+    font-size: 12px;
+  }
+  .freeCount .rowNumber small {
+    display: none;
+  }
+  .freeCount .rowNumber button {
+    font-size: clamp(25px, 8vw, 32px);
+  }
+  .freeCounter .actions .primary svg {
+    display: none;
+  }
 }

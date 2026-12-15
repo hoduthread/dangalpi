@@ -89,7 +89,7 @@ export function dailyRows(entries: LogEntry[], now: number) {
     const rows = point
       ? 'piece' in point
         ? point.progress.completed_rows
-        : point.rows.reduce((sum, [n]) => sum + n, 0)
+        : point.rows.reduce((sum, [n]) => sum + n, point.freeRows ?? 0)
       : e.archivedRows!
     const tally = parts.get(part) ?? new Set<number>()
     if (e.restoredRows) parts.set(part, new Set(e.restoredRows))

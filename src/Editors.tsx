@@ -630,6 +630,11 @@ export function RegionEditor({
         <Icon icon={X} label={tr('편집 취소')} onClick={close} />
       </div>
       <div className="editorFields">
+        {index < 0 && !book.regions.length && !!book.freeRows && (
+          <small className="info">
+            {tr('앞서 뜬 {0}단은 전체 단수에 포함돼요. 새 구간은 1단부터 시작해요.', book.freeRows)}
+          </small>
+        )}
         {tasks ? (
           <p>
             {r.title} · {tr('{0}단부터', r.first)}{' '}

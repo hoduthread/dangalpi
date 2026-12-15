@@ -24,6 +24,8 @@ import {
   type Book,
   type Region,
   countAt,
+  clearReadingLine,
+  freeReading,
   current,
   duplicateRegion,
   describe,
@@ -197,6 +199,7 @@ export function Tasks({ r, open }: { r: Region; open: Base['open'] }) {
 export function advanceLabel(b: Book) {
   const p = b.pieces[b.active]
   if (!p) {
+    if (freeReading(b)) return (b.freeRows ?? 0) >= 999999 ? null : (b.freeRows ?? 0) + 1 + '단 완료'
     const r = current(b)
     return r ? r.first + r.done + '단 완료' : null
   }
@@ -219,7 +222,7 @@ export function Progress(props: Props) {
     p = b.pieces[b.active],
     state = p ? phase(p) : ''
   const complete = p ? state === 'done' : !r && !!b.regions.length
-  const done = p ? p.completed_rows : r?.done || 0
+  const done = p ? p.completed_rows : (r?.done ?? b.freeRows ?? 0)
   const max = p ? total(p) : r && !openEnd(r) ? limit(r) : 0
   const n = p ? (state === 'row' ? done + 1 : done) : r ? r.first + r.done : 0
   const overall = rowProgress(b)
@@ -258,9 +261,34 @@ export function Progress(props: Props) {
       <Ellipsis size={18} /> {tr('작업 관리')}
     </button>
   )
+  const rowActions = (
+    <div className="actions">
+      <Icon
+        icon={RotateCcw}
+        size={21}
+        label={tr('한 단 되돌리기')}
+        disabled={prevDisabled}
+        onClick={() => advance(-1)}
+      />
+      <button
+        className="primary"
+        disabled={complete || !advanceLabel(b)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && e.repeat) e.preventDefault()
+          if (e.key === ' ' && (e.shiftKey || e.altKey || e.ctrlKey || e.metaKey)) e.preventDefault()
+        }}
+        onClick={() => advance(1)}
+      >
+        <Check />
+        {logLabel(advanceLabel(b) ?? '완료됨', true)}
+      </button>
+    </div>
+  )
+  const free = freeReading(b)
+  const reading = b.readingLine
   return (
     <aside className="progressPane" aria-label={tr('현재 작업')}>
-      <div className="meter">
+      <div className={free ? 'meter freeMeter' : 'meter'}>
         {hasSections && !locked && (
           <SectionBar key={b.id + ':' + b.index} b={b} open={open}>
             <button className="addSection" onClick={select}>
@@ -432,28 +460,7 @@ export function Progress(props: Props) {
               </div>
             </div>
             {r?.across && <AcrossControls r={r} edit={edit} locked={locked} />}
-            <div className="actions">
-              <Icon
-                icon={RotateCcw}
-                size={21}
-                label={tr('한 단 되돌리기')}
-                disabled={prevDisabled}
-                onClick={() => advance(-1)}
-              />
-              <button
-                className="primary"
-                disabled={complete}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && e.repeat) e.preventDefault()
-                  if (e.key === ' ' && (e.shiftKey || e.altKey || e.ctrlKey || e.metaKey))
-                    e.preventDefault()
-                }}
-                onClick={() => advance(1)}
-              >
-                <Check />
-                {logLabel(advanceLabel(b) ?? '완료됨', true)}
-              </button>
-            </div>
+            {rowActions}
             {!complete && (taskNames || nowNote || est) && (
               <div
                 className={'alertsSlot' + (!taskNames && !nowNote ? ' estimateOnly' : '')}
@@ -504,16 +511,64 @@ export function Progress(props: Props) {
             )}
           </>
         ) : (
-          <div className="first" inert={locked}>
-            <h2>{tr('어디부터 뜰까요?')}</h2>
-            <p>{tr('도안에서 읽을 범위를 드래그하면 한 단씩 따라갈 수 있어요.')}</p>
-            <button className="primary" onClick={select}>
-              <Scan />
-              {tr('구간 지정')}
-            </button>
+          <div className="first freeCounter">
+            {!locked && (
+              <div className="sectionLinks">
+                <button className="addSection" onClick={select}>
+                  <Scan size={16} />
+                  {tr('구간 지정')}
+                </button>
+                <button onClick={() => open({ name: 'note' })}>
+                  <NotebookPen size={16} />
+                  {tr('메모')}
+                </button>
+                {manageButton}
+              </div>
+            )}
+            <div className="freeCount">
+              <div className="numeric">
+                <div className="rowNumber">
+                  <small>{latin ? tr('단수') : tr('현재')}</small>
+                  <button
+                    aria-label={tr('현재 단 설정')}
+                    disabled={locked}
+                    onClick={() => open({ name: 'jump' })}
+                  >
+                    {done + 1}
+                  </button>
+                  {!latin && <b>{tr('단')}</b>}
+                </div>
+              </div>
+              <small aria-live="polite">{tr('누적 {0}단 완료', done)}</small>
+            </div>
+            {rowActions}
+            {!locked && (
+              <div className="readingHint">
+                {reading ? (
+                  <>
+                    <button
+                      className="readingJump"
+                      onClick={() => {
+                        edit((v) => {
+                          v.page = reading.page
+                          v.focus = false
+                        })
+                        go()
+                      }}
+                    >
+                      <Target size={16} />
+                      {tr('읽던 줄로 이동')} · {tr('{0}쪽', reading.page + 1)}
+                    </button>
+                    <button onClick={() => edit(clearReadingLine)}>{tr('줄 표시 지우기')}</button>
+                  </>
+                ) : (
+                  <span>{tr('도안에서 읽을 줄을 눌러 보세요.')}</span>
+                )}
+              </div>
+            )}
           </div>
         )}
-        {!hasSections && manageButton}
+        {!hasSections && !free && manageButton}
       </div>
       <Counters b={b} open={open} edit={edit} locked={locked} />
     </aside>

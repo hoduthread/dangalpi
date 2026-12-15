@@ -1,6 +1,7 @@
 import { tr, language } from './i18n.ts'
 import { validBox } from './links.ts'
 import { validSize } from './patternSize.ts'
+import { validStickies } from './stickies.ts'
 import { openDB, type DBSchema } from 'idb'
 import {
   counterUnits,
@@ -226,6 +227,14 @@ export function checkBook(b: Book) {
     !Number.isInteger(b.index) ||
     b.index < 0 ||
     b.index > b.regions.length ||
+    (b.freeRows !== undefined &&
+      (b.kind === 'text' || !Number.isInteger(b.freeRows) || b.freeRows < 0 || b.freeRows > 999999)) ||
+    (b.readingLine !== undefined &&
+      (!b.readingLine ||
+        b.kind === 'text' ||
+        b.regions.length > 0 ||
+        !page(b.readingLine.page) ||
+        !validBox(b.readingLine.rect))) ||
     !Number.isFinite(b.zoom) ||
     (b.focusZoom !== undefined &&
       (!Number.isFinite(b.focusZoom) || b.focusZoom < 50 || b.focusZoom > 400)) ||
@@ -234,6 +243,8 @@ export function checkBook(b: Book) {
   )
     wrong()
   if (b.kind === 'text' && !b.pieces[b.active]) wrong()
+  if (b.stickies !== undefined && (b.kind === 'text' || !validStickies(b.stickies, b.pages))) wrong()
+  if (b.hideStickies !== undefined && typeof b.hideStickies !== 'boolean') wrong()
   if (b.hideCounter !== undefined && typeof b.hideCounter !== 'boolean') wrong()
   if (b.independent !== undefined) {
     const ids = new Set<string>()
