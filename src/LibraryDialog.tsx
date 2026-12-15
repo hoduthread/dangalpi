@@ -19,6 +19,7 @@ import { rowProgress, projectStates, type ProjectState, type Book } from './mode
 import { renderCover } from './render'
 import { bookshelf, saveLibrarySort, markBooks, type ShelfMark, type FolderChange } from './storage'
 import { Icon, Modal } from './ui'
+import { useShelfDrag } from './useShelfDrag'
 import './library.css'
 
 type Shelf = Awaited<ReturnType<typeof bookshelf>>
@@ -80,7 +81,7 @@ function Cover({ book, cache }: { book: Book; cache: Map<string, Blob> }) {
           {book.pieces[0].source.slice(0, 160)}
         </div>
       ) : src ? (
-        <img src={src} alt="" />
+        <img src={src} alt="" draggable={false} />
       ) : (
         <BookOpen size={30} />
       )}
@@ -172,7 +173,12 @@ export function LibraryDialog({ current, single, close, add, choose, changed }: 
       wait(false)
     }
   }
-  async function apply(change: FolderChange) {
+  const { drag, chip, start, skipClick } = useShelfDrag((ids, name) => {
+    const moving = books.filter((book) => ids.includes(book.id) && (book.folder ?? '') !== name)
+    if (!moving.length) return
+    void apply({ kind: 'move', ids: moving.map((book) => book.id), name }, true)
+  })
+  async function apply(change: FolderChange, dropped = false) {
     if (waiting) return
     wait(true)
     fail('')
@@ -181,6 +187,12 @@ export function LibraryDialog({ current, single, close, add, choose, changed }: 
       setData(next)
       changed(next.changed)
       if (single) return close()
+      if (dropped && change.kind === 'move') {
+        // Keep the current folder, filters and search for the next move.
+        report(next.changed.length + '개 도안을 ' + (change.name || '미분류') + '에 옮겼어요.')
+        if (selected?.some((id) => change.ids.includes(id))) select(null)
+        return
+      }
       if (change.kind === 'remove') {
         changeFilter(null)
         report('폴더를 삭제했어요. 안에 있던 도안은 미분류에 있어요.')
@@ -345,7 +357,26 @@ export function LibraryDialog({ current, single, close, add, choose, changed }: 
         </div>
       }
     >
-      <div className="shelf" inert={waiting}>
+      <div
+        className="shelf"
+        inert={waiting}
+        data-dragging={drag ? '' : undefined}
+        onPointerDownCapture={() => {
+          skipClick.current = false
+        }}
+        onClickCapture={(e) => {
+          if (skipClick.current && e.detail !== 0) {
+            e.preventDefault()
+            e.stopPropagation()
+          }
+        }}
+      >
+        {drag && (
+          <div ref={chip} className="shelfDragChip" aria-hidden="true">
+            <FolderInput size={18} />
+            <span>{drag.label}</span>
+          </div>
+        )}
         <div className="shelfRail">
           <div className="shelfFolderTools">
             <b>폴더</b>
@@ -366,6 +397,7 @@ export function LibraryDialog({ current, single, close, add, choose, changed }: 
             {categories.map((name) => (
               <button
                 key={JSON.stringify(name)}
+                data-drop-folder={name ?? undefined}
                 aria-pressed={filter === name}
                 title={caption(name)}
                 onClick={() => changeFilter(name)}
@@ -482,9 +514,17 @@ export function LibraryDialog({ current, single, close, add, choose, changed }: 
               const { done } = rowProgress(book)
               const state = book.projectState ?? 'knitting'
               return (
-                <div className="shelfEntry" key={book.id}>
+                <div
+                  className="shelfEntry"
+                  key={book.id}
+                  data-moving={drag?.ids.includes(book.id) ? '' : undefined}
+                >
                   <button
                     className="libraryItem shelfCard"
+                    onPointerDown={(e) => start(e, book, selected)}
+                    onContextMenu={(e) => {
+                      if (skipClick.current) e.preventDefault()
+                    }}
                     title={book.title}
                     aria-current={active ? 'true' : undefined}
                     aria-pressed={checked}

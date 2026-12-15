@@ -450,3 +450,89 @@ dialog:has(.shelf) {
     min-height: 390px;
   }
 }
+.shelfCard.libraryItem {
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.shelf[data-dragging],
+.shelf[data-dragging] * {
+  cursor: grabbing;
+  user-select: none;
+}
+.shelfEntry[data-moving] {
+  opacity: 0.48;
+}
+.shelfDragChip {
+  pointer-events: none;
+  position: fixed;
+  z-index: 5;
+  left: 0;
+  top: 0;
+  transform: translate(-100%, -100%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--ink);
+  color: white;
+  padding: 10px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 12px;
+  box-shadow: 0 5px 16px #211e1838;
+  max-width: min(260px, 80vw);
+}
+.shelfDragChip svg {
+  flex: none;
+}
+.shelfDragChip span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.shelf[data-dragging] .shelfFolders button:not([data-drop-folder]) {
+  opacity: 0.45;
+}
+.shelf[data-dragging] .shelfFolders button[data-drop-folder] {
+  background: white;
+  outline: 1px dashed #b6b3a7;
+  outline-offset: -1px;
+}
+.shelf[data-dragging] .shelfFolders button[data-over] {
+  background: var(--mint);
+  color: var(--green);
+  outline: 2px solid var(--green);
+}
+.shelf[data-dragging] .shelfFolders button[data-over] small {
+  color: inherit;
+}
+@media (max-width: 740px) {
+  .shelf[data-dragging] .shelfRail {
+    position: relative;
+    z-index: 3;
+  }
+  .shelf[data-dragging] .shelfFolders {
+    position: absolute;
+    inset: 0 0 auto;
+    margin: 0;
+    max-height: min(152px, 33dvh);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    gap: 6px;
+    background: #f7f6f0;
+    padding: 8px;
+    box-shadow: 0 6px 14px #44392727;
+  }
+  .shelf[data-dragging] .shelfFolders button {
+    margin: 0;
+    min-width: 0;
+    padding: 6px;
+    gap: 4px;
+    font-size: 14px;
+  }
+  .shelf[data-dragging] .shelfFolders button:not([data-drop-folder]) {
+    display: none;
+  }
+}

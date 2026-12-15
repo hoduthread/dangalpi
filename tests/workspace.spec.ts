@@ -164,6 +164,95 @@ test('the shelf keeps empty folders, moves multiple books and removes only the f
   await expect(button(p, '13단 완료')).toBeVisible()
   expect((await read(p)).folder).toBe('소장')
 })
+async function dragShelf(p: Page) {
+  await p
+    .getByLabel('도안 파일')
+    .setInputFiles({ name: '장갑.png', mimeType: 'image/png', buffer: readFileSync('public/icon-192.png') })
+  await expect(p.locator('.first')).toBeVisible()
+  await button(p, '내 도안').click()
+  await button(p, '새 폴더').click()
+  await p.getByLabel('폴더 이름', { exact: true }).fill('겨울')
+  await button(p, '만들기').click()
+  await expect(p.locator('.shelfEmpty')).toBeVisible()
+  await p.locator('.shelfFolders button').filter({ hasText: '전체 도안' }).click()
+  await expect(p.locator('.shelfCover img')).toHaveCount(2)
+}
+test('shelf dragging moves one or the checked set, can be cancelled and keeps the view', async ({
+  page: p,
+}) => {
+  await dragShelf(p)
+  const folder = p.locator('[data-drop-folder="겨울"]')
+  const plain = p.locator('[data-drop-folder=""]')
+  const cover = p.locator('.shelfCard').filter({ hasText: '장갑' }).locator('img')
+  const first = await read(p)
+  await p.getByLabel('도안 검색').fill('장갑')
+  await cover.dragTo(folder)
+  await expect(folder).toContainText('1')
+  await expect(p.getByLabel('도안 검색')).toHaveValue('장갑')
+  expect(await read(p)).toEqual({ ...first, folder: '겨울' })
+  await cover.dragTo(plain)
+  await expect(folder).toContainText('0')
+  await p.getByLabel('도안 검색').clear()
+  await button(p, '선택').click()
+  await button(p, '전체 선택').click()
+  await cover.hover()
+  await p.mouse.down()
+  await folder.hover({ force: true })
+  await expect(folder).toHaveAttribute('data-over', '')
+  await p.keyboard.press('Escape')
+  await p.mouse.up()
+  await expect(p.locator('.shelfDragChip')).toHaveCount(0)
+  await expect(folder).toContainText('0')
+  await cover.dragTo(p.locator('.shelfSearch'))
+  await expect(p.locator('.shelfSelection')).toContainText('2개 선택')
+  await cover.dragTo(folder)
+  await expect(folder).toContainText('2')
+  await expect(p.locator('.shelfSelection')).toHaveCount(0)
+  await expect(p.locator('.shelfCard')).toHaveCount(2)
+  await button(p, '닫기').click()
+  await p.reload()
+  await button(p, '내 도안').click()
+  await expect(folder).toContainText('2')
+  await folder.click()
+  await expect(p.locator('.shelfCard')).toHaveCount(2)
+  await p.locator('.shelfCard').filter({ hasText: '모스 스웨터' }).click()
+  await expect(button(p, '12단 완료')).toBeVisible()
+})
+test.describe('touch shelf', () => {
+  test.use({ hasTouch: true })
+  test('long press reveals phone folder targets and a short swipe scrolls normally', async ({
+    page: p,
+  }) => {
+    await dragShelf(p)
+    await p.setViewportSize({ width: 360, height: 550 })
+    const card = p.locator('.shelfCard').filter({ hasText: '장갑' })
+    const winter = p.locator('[data-drop-folder="겨울"]')
+    const client = await p.context().newCDPSession(p)
+    const finger = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) =>
+      client.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
+    const rect = (await card.boundingBox())!
+    const x = rect.x + 36,
+      y = rect.y + 70
+    await finger('touchStart', x, y)
+    await finger('touchMove', x, y - 70)
+    await finger('touchMove', x, y - 110)
+    await finger('touchEnd')
+    await expect(p.locator('.shelfDragChip')).toHaveCount(0)
+    await expect.poll(() => p.locator('.shelfGrid').evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+    await finger('touchStart', x, y)
+    await expect(winter).toBeVisible({ timeout: 2000 })
+    const target = (await winter.boundingBox())!
+    await finger('touchMove', x, y - 30)
+    await finger('touchMove', target.x + 24, target.y + 20)
+    await expect(winter).toHaveAttribute('data-over', '')
+    await finger('touchEnd')
+    await expect(p.locator('.shelfNotice')).toContainText('1개 도안')
+    await expect(winter).toBeHidden()
+    expect((await read(p)).folder).toBe('겨울')
+    await card.tap()
+    await expect(p.locator('dialog')).toHaveCount(0)
+  })
+})
 test('status and favorites filter independently without changing progress or the last active pattern', async ({
   page: p,
 }) => {
