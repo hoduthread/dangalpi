@@ -2465,3 +2465,65 @@ main.editing {
 .transfer .soft {
   font-size: 15px;
 }
+.openSettings {
+  position: relative;
+}
+.syncWarning {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  width: 8px;
+  height: 8px;
+  background: var(--accent);
+  border-radius: 50%;
+}
+.syncOptions {
+  display: grid;
+  gap: 3px;
+}
+.syncOptions button[role='switch'] {
+  justify-content: space-between;
+  text-align: left;
+  border-radius: 9px;
+  padding: 10px 4px;
+  font-size: 15px;
+  font-weight: 650;
+}
+.syncOptions small {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 450;
+  line-height: 1.5;
+}
+.syncOptions [role='switch'] i {
+  flex: none;
+  width: 40px;
+  height: 24px;
+  border-radius: 18px;
+  padding: 3px;
+  background: #bab9b2;
+}
+.syncOptions i::before {
+  content: '';
+  display: block;
+  height: 18px;
+  width: 18px;
+  border-radius: 50%;
+  background: white;
+}
+.syncOptions [aria-checked='true'] i {
+  background: var(--green);
+}
+.syncOptions [aria-checked='true'] i::before {
+  transform: translateX(16px);
+}
+.syncOptions small[role='status'] {
+  color: var(--green);
+  background: var(--mint);
+  padding: 7px 10px;
+  border-radius: 8px;
+}
+.syncOptions small.danger {
+  color: var(--accent);
+}

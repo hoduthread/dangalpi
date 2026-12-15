@@ -22,6 +22,16 @@ const appPath = new URL('./', location.href).pathname
 // Keep the original Pages library and pending edits across the repository rename.
 // Local previews and other deployments retain their own storage namespaces.
 const dbName = 'knit:' + (appPath.toLowerCase() === '/dangalpi/' ? '/knitting-companion/' : appPath)
+export const syncKey = (folder: string) => dbName + ':drive-sync:' + folder
+export function lastFolder(id?: string) {
+  try {
+    const key = dbName + ':drive-folder'
+    if (id) localStorage.setItem(key, id)
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
 export type AdvanceCheck = 'space' | 'always' | 'off'
 export function readAdvanceCheck(): AdvanceCheck {
   try {

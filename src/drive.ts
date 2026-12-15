@@ -67,7 +67,7 @@ export async function connect() {
   await drive.identify()
   return drive
 }
-type Entry = {
+export type Entry = {
   id: string
   name: string
   modifiedTime: string
@@ -81,6 +81,7 @@ const validId = (id: string) => typeof id === 'string' && /^[a-zA-Z0-9_-]+$/.tes
 export const disconnected = 'Google 연결이 만료됐어요. 다시 연결하세요.'
 export class Drive {
   email = ''
+  private originals = new Map<string, { id: string; sha: string }>()
   readonly expires: number
   #token: string
   constructor(t: Token) {
@@ -167,18 +168,22 @@ export class Drive {
     name: string,
     data: Blob,
     appProperties: Record<string, string>,
+    updateId?: string,
+    cancelled = () => false,
   ): Promise<Entry> {
     const mimeType = data.type || 'application/octet-stream'
-    const start = await this.request('/upload/drive/v3/files?uploadType=resumable&fields=' + fields, {
-      method: 'POST',
+    const path = '/upload/drive/v3/files' + (updateId ? '/' + updateId : '')
+    const start = await this.request(path + '?uploadType=resumable&fields=' + fields, {
+      method: updateId ? 'PATCH' : 'POST',
       headers: {
         'Content-Type': 'application/json',
         'X-Upload-Content-Type': mimeType,
         'X-Upload-Content-Length': String(data.size),
       },
-      body: JSON.stringify({ name, mimeType, parents: [folder], appProperties }),
+      body: JSON.stringify({ name, mimeType, parents: updateId ? undefined : [folder], appProperties }),
     })
     const target = new URL(start.headers.get('Location') || '')
+    if (cancelled()) throw Error('자동 저장이 중지됐어요.')
     if (target.origin !== base || !target.pathname.startsWith('/upload/drive/'))
       throw Error('Drive 업로드 주소를 확인할 수 없어요.')
     return (
@@ -189,8 +194,7 @@ export class Drive {
       })
     ).json()
   }
-  // Keep originals immutable and save independent checkpoints. Concurrent writers never replace a file.
-  async send(folder: string, b: Book) {
+  private async privateFolder(folder: string) {
     if (!validId(folder)) throw Error('저장 폴더를 선택하세요.')
     const info: Entry = await (
       await this.request('/drive/v3/files/' + folder + '?fields=' + fields + ',trashed')
@@ -203,10 +207,46 @@ export class Drive {
       ('trashed' in info && info.trashed)
     )
       throw Error('공유되지 않은 내 단갈피 폴더를 선택하세요.')
+    return info
+  }
+  async preferences(folder: string, changes: Record<string, string> = {}) {
+    const info = await this.privateFolder(folder)
+    if (!Object.keys(changes).length) return info.appProperties
+    // Drive merges individual property keys. Keep unrelated settings on other devices.
+    const updated: Entry = await (
+      await this.request('/drive/v3/files/' + folder + '?fields=appProperties', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ appProperties: { dangalpi: 'folder-v1', ...changes } }),
+      })
+    ).json()
+    return updated.appProperties
+  }
+  // A random slot belongs to just one local copy. Manual checkpoints never have a slot.
+  async send(folder: string, b: Book): Promise<Entry>
+  async send(folder: string, b: Book, slot: string, cancelled: () => boolean): Promise<Entry | undefined>
+  async send(folder: string, b: Book, slot?: string, cancelled = () => false) {
+    await this.privateFolder(folder)
+    if (cancelled()) return
     const book = snapshot(b)
     checkBook(book)
-    let original
-    if (book.kind === 'pdf' || book.kind === 'image') {
+    const key = folder + ':' + book.id
+    let original = slot ? this.originals.get(key) : undefined
+    if (original && slot) {
+      const meta = await (
+        await this.request(
+          '/drive/v3/files/' + original.id + '?fields=parents,appProperties,trashed,shared',
+        )
+      ).json()
+      if (
+        meta.trashed ||
+        meta.shared ||
+        !meta.parents?.includes(folder) ||
+        meta.appProperties?.sha !== original.sha
+      )
+        original = undefined
+    }
+    if (!original && (book.kind === 'pdf' || book.kind === 'image')) {
       const blob = await fileFor(book.id)
       if (!blob) throw Error('기기에서 원본을 찾을 수 없어요.')
       const sha = await digest(blob)
@@ -217,16 +257,42 @@ export class Drive {
           sha +
           "' } and appProperties has { key='dangalpi' and value='original-v1' }",
       )
+      if (cancelled()) return
       const file =
-        files.find((f) => !f.shared) ??
-        (await this.upload(folder, book.file, blob, { dangalpi: 'original-v1', sha }))
+        files.find((f) => !f.shared && f.appProperties.sha === sha && validId(f.id)) ??
+        (await this.upload(folder, book.file, blob, { dangalpi: 'original-v1', sha }, undefined, cancelled))
       original = { id: file.id, sha }
+      this.originals.set(key, original)
     }
+    if (cancelled()) return
+    let prior: Entry | undefined
+    if (slot) {
+      if (!validId(slot)) throw Error('자동 저장 정보를 확인하세요.')
+      const matches = await this.list(
+        "'" +
+          folder +
+          "' in parents and appProperties has { key='dangalpi' and value='progress-v1' } and appProperties has { key='auto' and value='" +
+          slot +
+          "' }",
+      )
+      prior = matches.find(
+        (f) => f.appProperties.auto === slot && !f.shared && f.ownedByMe && validId(f.id),
+      )
+    }
+    if (cancelled()) return
     const payload = new Blob([JSON.stringify({ version: 1, book, original })], { type: 'application/json' })
-    return this.upload(folder, book.title + '.dangalpi.json', payload, {
-      dangalpi: 'progress-v1',
-      done: String(rowProgress(book).done),
-    })
+    return this.upload(
+      folder,
+      (slot ? '[자동] ' : '') + book.title + '.dangalpi.json',
+      payload,
+      {
+        dangalpi: 'progress-v1',
+        done: String(rowProgress(book).done),
+        ...(slot ? { auto: slot } : {}),
+      },
+      prior?.id,
+      cancelled,
+    )
   }
   async receive(folder: string, id: string) {
     if (!validId(id) || !validId(folder)) throw Error('선택한 기록을 확인하세요.')

@@ -3,18 +3,20 @@ import { useEffect, useRef, useState } from 'react'
 import { connect, disconnected, driveEnabled, prepareGoogle, type Drive } from './drive'
 import { type Book, rowProgress } from './model'
 import { Modal } from './ui'
+import { lastFolder } from './storage'
+import type { Connection, FolderSync } from './useDriveSync'
 
-type Connection = { drive: Drive; folder?: string }
 type Entries = Awaited<ReturnType<Drive['records']>>
 type Props = {
   book: Book
   connection?: Connection
+  sync?: FolderSync
   change: (value?: Connection) => void
   close: () => void
   backup: () => void
   activate: (book: Book, file?: Blob) => Promise<void>
 }
-export function DrivePanel({ book, connection, change, close, backup, activate }: Props) {
+export function DrivePanel({ book, connection, sync, change, close, backup, activate }: Props) {
   const [ready, setReady] = useState(false)
   const closed = useRef(false)
   const [waiting, setWaiting] = useState('')
@@ -25,8 +27,13 @@ export function DrivePanel({ book, connection, change, close, backup, activate }
   const [creating, create] = useState(false)
   const [name, setName] = useState('단갈피')
   const [selected, select] = useState<string>()
+  const [saveCopy, setSaveCopy] = useState(false)
   const [retry, setRetry] = useState(0)
   const drive = connection?.drive
+  const saved = sync?.lastEntry
+  useEffect(() => {
+    if (saved) setRecords((prev) => [saved, ...prev.filter((r) => r.id !== saved.id)])
+  }, [saved])
   const folder = connection?.folder
   const choice = records.find((r) => r.id === selected)
   const fail = (e: unknown) => {
@@ -81,7 +88,8 @@ export function DrivePanel({ book, connection, change, close, backup, activate }
       const list = await drive.folders()
       if (!active) return
       setFolders(list)
-      const id = list.find((f) => f.id === folder)?.id ?? list[0]?.id
+      const preferred = folder ?? lastFolder()
+      const id = list.find((f) => f.id === preferred)?.id ?? list[0]?.id
       if (!id) {
         create(true)
         return
@@ -90,6 +98,7 @@ export function DrivePanel({ book, connection, change, close, backup, activate }
         change({ drive, folder: id })
         return
       }
+      lastFolder(id)
       const entries = await drive.records(id)
       if (active) setRecords(entries)
     })()
@@ -125,7 +134,10 @@ export function DrivePanel({ book, connection, change, close, backup, activate }
             </div>
             {driveEnabled ? (
               <>
-                <p>선택한 도안의 원본과 작업 기록만 내 Drive에 저장해요. 연결만으로는 업로드되지 않아요.</p>
+                <p>
+                  자동 저장을 켜 둔 도안과 화면 설정은 같은 폴더에 다시 연결하면 동기화돼요. 처음에는 두
+                  기능 모두 꺼져 있어요.
+                </p>
                 <button
                   className="primary"
                   disabled={!ready || !!waiting}
@@ -240,30 +252,80 @@ export function DrivePanel({ book, connection, change, close, backup, activate }
             ) : (
               <>
                 {folder && folders.some((f) => f.id === folder) && (
-                  <div className="transferHero">
-                    <b>
-                      {book.title} · {rowProgress(book).done}단 완료
-                    </b>
-                    <p>
-                      현재 도안의 원본, 필기, 메모와 작업 기록을 저장해요. 다른 기기에서 같은 계정으로
-                      연결해 불러오세요.
-                    </p>
-                    <button
-                      className="primary"
-                      disabled={!!waiting}
-                      onClick={() =>
-                        run('Drive에 저장 중…', async () => {
-                          const entry = await drive.send(folder, book)
-                          setRecords([entry, ...records])
-                          select(undefined)
-                          setMessage('저장했어요. 다음에 옮길 때 다시 저장해 주세요.')
-                        })
-                      }
-                    >
-                      <CloudUpload size={18} />
-                      현재 도안 Drive에 저장
-                    </button>
-                  </div>
+                  <>
+                    {sync && (
+                      <div className="syncOptions">
+                        <button
+                          role="switch"
+                          aria-label="화면 설정 동기화"
+                          aria-checked={sync.settings}
+                          onClick={() => sync.setSettings(!sync.settings)}
+                        >
+                          <span>
+                            화면 설정 동기화
+                            <small>
+                              폴더에 저장된 글꼴 · 패널 위치 · 완료 확인 설정을 가져와요. 없으면 이 기기의
+                              설정을 저장해요.
+                            </small>
+                          </span>
+                          <i />
+                        </button>
+                        <button
+                          role="switch"
+                          aria-label="이 도안 자동 저장"
+                          aria-checked={sync.enabled(book.id)}
+                          onClick={() => sync.setBook(book, !sync.enabled(book.id))}
+                        >
+                          <span>
+                            이 도안 자동 저장
+                            <small>‘{book.title}’ 원본과 작업 기록을 저장하고 변경 시 갱신해요.</small>
+                          </span>
+                          <i />
+                        </button>
+                        {sync.temporary && <small>이 기기에서 선택을 기억할 수 없어요.</small>}
+                        {sync.error ? (
+                          <div className="spread">
+                            <small role="alert" className="danger">
+                              {sync.error}
+                            </small>
+                            <button className="link" onClick={() => sync.retry()}>
+                              다시 시도
+                            </button>
+                          </div>
+                        ) : (
+                          sync.status && <small role="status">{sync.status}</small>
+                        )}
+                      </div>
+                    )}
+                    <div className="transferHero">
+                      <b>
+                        {book.title} · {rowProgress(book).done}단 완료
+                      </b>
+                      <p>
+                        {sync?.enabled(book.id)
+                          ? '이 기기의 자동 저장본은 하나만 유지돼요. 지금 기록을 따로 남기려면 아래 버튼을 누르세요.'
+                          : '원본과 작업 기록을 별도로 저장해요. 다른 기기에서 같은 폴더를 열어 불러오세요.'}
+                      </p>
+                      <button
+                        className="primary"
+                        disabled={
+                          !!waiting ||
+                          !!(sync?.pending && sync?.enabled(book.id) && !sync?.error && navigator.onLine)
+                        }
+                        onClick={() =>
+                          run('Drive에 저장 중…', async () => {
+                            const entry = await drive.send(folder, book)
+                            setRecords([entry, ...records])
+                            select(undefined)
+                            setMessage('현재 기록을 따로 저장했어요.')
+                          })
+                        }
+                      >
+                        <CloudUpload size={18} />
+                        {sync?.enabled(book.id) ? '별도 사본 저장' : '현재 도안 Drive에 저장'}
+                      </button>
+                    </div>
+                  </>
                 )}
                 <div className="spread">
                   <b>저장한 기록</b>
@@ -274,6 +336,7 @@ export function DrivePanel({ book, connection, change, close, backup, activate }
                     onClick={() => {
                       setError('')
                       setMessage('')
+                      sync?.retry()
                       setRetry((n) => n + 1)
                     }}
                   >
@@ -288,6 +351,20 @@ export function DrivePanel({ book, connection, change, close, backup, activate }
                       단 완료
                     </small>
                     기존 도안을 유지하고 이 기기에 사본을 추가해요.
+                    {sync && (
+                      <div className="syncOptions">
+                        <button
+                          role="switch"
+                          aria-label="새 사본도 자동 저장"
+                          aria-checked={saveCopy}
+                          disabled={!!waiting}
+                          onClick={() => setSaveCopy(!saveCopy)}
+                        >
+                          <span>새 사본도 자동 저장</span>
+                          <i />
+                        </button>
+                      </div>
+                    )}
                     <button
                       className="primary"
                       disabled={!!waiting}
@@ -295,6 +372,7 @@ export function DrivePanel({ book, connection, change, close, backup, activate }
                         run('도안 확인 중…', async () => {
                           const result = await drive.receive(folder, choice.id)
                           await activate(result.book, result.blob)
+                          if (saveCopy) sync?.setBook(result.book, true)
                         })
                       }
                     >
@@ -315,6 +393,7 @@ export function DrivePanel({ book, connection, change, close, backup, activate }
                         onClick={() => {
                           setMessage('')
                           setError('')
+                          setSaveCopy(false)
                           select(r.id)
                         }}
                       >

@@ -51,7 +51,7 @@ import {
 import { advanceLabel, Progress, TextReader, WorkManager } from './Progress'
 import { Reader, type Tool } from './Reader'
 import { DrivePanel } from './DrivePanel'
-import type { Drive } from './drive'
+import { useDriveSync, type Connection } from './useDriveSync'
 import { ScreenTools } from './ScreenTools'
 import { inspect } from './render'
 import { demo } from './sample'
@@ -104,7 +104,7 @@ function App({ initial }: { initial: Book }) {
     [toast, say] = useState(''),
     [error, fail] = useState(''),
     [saving, pending] = useState(false)
-  const [connection, connectDrive] = useState<{ drive: Drive; folder?: string }>()
+  const [connection, connectDrive] = useState<Connection>()
   const [search, setSearch] = useState('')
   const [folder, setFolder] = useState('')
   const [books, list] = useState<Book[]>([]),
@@ -112,14 +112,7 @@ function App({ initial }: { initial: Book }) {
   const folders = Array.from(
     new Set(books.map((book) => book.folder).filter((name): name is string => !!name)),
   ).sort()
-  useEffect(() => {
-    if (!connection) return
-    const timer = window.setTimeout(
-      () => connectDrive(undefined),
-      Math.max(0, connection.drive.expires - Date.now()),
-    )
-    return () => window.clearTimeout(timer)
-  }, [connection])
+
   const [follow, scroll] = useState(0),
     [pinJump, jumpPin] = useState(0)
   const timer = useRef(0),
@@ -142,6 +135,37 @@ function App({ initial }: { initial: Book }) {
     window.clearTimeout(timer.current)
     timer.current = window.setTimeout(() => say(''), 3400)
   }, [])
+  const expireDrive = useCallback(() => {
+    connectDrive(undefined)
+    notice('Drive 연결이 만료됐어요. 기기에 계속 저장해요. 다시 연결하면 동기화돼요.')
+  }, [notice])
+  useEffect(() => {
+    if (!connection) return
+    const timer = window.setTimeout(expireDrive, Math.max(0, connection.drive.expires - Date.now()))
+    return () => window.clearTimeout(timer)
+  }, [connection, expireDrive])
+  const sync = useDriveSync(connection, {
+    preferences: { font, side: panelLeft ? 'left' : 'right', confirm: advanceCheck },
+    expired: expireDrive,
+    apply: (remote) => {
+      try {
+        if (remote.font && remote.font !== font) {
+          setFont(remote.font)
+          saveAppFont(remote.font)
+        }
+        if (remote.side && (remote.side === 'left') !== panelLeft) {
+          setPanelLeft(remote.side === 'left')
+          savePanelLeft(remote.side === 'left')
+        }
+        if (remote.confirm && remote.confirm !== advanceCheck) {
+          setAdvanceCheck(remote.confirm)
+          saveAdvanceCheck(remote.confirm)
+        }
+      } catch {
+        notice('기기 공간이 부족해 화면 설정을 저장하지 못했어요.')
+      }
+    },
+  })
   function toggleLock() {
     if (!locked) {
       workspace.current?.querySelector('.progressPane')?.scrollTo(0, 0)
@@ -170,6 +194,7 @@ function App({ initial }: { initial: Book }) {
   }
   function changePanelSide(nextLeft: boolean) {
     setPanelLeft(nextLeft)
+    sync?.change({ side: nextLeft ? 'left' : 'right' })
     try {
       savePanelLeft(nextLeft)
     } catch {
@@ -210,6 +235,7 @@ function App({ initial }: { initial: Book }) {
     journal(copy)
     save(copy)
       .then(() => {
+        sync?.edited(copy)
         if (key === serial.current) {
           clearJournal()
           fail('')
@@ -226,6 +252,7 @@ function App({ initial }: { initial: Book }) {
       const paused = structuredClone(prev)
       pauseTimer(paused)
       await save(paused)
+      sync?.edited(paused)
       replace(paused)
     }
     const updated = { ...next, updated: Date.now() }
@@ -504,6 +531,7 @@ function App({ initial }: { initial: Book }) {
           <DrivePanel
             book={b}
             connection={connection}
+            sync={sync}
             change={connectDrive}
             activate={activate}
             close={close}
@@ -614,6 +642,7 @@ function App({ initial }: { initial: Book }) {
             close={() => open({ name: 'settings' })}
             choose={(value) => {
               setFont(value)
+              sync?.change({ font: value })
               try {
                 saveAppFont(value)
               } catch {
@@ -658,6 +687,7 @@ function App({ initial }: { initial: Book }) {
                 onChange={(e) => {
                   const mode = e.target.value as AdvanceCheck
                   setAdvanceCheck(mode)
+                  sync?.change({ confirm: mode })
                   try {
                     saveAdvanceCheck(mode)
                   } catch {
@@ -675,7 +705,16 @@ function App({ initial }: { initial: Book }) {
               다른 기기에서 이어 뜨기
               <span>
                 <Cloud size={17} />
-                {connection ? '연결됨' : '선택'} <ChevronRight size={16} />
+                {sync?.error
+                  ? '저장 확인'
+                  : sync?.pending
+                    ? '동기화 중'
+                    : sync?.enabled(b.id)
+                      ? '자동 저장 켜짐'
+                      : connection
+                        ? '연결됨'
+                        : '선택'}{' '}
+                <ChevronRight size={16} />
               </span>
             </button>
             <button className="settingsHelp" onClick={() => open({ name: 'help' })}>
@@ -767,6 +806,7 @@ function App({ initial }: { initial: Book }) {
                   run('도안을 정리하는 중…', async () => {
                     const other = (await library()).find((v) => v.id !== b.id)
                     await remove(b.id)
+                    if (sync?.enabled(b.id)) sync.setBook(b, false)
                     await activate(other || demo(), undefined, true)
                   })
                 }
@@ -1140,8 +1180,10 @@ function App({ initial }: { initial: Book }) {
               Backspace로 한 단 되돌리세요. 필기는 Ctrl + Z / Y를 사용하세요.
             </p>
             <p className="info">
-              이 기기의 브라우저에 자동 저장합니다. 브라우저 데이터를 지우기 전에 백업하세요. 오프라인
-              사용은 첫 접속 후 저장이 끝나야 가능합니다.
+              이 기기의 브라우저에 자동 저장합니다. 내 도안에서 다른 기기에서 이어 뜨기를 열면 Drive
+              폴더별로 화면 설정 동기화와 이 도안 자동 저장을 켤 수 있어요. 다른 기기에서는 같은 폴더의
+              [자동] 기록을 열어 주세요. 브라우저 데이터를 지우기 전에 백업하세요. 오프라인 사용은 첫 접속
+              후 저장이 끝나야 가능합니다.
             </p>
             <button className="soft" onClick={() => open({ name: 'backup' })}>
               백업 및 복원
@@ -1218,10 +1260,19 @@ function App({ initial }: { initial: Book }) {
             <>
               <button
                 className={'saveStatus ' + (error ? 'danger' : '')}
-                onClick={() => open({ name: 'backup' })}
+                onClick={() => open({ name: !error && sync?.enabled(b.id) ? 'drive' : 'backup' })}
               >
-                <CheckCircle2 />
-                {error || (saving ? '저장 중' : '기기에 저장됨')}
+                {sync?.enabled(b.id) ? <Cloud /> : <CheckCircle2 />}
+                {error ||
+                  (saving
+                    ? '저장 중'
+                    : sync?.enabled(b.id)
+                      ? sync.error
+                        ? 'Drive 확인'
+                        : sync.pending
+                          ? 'Drive 대기 중'
+                          : 'Drive 저장됨'
+                      : '기기에 저장됨')}
               </button>
               <LogButton b={b} open={() => open({ name: 'log' })} />
             </>
@@ -1247,6 +1298,7 @@ function App({ initial }: { initial: Book }) {
               onClick={() => open({ name: 'settings' })}
             >
               <Settings size={20} />
+              {sync?.error && <i className="syncWarning" title={sync.error} />}
               <span>화면 설정</span>
             </button>
             <button className="primary add" onClick={add} aria-label="도안 추가">
