@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import type { PDFDocumentLoadingTask } from 'pdfjs-dist'
 import { fileFor } from './storage'
 import { sheet } from './sample'
+import { suggestRows, type Suggestion, type Run } from './suggest'
 import { clamp, type Book, type Box, type Point } from './model'
 const root = new URL(import.meta.env.DEV ? './node_modules/pdfjs-dist/' : './pdf/', document.baseURI).href
 async function pdf(file: Blob) {
@@ -20,6 +21,59 @@ async function pdf(file: Blob) {
     iccUrl: root + 'iccs/',
     disableWorkerRendering: true,
   })
+}
+// Read only the selected passage. The transient text never enters a book or backup.
+async function analyzePassage(id: string, page: number, [x, y, w, h]: Box, signal: AbortSignal) {
+  const blob = await fileFor(id)
+  if (!blob || signal.aborted) return
+  const task = await pdf(blob)
+  try {
+    if (signal.aborted) return
+    const doc = await task.promise
+    if (signal.aborted) return
+    const p = await doc.getPage(page + 1)
+    const vp = p.getViewport({ scale: 1 })
+    const data = await p.getTextContent()
+    if (signal.aborted) return
+    const runs: Run[] = []
+    for (const t of data.items) {
+      if (!('str' in t) || !t.str.trim()) continue
+      const [a, b] = vp.convertToViewportPoint(t.transform[4], t.transform[5])
+      const width = t.width / vp.width / w,
+        height = t.height / vp.height / h
+      const left = (a / vp.width - x) / w,
+        center = (b / vp.height - y) / h - 0.35 * height
+      if (left + width / 2 >= 0 && left + width / 2 <= 1 && center >= 0 && center <= 1)
+        runs.push({ text: t.str, x: left, y: center, width, height })
+    }
+    return suggestRows(runs)
+  } finally {
+    await task.destroy()
+  }
+}
+export function useSuggestion(book: Book, source?: { page: number; rect: Box }) {
+  const key = source && book.kind === 'pdf' ? [book.id, source.page, ...source.rect].join(':') : ''
+  const [result, setResult] = useState<{ key: string; value?: Suggestion }>()
+  useEffect(() => {
+    if (!key || !source) return
+    const controller = new AbortController()
+    const timer = setTimeout(() => {
+      analyzePassage(book.id, source.page, source.rect, controller.signal)
+        .catch(() => undefined)
+        .then((value) => {
+          if (!controller.signal.aborted) setResult({ key, value })
+        })
+    }, 120)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [key])
+  return {
+    checking: !!key && result?.key !== key,
+    unavailable: !!key && result?.key === key && !result.value,
+    suggestion: result?.key === key ? result.value : undefined,
+  }
 }
 export async function inspect(file: Blob, isPDF: boolean) {
   if (!isPDF) {

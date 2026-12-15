@@ -1,5 +1,69 @@
 // Korean UI strings mapped to English, Japanese, Simplified Chinese and Spanish.
 export const messages: Record<string, readonly [string, string, string, string]> = {
+  '단 번호를 찾지 못했어요. 직접 연결할 수 있어요.': [
+    'No row numbers detected. You can link rows manually.',
+    '段番号が見つかりません。手動で設定できます。',
+    '未识别到行号，可以手动关联。',
+    'No se detectaron vueltas. Puedes vincularlas a mano.',
+  ],
+  '자동 연결 검토': ['Review row links', '自動対応を確認', '检查自动关联', 'Revisar vínculos'],
+  '{0}단 중 {1}단을 찾았어요': [
+    'Matched {1} of {0} rows',
+    '{0}段中{1}段を検出',
+    '已识别 {0} 行中的 {1} 行',
+    '{1} de {0} vueltas detectadas',
+  ],
+  '단 번호를 찾는 중…': [
+    'Looking for row numbers…',
+    '段番号を検索中…',
+    '正在查找行号…',
+    'Buscando vueltas…',
+  ],
+  '직접 연결': ['Manual', '手動', '手动', 'Manual'],
+  '마지막 반복은 {0}단까지라는 안내가 있어요.': [
+    'The pattern suggests ending the last repeat at row {0}.',
+    '最後は{0}段目までという指示があります。',
+    '图解提示最后一组织到第 {0} 行。',
+    'El patrón indica terminar la última repetición en la vuelta {0}.',
+  ],
+  '{0}단 적용': ['Use row {0}', '{0}段を適用', '应用第 {0} 行', 'Usar vuelta {0}'],
+  '참고 창의 빈 단 자동 연결': [
+    'Fill unlinked reference rows',
+    '参照の未設定の段を自動で埋める',
+    '自动填充参考区未关联的行',
+    'Vincular vueltas pendientes de la referencia',
+  ],
+  '참고 창의 단수가 달라요. 직접 연결해 주세요.': [
+    'The row counts differ. Link the reference manually.',
+    '参照の段数が違います。手動で設定してください。',
+    '参考区行数不同，请手动关联。',
+    'El número de vueltas no coincide. Vincula la referencia a mano.',
+  ],
+  '번호를 눌러 확인하고, 틀린 곳만 다시 그리세요.': [
+    'Tap a number to check it. Redraw any incorrect links.',
+    '番号を押して確認し、違う箇所だけ選び直してください。',
+    '点按行号检查，重新框选有误的部分。',
+    'Toca cada número para revisar y vuelve a marcar los errores.',
+  ],
+  '공통 지시를 보고 마지막 {0}단을 추가했어요. 단수를 확인하세요.': [
+    'Shared instructions suggest a final row {0}. Check the row count.',
+    '共通の指示から最終段を{0}段目と推定しました。段数を確認してください。',
+    '根据共用说明推测最后为第 {0} 行，请核对行数。',
+    'La instrucción común sugiere una vuelta final {0}. Comprueba el total.',
+  ],
+  '{0}단 → 원문 {1}단': [
+    'Row {0} → pattern row {1}',
+    '{0}段目 → 原文の{1}段目',
+    '第 {0} 行 → 原文第 {1} 行',
+    'Vuelta {0} → vuelta {1} del patrón',
+  ],
+  '텍스트가 있는 PDF에서 1단부터 시작하는 구간을 고르면 단 번호를 찾아요. 자동 연결 검토에서 공통 단과 반복 범위를 확인하고 연결 적용을 누르세요. 빈 단은 직접 지정할 수 있어요.':
+    [
+      'Select a section starting at row 1 in a text PDF. Review the suggested rows and shared instructions, fill any gaps and apply the links.',
+      '文字情報のあるPDFで1段目から範囲を選択します。自動対応で共通の段と繰り返しを確認し、空欄を手動で指定して適用します。',
+      '在有文字的 PDF 中框选从第 1 行开始的区段。检查自动关联的共用行和重复范围，补齐空行后应用。',
+      'En un PDF con texto, selecciona desde la vuelta 1. Revisa las vueltas compartidas y las repeticiones, completa los huecos y aplica los vínculos.',
+    ],
   '글 도안의 단 연결에서 한 번에 뜰 단수를 입력하세요. 1단과 5단이 같다면 1, 5를 적고 두 단이 함께 쓸 지시문을 드래그하세요. 세로로 그으면 전체 폭을, 사각형으로 그리면 원하는 부분만 선택해요.':
     [
       'In Link rows for written patterns, enter the rows per repeat. If rows 1 and 5 share instructions, enter 1, 5 and drag over the text. Drag vertically for the full width or draw a rectangle to select part of it.',
