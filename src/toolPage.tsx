@@ -1,3 +1,4 @@
+import './visits'
 import { createRoot } from 'react-dom/client'
 import './style.css'
 import { language, tr } from './i18n'

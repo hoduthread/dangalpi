@@ -1,3 +1,4 @@
+import './visits'
 import { acrossProgress, setChartRow } from './chart'
 import {
   tr,

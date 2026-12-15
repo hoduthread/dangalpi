@@ -1,3 +1,4 @@
+import './visits'
 import { language, tr } from './i18n.ts'
 
 // Brackets mark the existing link or emphasis element. Keep destinations in HTML.
@@ -139,6 +140,24 @@ const copy: Record<string, Record<Exclude<ReturnType<typeof language>, 'ko'>, st
     'zh-Hans':
       'Web3Forms 最多保留新提交的反馈 30 天。开发者收到的通知邮件不显示你的 IP 地址，邮件单独保存。Web3Forms 可能会将 IP 地址和邮箱地址发送给垃圾邮件过滤服务。请参阅 [Web3Forms 隐私政策]。',
     es: 'Web3Forms guarda los nuevos envíos hasta 30 días. Los avisos por correo no muestran tu dirección IP y el equipo de Dangalpi los guarda por separado. Web3Forms puede enviar direcciones IP y de correo a servicios de filtrado de spam. Consulta la [política de privacidad de Web3Forms].',
+  },
+  visits: {
+    en: 'Visit statistics',
+    ja: 'アクセス統計',
+    'zh-Hans': '访问统计',
+    es: 'Estadísticas de visitas',
+  },
+  visitData: {
+    en: 'When a page opens, Dangalpi sends GoatCounter the public page path, screen size and the domain of recognized referring sites when available. We use aggregate counts by country, browser and operating system to understand site usage. We never send patterns, file names, notes, work logs or account information to GoatCounter.',
+    ja: 'サイトの利用状況を把握するため、ページを開くと公開ページのパス、画面サイズ、判別できた主な参照元のドメインをGoatCounterに送信します。国、ブラウザ、OSごとに集計します。編み図、ファイル名、メモ、作業記録、アカウント情報は送信しません。',
+    'zh-Hans': '为了解网站使用情况，Dangalpi 会在打开页面时向 GoatCounter 发送公开页面路径、屏幕尺寸和可识别的主要来源网站域名。我们按国家、浏览器和操作系统汇总统计，不会发送图解、文件名、笔记、编织记录或账号信息。',
+    es: 'Al abrir una página, Dangalpi envía a GoatCounter la ruta pública, el tamaño de pantalla y, si se reconoce, el dominio del sitio de origen. Para conocer el uso del sitio, agrupamos las visitas por país, navegador y sistema operativo. No enviamos patrones, nombres de archivos, notas, registros de trabajo ni datos de la cuenta.',
+  },
+  visitPrivacy: {
+    en: 'GoatCounter distinguishes repeat visits without cookies by processing IP addresses and browser details in memory for up to 8 hours. Individual pageviews are not stored. We skip counting when your browser signals DNT or GPC. [GoatCounter privacy policy]',
+    ja: 'GoatCounterはCookieを使わず、IPアドレスとブラウザ情報を最大8時間メモリ上で処理し、重複したアクセスを判別します。個別の閲覧履歴は保存しません。ブラウザがDNTまたはGPCを送信した場合は集計しません。[GoatCounterのプライバシーポリシー]',
+    'zh-Hans': 'GoatCounter 不使用 Cookie，通过在内存中处理 IP 地址和浏览器信息来识别重复访问，最长保留 8 小时。我们不保存单次访问记录。浏览器发出 DNT 或 GPC 信号时不参与统计。[GoatCounter 隐私政策]',
+    es: 'GoatCounter distingue visitas repetidas sin cookies. Para ello procesa la dirección IP y los datos del navegador en memoria durante un máximo de 8 horas. No guardamos visitas individuales. Si el navegador envía la señal DNT o GPC, omitimos el recuento. [Política de privacidad de GoatCounter]',
   },
   services: {
     en: 'External services and contact',

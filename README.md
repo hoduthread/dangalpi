@@ -50,6 +50,12 @@ Google Drive API를 사용하는 웹 OAuth 클라이언트의 공개 ID를 GitHu
 
 Google 로그인에 승인된 JavaScript 원본은 `https://dangalpi.com`과 기존 `https://hoduthread.github.io`다. [소개](https://dangalpi.com/about.html)와 [개인정보 안내](https://dangalpi.com/privacy.html)를 제공한다. Drive 권한은 `drive.file` 하나다. Drive API는 무료 Standard 등급으로 유지한다. Google 인증 플랫폼의 대상은 외부, 게시 상태는 프로덕션이다. 홈페이지 소유권 확인을 유지하려면 Search Console에서 발급한 `public/google*.html` 파일을 계속 배포한다.
 
+### 방문 통계
+
+GitHub Actions 저장소 변수 `GOATCOUNTER_CODE`에는 사이트 주소의 공개 서브도메인만 넣는다. 비우고 재배포하면 집계를 중지한다. GoatCounter 관리 화면에서 통계 공개와 개별 페이지뷰 저장을 끈다.
+
+`https://dangalpi.com`에서 공개 페이지를 열 때만 [GoatCounter의 /count](https://www.goatcounter.com/help/pixel)를 호출한다. 화면 이동이나 편집은 집계하지 않는다. 쿼리, 해시, 제목은 보내지 않고 유입 경로는 지정된 사이트의 대표 도메인만 보낸다. 오프라인, 자동화 브라우저, DNT 또는 GPC 활성화 시 건너뛴다.
+
 ### 의견 보내기
 
 GitHub Actions 저장소 변수 `WEB3FORMS_ACCESS_KEY`에 Web3Forms의 공개용 Form Access Key를 지정하고 Pages를 배포한다. 로컬 빌드는 `VITE_WEB3FORMS_ACCESS_KEY`를 사용한다. 이 값은 브라우저에 공개되므로 계정 인증 정보나 비밀 키를 넣지 않는다. 공개용 폼 ID가 없으면 메뉴를 숨긴다.
