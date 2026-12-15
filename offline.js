@@ -39,7 +39,7 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || !e.request.url.startsWith(self.registration.scope)) return
   let url = e.request.url
   if (e.request.mode === 'navigate') {
-    const path = url.split('?')[0].slice(self.registration.scope.length)
+    const path = url.split(/[?#]/, 1)[0].slice(self.registration.scope.length)
     const page = path.endsWith('/') ? path + 'index.html' : path
     url = new URL(assets.includes(page) ? page : 'index.html', self.registration.scope).href
   }

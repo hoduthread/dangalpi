@@ -89,8 +89,9 @@ test('local folders, search and file transfers never require an account', async 
   await button(p, '백업 및 복원').click()
   expect(google).toEqual([])
   await expect(button(p, '현재 도안 백업')).toBeVisible()
-  await p.goto('./privacy.html')
+  await p.goto('./privacy.html#visits')
   await expect(p.getByRole('heading', { name: '개인정보 처리 안내' })).toBeVisible()
+  await expect(p.locator('#visits')).toBeInViewport()
 })
 test('the shelf keeps empty folders, moves multiple books and removes only the folder', async ({
   page: p,
