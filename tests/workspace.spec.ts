@@ -824,6 +824,7 @@ test('font choice works offline, follows the browser across patterns and can be 
   context,
 }) => {
   await p.setViewportSize({ width: 320, height: 740 })
+  const picker = button(p, '화면 글꼴')
   const normal = button(p, '기본 · Pretendard')
   const handwriting = button(p, '그리운 옥수니 손글씨')
   const row = button(p, '12단 완료')
@@ -835,9 +836,33 @@ test('font choice works offline, follows the browser across patterns and can be 
   await p.reload()
   await ready(p)
   await button(p, '도안 관리').click()
+  await picker.click()
   await expect(normal).toHaveAttribute('aria-pressed', 'true')
+  const preview = p.getByLabel('글꼴 미리보기 문구')
+  const cards = p.locator('.fontGrid button')
+  await preview.fill('소매 12단 48코')
+  const families = new Set<string>()
+  for (const tab of ['단정한', '통통한', '손글씨']) {
+    await button(p, tab).click()
+    await expect(cards).toHaveCount(6)
+    await expect(cards.last()).toContainText('소매 12단 48코')
+    const loaded = await cards.locator('span:last-child').evaluateAll(async (spans) =>
+      Promise.all(
+        spans.map(async (el) => {
+          const name = getComputedStyle(el).fontFamily.split(',')[0]
+          return (await document.fonts.load('16px ' + name, '소매 12단 48코'))[0]?.family
+        }),
+      ),
+    )
+    for (const family of loaded) {
+      expect(family).toBeTruthy()
+      families.add(family)
+    }
+    expect(await p.locator('dialog').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+  }
+  expect(families.size).toBe(18)
   await handwriting.click()
-  await expect(handwriting).toHaveAttribute('aria-pressed', 'true')
+  await expect(picker).toContainText('그리운 옥수니 손글씨')
   await expect(p.locator('dialog')).toHaveCSS('font-family', /Griun Oksooni/)
   expect(await p.locator('dialog').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
   await button(p, '닫기').click()
@@ -857,7 +882,13 @@ test('font choice works offline, follows the browser across patterns and can be 
   await button(p, '확정하고 시작').click()
   await expect(p.locator('.textDesk')).toHaveCSS('font-family', /Griun Oksooni/)
   await button(p, '도안 관리').click()
-  await normal.click()
+  await picker.click()
+  await expect(handwriting).toHaveAttribute('aria-pressed', 'true')
+  await button(p, '통통한').click()
+  await button(p, '학교안심 몽글몽글').click()
+  await expect(p.locator('.textDesk')).toHaveCSS('font-family', /Monggeul/)
+  await picker.click()
+  await button(p, '기본 글꼴로').click()
   await button(p, '닫기').click()
   await p.reload()
   await expect(p.locator('.textDesk')).toHaveCSS('font-family', /^Pretendard/)

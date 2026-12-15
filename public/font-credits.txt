@@ -1,0 +1,157 @@
+단갈피 화면 글꼴
+웹폰트 파일은 제공된 형태로 사용합니다. 사용 조건은 글꼴마다 다릅니다.
+
+기본 · Pretendard
+Copyright (c) 2021, Kil Hyung-jin, with Reserved Font Name Pretendard.
+https://github.com/orioncactus/pretendard
+SIL Open Font License 1.1
+
+그리운 옥수니 손글씨 — 그리운 × 밍주밍
+https://www.griun.co.kr/fonts/oksooni
+https://noonnu.cc/font_page/1895
+폰트 파일 개작·수정·판매 금지
+
+한국교육학술정보원(KERIS) — 학교안심폰트
+Copyright © KERIS. All rights reserved.
+Copyright (c) 2025 by KERIS. All rights reserved.
+SIL Open Font License 1.1
+https://copyright.keris.or.kr/wft/fntDwnldView?fntGrpId=GFT202512150000000000002
+학교안심 그림일기  https://noonnu.cc/font_page/1481
+케리스 케듀체  https://noonnu.cc/font_page/1756
+학교안심 날개  https://noonnu.cc/font_page/1708
+학교안심 나들이  https://noonnu.cc/font_page/1482
+학교안심 마니또  https://noonnu.cc/font_page/1707
+학교안심 몽당분필  https://noonnu.cc/font_page/1660
+학교안심 몽글몽글  https://noonnu.cc/font_page/1306
+학교안심 떡볶이  https://noonnu.cc/font_page/1680
+학교안심 어항꾸미기  https://noonnu.cc/font_page/1657
+학교안심 지우개  https://noonnu.cc/font_page/1299
+
+이서윤체 — 흥국생명
+Copyright (c) 2021 by Heungkuk Life Insurance Co., Ltd. All rights reserved.
+https://www.heungkuklife.co.kr/jsps/front/company/ci/digit-hand-font-info.jsp
+https://noonnu.cc/font_page/872
+폰트 유료 판매 및 임의 수정·개작 후 재배포 금지
+
+카페24 슈퍼매직 — 카페24
+Copyright ⓒ Cafe24 Corp. All Rights Reserved.
+https://fonts.cafe24.com/
+https://noonnu.cc/font_page/1195
+소프트웨어 번들 및 웹 임베딩 허용. 글꼴 자체의 유료 판매 금지. 변경한 폰트는 OFL 적용.
+
+강원교육새음체 — 강원특별자치도교육청
+https://open.gwe.go.kr/main/content.do?key=m2307211207715
+https://noonnu.cc/font_page/806
+서체 자체의 유료 양도 및 판매 금지
+
+부산단디손글씨 — 부산광역시
+Copyright © Busan Metropolitan City. All rights reserved.
+https://www.busan.go.kr/bhbusan
+https://noonnu.cc/font_page/1991
+공공누리 제1유형(출처표시). 서체 판매 및 수정·편집·복사·배포 대가 수령 금지.
+
+엄마까투리체 — 안동시
+© 2019 ANDONG-SI. All rights reserved.
+https://www.andong.go.kr/portal/contents.do?mId=0301030500
+https://noonnu.cc/font_page/397
+서체 유료 양도·판매 및 불법 변형 금지
+
+낭만있구미체 — 구미시
+Copyright (c) 2024 by Gumi City. All rights reserved.
+https://www.gumi.go.kr/portal/contents.do?mid=0502070000
+https://noonnu.cc/font_page/1509
+서체 유료 판매 및 왜곡·변형 금지
+
+SIL Open Font License 1.1 — Pretendard 및 한국교육학술정보원 글꼴에 적용
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+https://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.

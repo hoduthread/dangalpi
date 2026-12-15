@@ -1,0 +1,80 @@
+@font-face {
+  font-family: 'Geurimilgi';
+  src: url('./fonts/diary.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Kedu';
+  src: url('./fonts/kedu.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Lee Seoyun';
+  src: url('./fonts/seoyun.woff') format('woff');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Nalgae';
+  src: url('./fonts/wing.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Cafe24 Supermagic';
+  src: url('./fonts/magic.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Gangwon Saeeum';
+  src: url('./fonts/saeeum.woff') format('woff');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Nadeuri';
+  src: url('./fonts/nadeuri.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Manito';
+  src: url('./fonts/manito.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Mondangbunfil';
+  src: url('./fonts/chalk.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Busan Dandi';
+  src: url('./fonts/dandi.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Monggeul';
+  src: url('./fonts/mongle.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Katuri';
+  src: url('./fonts/katuri.woff') format('woff');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Gumi Romance';
+  src: url('./fonts/gumi.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Tteokbokki';
+  src: url('./fonts/teok.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Eohang';
+  src: url('./fonts/aqua.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Jiugae';
+  src: url('./fonts/eraser.woff2') format('woff2');
+  font-display: swap;
+}

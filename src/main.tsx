@@ -21,6 +21,9 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { RegionEditor, TextEditor } from './Editors'
+import { FontPicker } from './FontPicker'
+import { getFont, fontStyle } from './fonts'
+import './fonts.css'
 import { CounterEditor } from './Counters'
 import { WorkLog, LogButton } from './WorkLog'
 import { RegionPreview, RowFinder } from './RowFinder'
@@ -500,6 +503,22 @@ function App({ initial }: { initial: Book }) {
             </button>
           </>,
         )
+      case 'fonts':
+        return (
+          <FontPicker
+            current={font}
+            close={() => open({ name: 'settings' })}
+            choose={(value) => {
+              setFont(value)
+              try {
+                saveAppFont(value)
+              } catch {
+                notice('저장 공간을 사용할 수 없어 이번에만 적용돼요.')
+              }
+              open({ name: 'settings' })
+            }}
+          />
+        )
       case 'settings':
         return popup(
           '도안 관리',
@@ -526,29 +545,17 @@ function App({ initial }: { initial: Book }) {
                 <option value="off">확인 없이 바로 완료</option>
               </select>
             </label>
-            <fieldset className="fontPicker">
-              <legend>화면 글꼴</legend>
-              <div>
-                {(['pretendard', 'oksooni'] as const).map((value) => (
-                  <button
-                    key={value}
-                    data-font={value}
-                    aria-pressed={font === value}
-                    onClick={() => {
-                      setFont(value)
-                      try {
-                        saveAppFont(value)
-                      } catch {
-                        notice('저장 공간을 사용할 수 없어 이번에만 적용돼요.')
-                      }
-                    }}
-                  >
-                    <Check size={16} aria-hidden="true" />
-                    {value === 'pretendard' ? '기본 · Pretendard' : '그리운 옥수니 손글씨'}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
+            <button
+              className="fontChoice spread"
+              aria-label="화면 글꼴"
+              aria-haspopup="dialog"
+              onClick={() => open({ name: 'fonts' })}
+            >
+              화면 글꼴
+              <span>
+                {getFont(font).label} <ChevronRight size={16} />
+              </span>
+            </button>
             <small>이 브라우저의 모든 도안에 적용돼요. PDF와 사진 속 글자는 그대로예요.</small>
             {p &&
               b.pieces.map((part, i) => (
@@ -1007,6 +1014,7 @@ function App({ initial }: { initial: Book }) {
     <div
       className={locked ? 'app locked' : 'app'}
       data-font={font}
+      style={fontStyle(font)}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault()

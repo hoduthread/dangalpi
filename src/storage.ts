@@ -8,6 +8,7 @@ import {
   type Box,
   type Stroke,
 } from './model'
+import { getFont, type AppFont } from './fonts'
 import { demo } from './sample'
 import { validLog } from './log'
 import { pauseTimer, validTime } from './workTime'
@@ -44,10 +45,9 @@ export function readPanelLeft() {
 export function savePanelLeft(left: boolean) {
   localStorage.setItem(dbName + ':panelSide', left ? 'left' : 'right')
 }
-export type AppFont = 'pretendard' | 'oksooni'
 export function readAppFont(): AppFont {
   try {
-    return localStorage.getItem(dbName + ':font') === 'oksooni' ? 'oksooni' : 'pretendard'
+    return getFont(localStorage.getItem(dbName + ':font')).id
   } catch {
     return 'pretendard'
   }
