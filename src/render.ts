@@ -1,6 +1,7 @@
 import { tr, language } from './i18n.ts'
 import { useEffect, useState } from 'react'
-import type { PDFDocumentLoadingTask } from 'pdfjs-dist'
+import type { PDFDocumentLoadingTask, PDFPageProxy } from 'pdfjs-dist'
+import { findLabels, sizeValues, sizeDefaults, type SizeChoice } from './patternSize'
 import { fileFor } from './storage'
 import { sheet } from './sample'
 import { suggestRows, type Suggestion, type Run } from './suggest'
@@ -22,8 +23,48 @@ async function pdf(file: Blob) {
     disableWorkerRendering: true,
   })
 }
-// Read only the selected passage. The transient text never enters a book or backup.
-async function analyzePassage(id: string, page: number, [x, y, w, h]: Box, signal: AbortSignal) {
+export async function readSizeLabels(id: string, signal: AbortSignal) {
+  const file = await fileFor(id)
+  if (!file || signal.aborted) return
+  const task = await pdf(file)
+  try {
+    const doc = await task.promise
+    for (let n = 1; n <= Math.min(3, doc.numPages) && !signal.aborted; n++) {
+      const content = await (await doc.getPage(n)).getTextContent()
+      const found = findLabels(
+        content.items.map((t) => ('str' in t ? t.str + (t.hasEOL ? '\n' : ' ') : '')).join(''),
+      )
+      if (found) return found
+    }
+  } finally {
+    await task.destroy()
+  }
+}
+async function pageRuns(p: PDFPageProxy) {
+  const vp = p.getViewport({ scale: 1 })
+  const data = await p.getTextContent()
+  const runs: Run[] = []
+  for (const t of data.items) {
+    if (!('str' in t) || !t.str.trim()) continue
+    const [a, b] = vp.convertToViewportPoint(t.transform[4], t.transform[5])
+    runs.push({
+      text: t.str,
+      x: a / vp.width,
+      y: (b - 0.35 * t.height) / vp.height,
+      width: t.width / vp.width,
+      height: t.height / vp.height,
+    })
+  }
+  return runs
+}
+// Keep text in memory only. Store just the reviewed choices and coordinates.
+async function analyzePassage(
+  id: string,
+  page: number,
+  [x, y, w, h]: Box,
+  signal: AbortSignal,
+  choice?: SizeChoice,
+) {
   const blob = await fileFor(id)
   if (!blob || signal.aborted) return
   const task = await pdf(blob)
@@ -32,33 +73,38 @@ async function analyzePassage(id: string, page: number, [x, y, w, h]: Box, signa
     const doc = await task.promise
     if (signal.aborted) return
     const p = await doc.getPage(page + 1)
-    const vp = p.getViewport({ scale: 1 })
-    const data = await p.getTextContent()
+    const data = await pageRuns(p)
     if (signal.aborted) return
     const runs: Run[] = []
-    for (const t of data.items) {
-      if (!('str' in t) || !t.str.trim()) continue
-      const [a, b] = vp.convertToViewportPoint(t.transform[4], t.transform[5])
-      const width = t.width / vp.width / w,
-        height = t.height / vp.height / h
-      const left = (a / vp.width - x) / w,
-        center = (b / vp.height - y) / h - 0.35 * height
+    for (const t of data) {
+      const width = t.width / w,
+        height = t.height / h
+      const left = (t.x - x) / w,
+        center = (t.y - y) / h
       if (left + width / 2 >= 0 && left + width / 2 <= 1 && center >= 0 && center <= 1)
-        runs.push({ text: t.str, x: left, y: center, width, height })
+        runs.push({ text: t.text, x: left, y: center, width, height })
     }
-    return suggestRows(runs)
+    const suggestion = suggestRows(runs)
+    if (choice && suggestion)
+      suggestion.size = sizeDefaults(data, choice, [x, y, w, h], suggestion.rows.length)
+    return suggestion
   } finally {
     await task.destroy()
   }
 }
 export function useSuggestion(book: Book, source?: { page: number; rect: Box }) {
-  const key = source && book.kind === 'pdf' ? [book.id, source.page, ...source.rect].join(':') : ''
+  const key =
+    source && book.kind === 'pdf'
+      ? [book.id, source.page, ...source.rect, book.sizeChoice?.index, book.sizeChoice?.labels.length].join(
+          ':',
+        )
+      : ''
   const [result, setResult] = useState<{ key: string; value?: Suggestion }>()
   useEffect(() => {
     if (!key || !source) return
     const controller = new AbortController()
     const timer = setTimeout(() => {
-      analyzePassage(book.id, source.page, source.rect, controller.signal)
+      analyzePassage(book.id, source.page, source.rect, controller.signal, book.sizeChoice)
         .catch(() => undefined)
         .then((value) => {
           if (!controller.signal.aborted) setResult({ key, value })
@@ -94,6 +140,7 @@ export async function inspect(file: Blob, isPDF: boolean) {
     await task.destroy()
   }
 }
+const sizeMarks = new WeakMap<HTMLCanvasElement, Box[]>()
 async function renderPage(b: Book, page: number, signal: AbortSignal, cover = false) {
   let task: PDFDocumentLoadingTask | undefined
   try {
@@ -114,6 +161,13 @@ async function renderPage(b: Book, page: number, signal: AbortSignal, cover = fa
       canvas.width = Math.ceil(viewport.width)
       canvas.height = Math.ceil(viewport.height)
       await p.render({ canvas, canvasContext: ctx, viewport }).promise
+      if (!cover && b.sizeChoice && !signal.aborted) {
+        const runs = await pageRuns(p).catch(() => [])
+        sizeMarks.set(
+          canvas,
+          sizeValues(runs, b.sizeChoice).values.map((v) => v.rect),
+        )
+      }
     } else {
       const url = URL.createObjectURL(blob)
       try {
@@ -154,8 +208,18 @@ export function renderCover(book: Book, signal: AbortSignal) {
   return result
 }
 
-export function useCanvas(b: Book, page: number) {
-  const key = [b.id, page, b.contrast, b.kind === 'demo' ? language() : ''].join(':')
+export function useCanvas(
+  b: Book,
+  page: number,
+): { key: string; canvas?: HTMLCanvasElement; error?: string; sizeMarks?: Box[] } {
+  const key = [
+    b.id,
+    page,
+    b.contrast,
+    b.kind === 'demo' ? language() : '',
+    b.sizeChoice?.index,
+    b.sizeChoice?.labels.length,
+  ].join(':')
   const [state, set] = useState<{ key: string; canvas?: HTMLCanvasElement; error?: string }>({ key: '' })
   useEffect(() => {
     if (page < 0 || b.kind === 'text') return
@@ -170,7 +234,9 @@ export function useCanvas(b: Book, page: number) {
       })
     return () => controller.abort()
   }, [key])
-  return state.key === key ? state : { key }
+  return state.key === key
+    ? { ...state, sizeMarks: state.canvas ? sizeMarks.get(state.canvas) : undefined }
+    : { key }
 }
 // Normalize uneven lighting with a local estimate of paper brightness.
 function enhance(canvas: HTMLCanvasElement) {

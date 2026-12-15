@@ -16,6 +16,7 @@ export type Dialog =
         | 'rename'
         | 'measure'
         | 'pattern'
+        | 'size'
         | 'fonts'
         | 'legacy'
         | 'manage'

@@ -154,7 +154,7 @@ function Surface({ image }: { image: HTMLCanvasElement }) {
 }
 function Reference({ b, edit, linked }: Base & { linked?: { page: number; rect: Box } }) {
   const ref = linked ?? b.reference!
-  const { canvas, error } = useCanvas(b, ref.page)
+  const { canvas, error, sizeMarks } = useCanvas(b, ref.page)
   const [zoom, set] = useState(1)
   const [x, y, w, h] = ref.rect
   return (
@@ -184,6 +184,9 @@ function Reference({ b, edit, linked }: Base & { linked?: { page: number; rect: 
           >
             <div style={{ position: 'absolute', ...rect([-x / w, -y / h, 1 / w, 1 / h]) }}>
               <Surface image={canvas} />
+              {sizeMarks?.map((area, i) => (
+                <div key={i} className="sizeMark" style={rect(area)} />
+              ))}
               <Marks items={b.ink[ref.page] || []} ratio={canvas.height / canvas.width} />
             </div>
           </div>
@@ -206,7 +209,7 @@ type Drag = {
 }
 export function Reader(props: Props) {
   const { b, edit, open, notice, tool, setTool, follow, editing, editingIndex } = props
-  const { canvas, error } = useCanvas(b, b.page)
+  const { canvas, error, sizeMarks } = useCanvas(b, b.page)
   const [color, setColor] = useState(0),
     [weight, setWeight] = useState(1)
   const eraserRadius = [5, 10, 18][weight]
@@ -799,6 +802,9 @@ export function Reader(props: Props) {
                   }}
                 >
                   <Surface image={canvas} />
+                  {sizeMarks?.map((area, i) => (
+                    <div key={i} className="sizeMark" style={rect(area)} />
+                  ))}
                   <Marks ratio={ratio} items={preview || inks} />
                   {editing && editing.page === b.page && (
                     <div className="editingBand" style={rect(editing.rect)} />

@@ -1,5 +1,6 @@
 import { tr, language } from './i18n.ts'
 import { validBox } from './links.ts'
+import { validSize } from './patternSize.ts'
 import { openDB, type DBSchema } from 'idb'
 import {
   counterUnits,
@@ -214,6 +215,7 @@ export function checkBook(b: Book) {
   }
   if (
     !['pdf', 'image', 'demo', 'text'].includes(b.kind) ||
+    (b.sizeChoice !== undefined && !validSize(b.sizeChoice)) ||
     (b.projectState !== undefined && !projectStates.includes(b.projectState)) ||
     (b.favorite !== undefined && typeof b.favorite !== 'boolean') ||
     (b.folder !== undefined && (typeof b.folder !== 'string' || b.folder.length > 60)) ||

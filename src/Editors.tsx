@@ -482,6 +482,7 @@ export function RegionEditor({
   const [r, set] = useState(initial)
   const [linking, connect] = useState<{ proposal?: Suggestion }>()
   const [lastHint, setLastHint] = useState<number>()
+  const [sizeHint, setSizeHint] = useState<Suggestion['size']>()
   const analysis = useSuggestion(
     book,
     !tasks && !redrawing && [0, 2].includes(r.mode) && !r.links ? r : undefined,
@@ -504,6 +505,7 @@ export function RegionEditor({
     if (initial.rect === r.rect) return
     layouts.current.clear()
     setLastHint(undefined)
+    setSizeHint(undefined)
     set((prev) => ({
       ...prev,
       page: initial.page,
@@ -585,14 +587,37 @@ export function RegionEditor({
         book={book}
         r={r}
         proposal={linking.proposal}
+        allowSize={index < 0 && r.times === 1 && !r.links && !r.counters.length && !r.initial}
         cancel={() => connect(undefined)}
-        apply={(links) => {
+        apply={(links, useSize) => {
+          const choice = useSize ? linking.proposal?.size : undefined
+          const defaults: Partial<Region> = {}
+          if (choice && choice.times > 0 && links.rows.length === linking.proposal?.rows.length) {
+            defaults.times = choice.times
+            defaults.mode = choice.times > 1 ? 2 : 0
+            if (choice.initial && choice.delta) {
+              if (!r.face) defaults.face = 1
+              defaults.initial = choice.initial
+              defaults.counters = [
+                {
+                  label: tr(choice.delta > 0 ? '코늘림' : '코줄임'),
+                  start: r.first,
+                  interval: links.rows.length,
+                  delta: choice.delta,
+                  times: 0,
+                },
+              ]
+              setStitchIndex(0)
+            }
+            setSizeHint(choice)
+          }
           change({
             links,
             rows: links.rows.length,
             bands: [],
             cursor: 0,
             ...(simple && everyRow(r) ? { counters: [{ ...r.counters[0], times: 0 }] } : {}),
+            ...defaults,
           })
           if (!r.links) setLastHint(linking.proposal?.last)
           connect(undefined)
@@ -699,6 +724,14 @@ export function RegionEditor({
                 lastHint={lastHint}
                 connect={(proposal) => connect({ proposal })}
               />
+            )}
+            {r.links && sizeHint?.target && book.sizeChoice && (
+              <p className="sizeHint">
+                {book.sizeChoice.labels[book.sizeChoice.index]} · {tr('원문 목표 {0}코', sizeHint.target)}
+                {final !== null && final !== sizeHint.target && (
+                  <small role="alert">{tr('예상 코 수가 원문과 달라요. 확인해 주세요.')}</small>
+                )}
+              </p>
             )}
             {r.mode === 5 && <ChartOptions r={r} change={change} />}
             {gridChanged && initial.across && initial.cursor > 0 && (

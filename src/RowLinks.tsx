@@ -29,7 +29,7 @@ function PassageView({
   selected: number[]
   assign: (rect: Box) => void
 }) {
-  const { canvas, error } = useCanvas(book, source.page)
+  const { canvas, error, sizeMarks } = useCanvas(book, source.page)
   const host = useRef<HTMLCanvasElement>(null)
   const [zoom, setZoom] = useState(1)
   const [pan, setPan] = useState(false)
@@ -145,6 +145,19 @@ function PassageView({
             }}
           >
             <canvas ref={host} />
+            {sizeMarks?.map(([sx, sy, sw, sh], i) => {
+              const left = Math.max(sx, x),
+                top = Math.max(sy, y)
+              const width = Math.min(sx + sw, x + w) - left,
+                height = Math.min(sy + sh, y + h) - top
+              return width > 0 && height > 0 ? (
+                <span
+                  key={i}
+                  className="sizeMark"
+                  style={style([(left - x) / w, (top - y) / h, width / w, height / h])}
+                />
+              ) : null
+            })}
             {[...unique].map(([key, a]) => (
               <i key={key} className={chosen.has(key) ? 'chosen' : ''} style={style(a)} />
             ))}
@@ -163,16 +176,20 @@ export function RowLinks({
   book,
   r,
   proposal,
+  allowSize,
   cancel,
   apply,
 }: {
   book: Book
   r: Region
   proposal?: Suggestion
+  allowSize: boolean
   cancel: () => void
-  apply: (links: Links) => void
+  apply: (links: Links, useSize: boolean) => void
 }) {
   const [count, setCount] = useState(proposal?.rows.length ?? r.rows)
+  const [useSize, chooseSize] = useState(true)
+  const sizeInfo = proposal?.rows.length === count ? proposal?.size : undefined
   const [primary, setPrimary] = useState<Draft>(r.links?.rows ?? proposal?.rows ?? [])
   const [secondary, setSecondary] = useState<Draft>(r.links?.partner?.rows ?? [])
   const [paired, pair] = useState(!!r.links?.partner)
@@ -291,6 +308,38 @@ export function RowLinks({
             ) : (
               <small className="danger">{tr('참고 창의 단수가 달라요. 직접 연결해 주세요.')}</small>
             ))}
+          {sizeInfo && book.sizeChoice && !second && (
+            <div className="sizeHint">
+              <b>
+                {book.sizeChoice.labels[book.sizeChoice.index]} · {tr('반복 {0}회', sizeInfo.times)}
+                {sizeInfo.target && ' · ' + tr('원문 목표 {0}코', sizeInfo.target)}
+              </b>
+              {sizeInfo.initial && sizeInfo.delta && (
+                <small>
+                  {tr(
+                    '시작 {0}코 · {1}단마다 {2}코',
+                    sizeInfo.initial,
+                    count,
+                    (sizeInfo.delta > 0 ? '+' : '') + sizeInfo.delta,
+                  )}
+                </small>
+              )}
+              {sizeInfo.times === 0 ? (
+                <small>{tr('이 사이즈는 0회예요. 이 구간은 건너뛰세요.')}</small>
+              ) : (
+                allowSize && (
+                  <label className="linkPartner">
+                    <input
+                      type="checkbox"
+                      checked={useSize}
+                      onChange={(e) => chooseSize(e.target.checked)}
+                    />
+                    {tr('이 값으로 시작')}
+                  </label>
+                )
+              )}
+            </div>
+          )}
           {draft && (
             <div className="autoSummary" aria-live="polite">
               <b>{tr('번호를 눌러 확인하고, 틀린 곳만 다시 그리세요.')}</b>
@@ -410,16 +459,19 @@ export function RowLinks({
           <button onClick={cancel}>{tr('취소')}</button>
           <button
             className="primary"
-            disabled={!complete || !selected.length}
+            disabled={!complete || !selected.length || (allowSize && sizeInfo?.times === 0)}
             onClick={() =>
-              apply({
-                rows: primary.slice(0, size) as Box[],
-                last: r.links?.last && r.links.last < size ? r.links.last : undefined,
-                partner:
-                  paired && partner
-                    ? { page: partner.page, rect: partner.rect, rows: secondary.slice(0, size) as Box[] }
-                    : undefined,
-              })
+              apply(
+                {
+                  rows: primary.slice(0, size) as Box[],
+                  last: r.links?.last && r.links.last < size ? r.links.last : undefined,
+                  partner:
+                    paired && partner
+                      ? { page: partner.page, rect: partner.rect, rows: secondary.slice(0, size) as Box[] }
+                      : undefined,
+                },
+                allowSize && useSize && !!sizeInfo?.times,
+              )
             }
           >
             {tr('연결 적용')}

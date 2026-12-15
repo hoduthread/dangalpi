@@ -3,6 +3,7 @@ import type { Box } from './model.ts'
 // Text runs in passage coordinates. y is the estimated centre, not the baseline.
 export type Run = { text: string; x: number; y: number; width: number; height: number }
 export type Suggestion = {
+  size?: import('./patternSize.ts').SizeDefaults
   rows: (Box | undefined)[]
   sources: number[]
   inferred: boolean

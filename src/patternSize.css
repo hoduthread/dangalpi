@@ -1,0 +1,62 @@
+.patternSizes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(63px, 1fr));
+  gap: 7px;
+}
+.patternSizes button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  padding: 10px 4px;
+  overflow-wrap: anywhere;
+}
+.patternSizes b {
+  max-width: 100%;
+}
+.modal .patternSizes button[aria-pressed='true'] {
+  background: #31563f;
+  color: white;
+  border-color: var(--green);
+}
+.patternSizes button[aria-pressed='true'] small {
+  color: white;
+}
+.sizeMark {
+  position: absolute;
+  pointer-events: none;
+  background: rgba(255, 199, 49, 0.44);
+  mix-blend-mode: multiply;
+  box-shadow: 0 0 0 1px #eaa9279e;
+  border-radius: 2px;
+}
+.first .sizePick {
+  margin-top: 8px;
+  min-height: 38px;
+  color: var(--green);
+}
+.sizeHint {
+  padding: 10px 12px;
+  background: #fff5d7;
+  border-radius: 10px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.sizeHint small {
+  display: block;
+  color: #624d21;
+}
+@media (max-width: 885px) {
+  .first .sizePick {
+    margin: 0;
+    padding: 4px 8px;
+  }
+  .first:has(.sizePick) h2 {
+    display: none;
+  }
+  .meter:has(.first) .first:has(.sizePick) {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+}

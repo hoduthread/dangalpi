@@ -1,5 +1,59 @@
 // Korean UI strings mapped to English, Japanese, Simplified Chinese and Spanish.
 export const messages: Record<string, readonly [string, string, string, string]> = {
+  '내 사이즈': ['My size', '編むサイズ', '我的尺码', 'Mi talla'],
+  '원문의 순서가 맞는지 확인한 뒤 이 도안에서 뜰 사이즈를 고르세요.': [
+    'Check the order against the pattern, then choose the size to knit.',
+    '原文と順番を照らし合わせて、編むサイズを選んでください。',
+    '请核对图解中的顺序再选择要织的尺码。',
+    'Comprueba el orden del patrón y elige tu talla.',
+  ],
+  '사이즈를 찾는 중…': ['Looking for sizes…', 'サイズを検索中…', '正在查找尺码…', 'Buscando tallas…'],
+  '도안에 적힌 순서대로 공백으로 구분해 주세요.': [
+    'Enter sizes in pattern order, separated by spaces.',
+    '原文の順にスペースで区切って入力してください。',
+    '按图解顺序输入尺码，用空格分隔。',
+    'Escribe las tallas en orden, separadas por espacios.',
+  ],
+  '사이즈 목록 수정': ['Edit sizes', 'サイズ一覧を編集', '修改尺码列表', 'Editar tallas'],
+  '중복 없이 2~40개를 입력하세요.': [
+    'Enter 2 to 40 distinct sizes.',
+    '重複しないサイズを2〜40個入力してください。',
+    '请输入 2 至 40 个不同的尺码。',
+    'Introduce entre 2 y 40 tallas distintas.',
+  ],
+  '개수가 맞는 숫자 묶음에서 내 값을 강조해요. 저장한 구간은 바뀌지 않아요.': [
+    'Your value is highlighted in matching lists. Saved sections stay unchanged.',
+    '個数が合う数列で選んだ値を強調します。保存済みの区間は変わりません。',
+    '当数值数量与尺码数量匹配时，高亮对应数值。已存区段不会改变。',
+    'Se resalta tu valor en las listas que coincidan. Las secciones guardadas no cambian.',
+  ],
+  '선택 해제': ['Clear', '解除', '清除', 'Quitar'],
+  '원문 목표 {0}코': [
+    'Pattern target {0} sts',
+    '原文の目標 {0}目',
+    '图解目标 {0} 针',
+    'Objetivo de {0} pts',
+  ],
+  '예상 코 수가 원문과 달라요. 확인해 주세요.': [
+    'The stitch count differs from the pattern. Check the settings.',
+    '原文と目数が異なります。設定を確認してください。',
+    '预计针数与图解不符，请检查设置。',
+    'El total difiere del patrón. Revisa los ajustes.',
+  ],
+  '반복 {0}회': ['{0} repeats', '{0}回繰り返し', '重复 {0} 次', '{0} repeticiones'],
+  '시작 {0}코 · {1}단마다 {2}코': [
+    'Start with {0} sts · {2} sts every {1} rows',
+    '開始 {0}目 · {1}段ごとに{2}目',
+    '起始 {0} 针 · 每 {1} 行 {2} 针',
+    'Inicio con {0} pts · {2} pts cada {1} vueltas',
+  ],
+  '이 사이즈는 0회예요. 이 구간은 건너뛰세요.': [
+    'Zero repeats for this size. Skip this section.',
+    'このサイズは0回です。この区間は飛ばしてください。',
+    '此尺码重复 0 次，请跳过此区段。',
+    'Esta talla indica 0 repeticiones. Omite esta sección.',
+  ],
+  '이 값으로 시작': ['Use these values', 'この値で開始', '使用这些数值', 'Usar estos valores'],
   '단 번호를 찾지 못했어요. 직접 연결할 수 있어요.': [
     'No row numbers detected. You can link rows manually.',
     '段番号が見つかりません。手動で設定できます。',

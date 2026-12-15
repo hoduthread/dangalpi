@@ -32,6 +32,8 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { RegionEditor, TextEditor } from './Editors'
+import { PatternSizeDialog } from './PatternSizeDialog'
+import { sizeName } from './patternSize'
 import { FontPicker } from './FontPicker'
 import { fontLabel, getFont, fontStyle } from './fonts'
 import './fonts.css'
@@ -668,6 +670,8 @@ function App({ initial }: { initial: Book }) {
             </a>
           </SettingsDialog>
         )
+      case 'size':
+        return <PatternSizeDialog b={b} edit={edit} close={close} />
       case 'pattern':
         return popup(
           tr('도안 관리'),
@@ -675,6 +679,14 @@ function App({ initial }: { initial: Book }) {
             <p className="info">
               {b.title} · {tr(format[b.kind])}
             </p>
+            {b.kind === 'pdf' && (
+              <button className="menuItem" onClick={() => open({ name: 'size' })}>
+                <Text />
+                {tr('내 사이즈')}
+                {b.sizeChoice && ' · ' + sizeName(b.sizeChoice)}
+                <ChevronRight />
+              </button>
+            )}
             {p &&
               b.pieces.map((part, i) => (
                 <button
@@ -1211,6 +1223,7 @@ function App({ initial }: { initial: Book }) {
             onClick={() => open({ name: 'pattern' })}
           >
             <b>{b.title}</b>
+            {b.sizeChoice && <small>{sizeName(b.sizeChoice)}</small>}
             {b.kind === 'demo' && <small>{tr('예시')}</small>}
             <ChevronDown />
           </button>

@@ -81,3 +81,43 @@ test('omitted rows block apply until manually linked', async ({ page: p }) => {
   await p.mouse.up()
   await expect(btn(p, '연결 적용')).toBeEnabled()
 })
+test('choose one size, use its default and leave the saved region unchanged after changing sizes', async ({
+  page: p,
+}) => {
+  await p.goto('/')
+  await p
+    .getByLabel('도안 파일')
+    .setInputFiles({
+      name: 'sizes.pdf',
+      mimeType: 'application/pdf',
+      buffer: pdf([
+        'Sizes: XS S M L',
+        'Row 1: knit',
+        'Row 2: purl',
+        'Repeat rows 1-2 a total of 2 [4, 6, 8] times',
+      ]),
+    })
+  await btn(p, '내 사이즈').click()
+  await p.locator('.patternSizes button').nth(2).click()
+  await btn(p, '저장').click()
+  await expect(p.locator('.sizeMark')).toHaveCount(1)
+  await btn(p, '구간 지정').click()
+  const a = (await p.locator('.page canvas').boundingBox())!
+  await p.mouse.move(a.x + 0.06 * a.width, a.y + 0.16 * a.height)
+  await p.mouse.down()
+  await p.mouse.move(a.x + 0.92 * a.width, a.y + 0.4 * a.height, { steps: 6 })
+  await p.mouse.up()
+  await btn(p, '자동 연결 검토').click()
+  await expect(p.locator('.sizeHint')).toContainText('반복 6회')
+  await btn(p, '연결 적용').click()
+  await expect(p.locator('.repeatTotal')).toContainText('총 12단')
+  await btn(p, '뜨기 시작').click()
+  await p.reload()
+  await expect(p.locator('.sizeMark')).toHaveCount(1)
+  await btn(p, '도안 관리').click()
+  await p.locator('dialog .menuItem').filter({ hasText: '내 사이즈' }).click()
+  await p.locator('.patternSizes button').first().click()
+  await btn(p, '저장').click()
+  await p.locator('.mode').click()
+  await expect(p.locator('.repeatTotal')).toContainText('총 12단')
+})
