@@ -20,6 +20,8 @@ import { getFont, type AppFont } from './fonts'
 import { demo } from './sample'
 import { validLog } from './log'
 import { pauseTimer, validTime } from './workTime'
+import { photoIds, photoError, photoLimit, verifyPhoto, type PhotoFiles } from './photos'
+export { digest } from './photos'
 
 interface Library extends DBSchema {
   books: { key: string; value: Book }
@@ -82,6 +84,28 @@ const database = openDB<Library>(dbName, 1, {
   },
 })
 export const fileFor = async (id: string) => (await database).get('files', id)
+const photoKey = (sha: string) => 'photo:' + sha
+export const photoFor = (sha: string) => fileFor(photoKey(sha))
+// A photo can be used by a copy, a different project or a recoverable revision.
+// Only inspect those references when a photo might actually have been removed.
+export async function releasePhotos(candidates: string[]) {
+  if (!candidates.length) return
+  const tx = (await database).transaction(['books', 'files', 'settings'], 'readwrite')
+  const pending = new Set(candidates)
+  const keep = (book: Book) => photoIds(book).forEach((id) => pending.delete(id))
+  const journal = readJournal()
+  if (journal) keep(journal)
+  const [books, history] = await Promise.all([
+    tx.objectStore('books').getAll(),
+    tx.objectStore('settings').getAll(IDBKeyRange.bound('revisions:', 'revisions:\uffff')),
+  ])
+  books.forEach(keep)
+  for (const raw of history) (JSON.parse(raw) as Book[]).forEach(keep)
+  await Promise.all([
+    ...Array.from(pending, (sha) => tx.objectStore('files').delete(photoKey(sha))),
+    tx.done,
+  ])
+}
 export async function library() {
   const db = await database
   return (await db.getAll('books')).sort((a, b) => b.updated - a.updated)
@@ -226,10 +250,14 @@ export function journal(book: Book) {
     /* quota: rely on the ongoing IndexedDB write */
   }
 }
-export async function save(book: Book, file?: Blob) {
+export async function save(book: Book, file?: Blob, photos?: PhotoFiles) {
   const db = await database
-  const tx = db.transaction(file ? ['books', 'files', 'settings'] : ['books', 'settings'], 'readwrite')
+  const tx = db.transaction(
+    file || photos?.size ? ['books', 'files', 'settings'] : ['books', 'settings'],
+    'readwrite',
+  )
   await Promise.all([
+    ...Array.from(photos ?? [], ([sha, blob]) => tx.objectStore('files').put(blob, photoKey(sha))),
     tx.objectStore('books').put(book, book.id),
     tx.objectStore('settings').put(book.id, 'last'),
     file && tx.objectStore('files').put(file, book.id),
@@ -239,12 +267,21 @@ export async function save(book: Book, file?: Blob) {
 export async function remove(id: string) {
   const db = await database
   const tx = db.transaction(['books', 'files', 'settings'], 'readwrite')
+  const [book, history] = await Promise.all([
+    tx.objectStore('books').get(id),
+    tx.objectStore('settings').get('revisions:' + id),
+  ])
   await Promise.all([
     tx.objectStore('books').delete(id),
     tx.objectStore('files').delete(id),
     tx.objectStore('settings').delete('revisions:' + id),
     tx.done,
   ])
+  if (book)
+    void releasePhotos([
+      ...photoIds(book),
+      ...(JSON.parse(history ?? '[]') as Book[]).flatMap(photoIds),
+    ]).catch(() => {})
 }
 export async function revisions(id: string): Promise<Book[]> {
   const raw = await (await database).get('settings', 'revisions:' + id)
@@ -259,12 +296,28 @@ export async function rememberSynced(b: Book) {
   if (!exists) return
   const previous: Book[] = raw ? JSON.parse(raw) : []
   await Promise.all([settings.put(JSON.stringify([snapshot(b), ...previous].slice(0, 8)), key), tx.done])
+  releaseOldPhotos(previous, b)
+}
+function releaseOldPhotos(previous: Book[], next: Book) {
+  if (previous.length < 8) return
+  const kept = new Set([next, ...previous.slice(0, 7)].flatMap(photoIds))
+  void releasePhotos(
+    previous
+      .slice(7)
+      .flatMap(photoIds)
+      .filter((id) => !kept.has(id)),
+  ).catch(() => {})
 }
 // Save the previous metadata in the same transaction as an incoming revision.
 // A local edit or a full disk cancels the replacement. Originals stay immutable.
-export async function replaceProgress(before: Book, after: Book, valid: () => boolean) {
+export async function replaceProgress(
+  before: Book,
+  after: Book,
+  valid: () => boolean,
+  photos?: PhotoFiles,
+) {
   const db = await database
-  const tx = db.transaction(['books', 'settings'], 'readwrite')
+  const tx = db.transaction(['books', 'settings', 'files'], 'readwrite')
   const items = tx.objectStore('books'),
     prefs = tx.objectStore('settings')
   const key = 'revisions:' + before.id
@@ -273,16 +326,14 @@ export async function replaceProgress(before: Book, after: Book, valid: () => bo
   const snapshots: Book[] = raw ? JSON.parse(raw) : []
   await Promise.all([
     prefs.put(JSON.stringify([snapshot(current), ...snapshots].slice(0, 8)), key),
+    ...Array.from(photos ?? [], ([sha, blob]) => tx.objectStore('files').put(blob, photoKey(sha))),
     items.put(after, after.id),
     tx.done,
   ])
+  releaseOldPhotos(snapshots, current)
   return true
 }
 export const find = async (id: string) => (await database).get('books', id)
-export async function digest(file: Blob) {
-  const bytes = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
-  return Array.from(new Uint8Array(bytes), (n) => n.toString(16).padStart(2, '0')).join('')
-}
 export function checkBook(b: Book) {
   const page = (n: number) => Number.isInteger(n) && n >= 0 && n < b.pages
   const wrong = () => {
@@ -408,6 +459,11 @@ export async function backup(b: Book) {
   if (file && file.size > 300 * 1024 * 1024) throw Error(tr('파일 백업은 원본 300MB까지 지원해요.'))
   const data: Record<string, Uint8Array> = { 'book.json': strToU8(JSON.stringify({ version: 1, book })) }
   if (file) data.original = new Uint8Array(await file.arrayBuffer())
+  for (const sha of photoIds(book)) {
+    const blob = await photoFor(sha)
+    if (!blob) throw photoError()
+    data['photos/' + sha + '.jpg'] = new Uint8Array(await blob.arrayBuffer())
+  }
   const a = document.createElement('a')
   a.href = URL.createObjectURL(
     new Blob([new Uint8Array(zipSync(data, { level: 0 }))], { type: 'application/zip' }),
@@ -419,16 +475,24 @@ export async function backup(b: Book) {
 export async function restore(file: File) {
   const { unzipSync, strFromU8 } = await import('fflate')
   const data = unzipSync(new Uint8Array(await file.arrayBuffer()), {
-    filter: (f) => ['book.json', 'original'].includes(f.name) && f.originalSize <= 300 * 1024 * 1024,
+    filter: (f) =>
+      (['book.json', 'original'].includes(f.name) && f.originalSize <= 300 * 1024 * 1024) ||
+      (/^photos\/[a-f0-9]{64}\.jpg$/.test(f.name) && f.originalSize <= photoLimit),
   })
   const { version, book: b } = JSON.parse(strFromU8(data['book.json'])) as { version: number; book: Book }
   if (version !== 1) throw Error(tr('지원하지 않는 백업 버전입니다.'))
   checkBook(b)
+  const photos: PhotoFiles = new Map()
+  for (const sha of photoIds(b)) {
+    const bytes = data['photos/' + sha + '.jpg']
+    if (!bytes) throw photoError()
+    photos.set(sha, await verifyPhoto(sha, new Blob([new Uint8Array(bytes)])))
+  }
   const blob = data.original ? new Blob([new Uint8Array(data.original)]) : undefined
   if (['pdf', 'image'].includes(b.kind) && !blob) throw Error(tr('원본이 없는 백업입니다.'))
   b.id = crypto.randomUUID()
   b.updated = Date.now()
-  return { book: b, blob }
+  return { book: b, blob, photos }
 }
 // Desktop backups contain paths, not file bytes. Match explicitly selected originals by digest.
 type DesktopDoc = Omit<

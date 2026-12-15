@@ -330,7 +330,8 @@ export function DrivePanel({
                           {tr('이 도안 자동 저장')}
                           <small>
                             ‘{book.title}
-                            {tr('’ 원본과 작업 기록을 저장하고 변경 시 갱신해요.')}
+                            {tr('’ 원본과 작업 기록을 저장하고 변경 시 갱신해요.')}{' '}
+                            {tr('작업 사진도 내 Google 계정의 저장 공간을 사용해요.')}
                           </small>
                         </span>
                         <i />
@@ -369,6 +370,13 @@ export function DrivePanel({
                             '원본과 작업 기록을 별도로 저장해요. 다른 기기에서 같은 폴더를 열어 불러오세요.',
                           )}
                     </p>
+                    {book.log?.some((e) => e.photos?.length) && (
+                      <small>
+                        {tr(
+                          '작업 사진은 Drive에 별도 파일로 저장돼요. 기록에서 사진을 빼도 Drive 파일은 남아요.',
+                        )}
+                      </small>
+                    )}
                     <button
                       className="primary"
                       disabled={

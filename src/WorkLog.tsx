@@ -2,6 +2,7 @@ import { tr, logLabel } from './i18n.ts'
 import { useState } from 'react'
 import {
   CalendarDays,
+  Images,
   List,
   Check,
   ChevronRight,
@@ -43,6 +44,8 @@ import {
 import type { Book } from './model'
 import { Icon, Modal, type Edit } from './ui'
 import { WorkCalendar } from './WorkCalendar'
+import { PhotoPicker, PhotoStrip, PhotoGallery, emptyPhotos } from './WorkPhotos'
+import type { PhotoFiles } from './photos'
 import { LogCopy } from './LogCopy'
 import { useNow } from './useNow'
 import './log.css'
@@ -135,15 +138,25 @@ function Today({ b, edit, summary }: { b: Book; edit: Edit; summary: () => void 
   )
 }
 
-type View = 'list' | 'calendar' | 'write' | 'copy' | 'restore' | 'delete' | 'summary'
-type Props = { b: Book; edit: Edit; close: () => void; restored: () => void }
-export function WorkLog({ b, edit, close, restored }: Props) {
+type View = 'list' | 'calendar' | 'photos' | 'write' | 'copy' | 'restore' | 'delete' | 'summary'
+type Props = {
+  b: Book
+  edit: Edit
+  close: () => void
+  restored: () => void
+  saveRecord: (change: (b: Book) => void, files: PhotoFiles) => Promise<void>
+}
+export function WorkLog({ b, edit, close, restored, saveRecord }: Props) {
   const [view, setView] = useState<View>('list')
   const [date, setDate] = useState('')
   const [mine, setMine] = useState(false)
   const [limit, setLimit] = useState(50)
   const [selected, select] = useState(-1)
   const [draft, setDraft] = useState('')
+  const [photos, setPhotos] = useState(emptyPhotos)
+  const [busy, wait] = useState(false)
+  const [error, fail] = useState('')
+  const [origin, setOrigin] = useState<'list' | 'photos'>('list')
   const entries = b.log ?? []
   const entry = entries[selected]
   const back = () => setView('list')
@@ -157,9 +170,19 @@ export function WorkLog({ b, edit, close, restored }: Props) {
         <CalendarDays size={16} />
         {tr('달력')}
       </button>
+      <button aria-pressed={view === 'photos'} onClick={() => setView('photos')}>
+        <Images size={16} />
+        {tr('사진')}
+      </button>
     </div>
   )
   if (view === 'calendar') return <WorkCalendar b={b} tabs={tabs} close={close} />
+  if (view === 'photos')
+    return (
+      <Modal title={tr('작업 로그')} actions={tabs} close={close} wide>
+        <PhotoGallery title={b.title} entries={entries} write={write} />
+      </Modal>
+    )
   // A long-running project can have thousands of entries on just a handful of days.
   const labels = new Map<number, string>()
   const matches = entries
@@ -168,55 +191,95 @@ export function WorkLog({ b, edit, close, restored }: Props) {
       if (!labels.has(start)) labels.set(start, logDay(e.at))
       return { e, i, day: labels.get(start)! }
     })
-    .filter(({ e, day }) => (!date || day === date) && (!mine || e.text))
+    .filter(({ e, day }) => (!date || day === date) && (!mine || e.text || e.photos?.length))
   const days = [...labels.values()].reverse()
   function write(index = -1) {
+    setOrigin(view === 'photos' ? 'photos' : 'list')
+    setPhotos({ ids: entries[index]?.photos ?? [], files: new Map() })
+    fail('')
     select(index)
     setDraft(entries[index]?.text ?? '')
     setView('write')
   }
-  function save() {
-    if (!draft.trim()) return
-    edit((v) => {
-      if (selected < 0) (v.log ??= []).push(workNote(v, draft.trim()))
-      else v.log![selected].text = draft.trim()
-    })
-    if (selected < 0) setDate('')
-    back()
+  function finish() {
+    setPhotos(emptyPhotos())
+    setView(origin)
+  }
+  async function save(remove = false) {
+    if (busy || (!remove && !draft.trim() && !photos.ids.length)) return
+    wait(true)
+    fail('')
+    try {
+      await saveRecord(
+        (v) => {
+          if (remove) {
+            v.log!.splice(selected, 1)
+            return
+          }
+          const note = selected < 0 ? workNote(v, draft.trim()) : v.log![selected]
+          if (selected < 0) (v.log ??= []).push(note)
+          note.text = draft.trim()
+          if (photos.ids.length) note.photos = photos.ids
+          else delete note.photos
+        },
+        remove ? new Map() : photos.files,
+      )
+      if (selected < 0 || (remove && !entries.some((e, i) => i !== selected && logDay(e.at) === date)))
+        setDate('')
+      finish()
+    } catch {
+      fail(tr('기록을 저장하지 못했어요. 기기 여유 공간을 확인하고 다시 시도하세요.'))
+    } finally {
+      wait(false)
+    }
   }
   if (view === 'write')
     return (
-      <Modal key={view} title={entry ? tr('기록 수정') : tr('기록 남기기')} close={back}>
+      <Modal
+        key={view}
+        title={entry ? tr('기록 수정') : tr('기록 남기기')}
+        close={() => {
+          if (!busy) finish()
+        }}
+      >
         <form
           onSubmit={(e) => {
             e.preventDefault()
-            save()
+            void save()
           }}
         >
           <label>
             {tr('작업 내용')}
             <textarea
               data-initial-focus
-              rows={7}
+              rows={5}
+              readOnly={busy}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               placeholder={tr('오늘 뜬 부분이나 다음에 할 일을 적거나 붙여넣으세요.')}
             />
           </label>
+          <PhotoPicker draft={photos} change={setPhotos} busy={busy} processing={wait} />
+          {error && (
+            <p role="alert" className="danger">
+              {error}
+            </p>
+          )}
           <footer>
             {entry && (
               <Icon
                 label={tr('기록 삭제')}
+                disabled={busy}
                 className="danger"
                 icon={Trash2}
                 onClick={() => setView('delete')}
               />
             )}
             <div className="grow" />
-            <button type="button" onClick={back}>
+            <button type="button" disabled={busy} onClick={finish}>
               {tr('취소')}
             </button>
-            <button className="primary" disabled={!draft.trim()}>
+            <button className="primary" disabled={busy || (!draft.trim() && !photos.ids.length)}>
               {tr('저장')}
             </button>
           </footer>
@@ -241,20 +304,28 @@ export function WorkLog({ b, edit, close, restored }: Props) {
     )
   if (view === 'delete')
     return (
-      <Modal key={view} title={tr('이 글을 지울까요?')} close={back}>
-        <p>{tr('직접 쓴 글만 삭제돼요. 단수와 자동 기록은 그대로 남아요.')}</p>
+      <Modal
+        key={view}
+        title={entry.photos?.length ? tr('이 기록을 지울까요?') : tr('이 글을 지울까요?')}
+        close={() => {
+          if (!busy) setView('write')
+        }}
+      >
+        <p>
+          {entry.photos?.length
+            ? tr('이 기록의 사진과 글을 지워요. 이전 백업과 Drive 사진 파일은 남아요.')
+            : tr('직접 쓴 글만 삭제돼요. 단수와 자동 기록은 그대로 남아요.')}
+        </p>
+        {error && (
+          <p role="alert" className="danger">
+            {error}
+          </p>
+        )}
         <footer>
-          <button onClick={back}>{tr('취소')}</button>
-          <button
-            className="primary"
-            onClick={() => {
-              edit((v) => {
-                v.log!.splice(selected, 1)
-              })
-              if (!entries.some((e, i) => i !== selected && logDay(e.at) === date)) setDate('')
-              back()
-            }}
-          >
+          <button disabled={busy} onClick={() => setView('write')}>
+            {tr('취소')}
+          </button>
+          <button className="primary" disabled={busy} onClick={() => void save(true)}>
             {tr('삭제')}
           </button>
         </footer>
@@ -361,12 +432,21 @@ export function WorkLog({ b, edit, close, restored }: Props) {
                   }}
                 >
                   <time>{logTime(e.at)}</time>
-                  <span className={'logIcon ' + (e.text ? 'written' : '')}>
-                    {e.text ? <NotebookPen /> : e.action.endsWith('완료') ? <Check /> : <History />}
+                  <span className={'logIcon ' + (e.text || e.photos?.length ? 'written' : '')}>
+                    {e.photos?.length ? (
+                      <Images />
+                    ) : e.text ? (
+                      <NotebookPen />
+                    ) : e.action.endsWith('완료') ? (
+                      <Check />
+                    ) : (
+                      <History />
+                    )}
                   </span>
                   <span className="logBody">
                     <b>
-                      {logLabel(e.action)} {logCount(e) && <em>{logCount(e)}</em>}
+                      {e.photos?.length && !e.text ? tr('작업 사진') : logLabel(e.action)}{' '}
+                      {logCount(e) && <em>{logCount(e)}</em>}
                     </b>
                     <small>
                       {e.part}
@@ -377,10 +457,11 @@ export function WorkLog({ b, edit, close, restored }: Props) {
                   </span>
                   {available && <ChevronRight size={16} />}
                 </button>
-                {e.text && (
+                {(e.text || !!e.photos?.length) && (
                   <Icon label={tr('기록 수정')} icon={Pencil} size={16} onClick={() => write(i)} />
                 )}
               </div>
+              {!!e.photos?.length && <PhotoStrip title={b.title} entries={[e]} />}
             </div>
           )
         })}

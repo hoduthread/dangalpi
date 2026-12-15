@@ -7,12 +7,13 @@ import type { Connection, FolderSync } from './useDriveSync'
 import { newWork, projects, type Project } from './projects'
 import { digest, fileFor, find, revisions, replaceProgress, snapshot } from './storage'
 import { rowProgress, type Book } from './model'
+import type { PhotoFiles } from './photos'
 
 export type WorkProps = {
   connection?: Connection
   sync?: FolderSync
   expired: () => void
-  activate: (b: Book, file?: Blob) => Promise<void>
+  activate: (b: Book, file?: Blob, photos?: PhotoFiles) => Promise<void>
 }
 export type WorkChoice = { local?: Book; project?: Project; checkpoint?: Entry }
 const title = (e: Entry) => e.name.replace(/\.dangalpi\.json$/, '').replace(/^\[[^\]]+\] /, '')
@@ -158,11 +159,11 @@ export function WorkActions({
     if (!connection?.folder) throw Error(disconnected)
     return connection.drive.receive(connection.folder, e.id, id)
   }
-  async function copy(b: Book, file?: Blob, fresh = false) {
+  async function copy(b: Book, file?: Blob, fresh = false, photos?: PhotoFiles) {
     const next = fresh ? newWork(b) : snapshot(b)
     next.id = crypto.randomUUID()
     next.title = b.title + ' · ' + tr(fresh ? '새 작품' : '사본')
-    await activate(next, file)
+    await activate(next, file, fresh ? undefined : photos)
   }
   async function continueWork(entry: Entry, keepBoth = false) {
     if (!sync) throw Error(disconnected)
@@ -179,16 +180,16 @@ export function WorkActions({
       if (p.heads.length) throw Error(tr('이미 연결된 작품이에요.'))
     }
     if (!p) return
-    const { book, blob } = await fetchBook(entry, local?.id)
+    const { book, blob, photos } = await fetchBook(entry, local?.id)
     if (local) {
       if (keepBoth) {
-        await copy(book, blob)
+        await copy(book, blob, false, photos)
         await sync.resolve(local, local, p)
         return
       }
-      await activate(await sync.resolve(local, book, p))
+      await activate(await sync.resolve(local, book, p, photos))
     } else {
-      await activate(book, blob)
+      await activate(book, blob, photos)
       await sync.attach(book, p)
       if (checkpoint || p.heads.length > 1) await sync.resolve((await find(book.id))!, book, p)
     }
@@ -281,9 +282,9 @@ export function WorkActions({
             onClick={() =>
               run(async () => {
                 const result = local
-                  ? { book: local, blob: await fileFor(local.id) }
+                  ? { book: local, blob: await fileFor(local.id), photos: undefined }
                   : await fetchBook(first!)
-                await copy(result.book, result.blob, fresh)
+                await copy(result.book, result.blob, fresh, result.photos)
               })
             }
           >

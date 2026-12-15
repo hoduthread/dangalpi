@@ -85,6 +85,7 @@ export function Modal({
       className={wide ? 'wide' : ''}
       onCancel={(e) => {
         e.preventDefault()
+        e.stopPropagation()
         close()
       }}
       onPointerDownCapture={(e) => {

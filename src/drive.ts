@@ -1,7 +1,8 @@
 import { tr } from './i18n.ts'
 import { authOrigin, loadSession, storeSession } from './driveSession'
 import { rowProgress, type Book } from './model'
-import { checkBook, digest, fileFor, snapshot, lastFolder } from './storage'
+import { checkBook, digest, fileFor, photoFor, snapshot, lastFolder } from './storage'
+import { photoIds, photoError, verifyPhoto, type PhotoFiles } from './photos'
 import { inspect } from './render'
 import type { Clock } from './projects'
 
@@ -332,6 +333,62 @@ export class Drive {
     ).json()
     return updated.appProperties
   }
+  private async photosIn(folder: string) {
+    const entries = await this.list(
+      "'" + folder + "' in parents and appProperties has { key='dangalpi' and value='photo-v1' }",
+    )
+    return entries.filter(
+      (e) =>
+        !e.shared &&
+        e.ownedByMe &&
+        validId(e.id) &&
+        e.appProperties.dangalpi === 'photo-v1' &&
+        e.mimeType === 'image/jpeg',
+    )
+  }
+  // Upload immutable pictures first. A failed transfer must not publish a broken log.
+  private async sendPhotos(folder: string, book: Book, cancelled: () => boolean) {
+    const ids = photoIds(book)
+    if (!ids.length) return
+    const existing = new Map((await this.photosIn(folder)).map((e) => [e.appProperties.sha, e.id]))
+    const photos: Record<string, string> = {}
+    for (const sha of ids) {
+      if (cancelled()) return
+      let id = existing.get(sha)
+      if (!id) {
+        const blob = await photoFor(sha)
+        if (!blob || (await digest(blob)) !== sha) throw photoError()
+        if (cancelled()) return
+        id = (
+          await this.upload(
+            folder,
+            'Dangalpi-' + sha.slice(0, 16) + '.jpg',
+            blob,
+            { dangalpi: 'photo-v1', sha },
+            undefined,
+            cancelled,
+          )
+        ).id
+      }
+      photos[sha] = id
+    }
+    return photos
+  }
+  private async receivePhotos(folder: string, book: Book, ids?: Record<string, string>) {
+    const photos: PhotoFiles = new Map()
+    const hashes = photoIds(book)
+    if (!hashes.length) return photos
+    const available = new Map((await this.photosIn(folder)).map((e) => [e.id, e.appProperties.sha]))
+    for (const sha of hashes) {
+      const id = ids?.[sha]
+      if (!id || available.get(id) !== sha) throw photoError()
+      const local = await photoFor(sha)
+      if (local && (await digest(local)) === sha) continue
+      const blob = await (await this.request('/drive/v3/files/' + id + '?alt=media')).blob()
+      photos.set(sha, await verifyPhoto(sha, blob))
+    }
+    return photos
+  }
   // A random slot belongs to just one local copy. Manual checkpoints never have a slot.
   async send(folder: string, b: Book): Promise<Entry>
   async send(
@@ -402,7 +459,11 @@ export class Drive {
       )
     }
     if (cancelled()) return
-    const payload = new Blob([JSON.stringify({ version: 1, book, original })], { type: 'application/json' })
+    const photos = await this.sendPhotos(folder, book, cancelled)
+    if (cancelled()) return
+    const payload = new Blob([JSON.stringify({ version: 1, book, original, photos })], {
+      type: 'application/json',
+    })
     return this.upload(
       folder,
       (slot ? tr('[자동]') + ' ' : '') + book.title + '.dangalpi.json',
@@ -468,6 +529,6 @@ export class Drive {
     }
     book.id = localId ?? crypto.randomUUID()
     book.updated = Date.now()
-    return { book, blob }
+    return { book, blob, photos: await this.receivePhotos(folder, book, data.photos) }
   }
 }

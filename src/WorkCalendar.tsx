@@ -24,6 +24,7 @@ import { dayStart } from './workTime'
 import { library, readCalendarExclusions, saveCalendarExclusions } from './storage'
 import { Icon, Modal } from './ui'
 import { LogCopy } from './LogCopy'
+import { Photo, PhotoStrip } from './WorkPhotos'
 import { useNow } from './useNow'
 import './calendar.css'
 
@@ -60,12 +61,16 @@ function ProjectRecord({ project }: { project: ProjectDay }) {
                   {!e.action.endsWith('완료') && ' · ' + logLabel(e.position)}
                 </small>
                 {e.text && <p>{e.text}</p>}
+                {!!e.photos?.length && <PhotoStrip title={title} entries={[e]} />}
               </div>
             </li>
           ))}
         </ol>
       ) : (
-        entries.map((e, i) => e.text && <p key={i}>{e.text}</p>)
+        <>
+          {entries.map((e, i) => e.text && <p key={i}>{e.text}</p>)}
+          <PhotoStrip title={title} entries={entries} />
+        </>
       )}
     </article>
   )
@@ -258,10 +263,13 @@ export function WorkCalendar({ b, tabs, close }: { b: CalendarBook; tabs: ReactN
                   .filter(Boolean)
                   .join(' · ')
                 const note = projects.some((p) => p.entries.some((e) => e.text))
+                const photo = projects
+                  .map((p) => p.entries.findLast((e) => e.photos?.length)?.photos?.at(-1))
+                  .find(Boolean)
                 return (
                   <button
                     key={at}
-                    aria-label={label}
+                    aria-label={photo ? label + ' · ' + tr('작업 사진') : label}
                     title={label}
                     aria-pressed={selected === at}
                     aria-current={at === today ? 'date' : undefined}
@@ -275,14 +283,18 @@ export function WorkCalendar({ b, tabs, close }: { b: CalendarBook; tabs: ReactN
                     </span>
                     {first && (
                       <>
-                        <span className="calName">{first.title}</span>
+                        {photo ? (
+                          <Photo key={photo} id={photo} />
+                        ) : (
+                          <span className="calName">{first.title}</span>
+                        )}
                         <strong>
                           {rows ? (
                             <>
                               {rows}
                               <span>{rowUnit(rows)}</span>
                             </>
-                          ) : note ? (
+                          ) : photo ? null : note ? (
                             <NotebookPen />
                           ) : ms ? (
                             <Timer />

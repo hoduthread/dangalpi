@@ -41,6 +41,7 @@ import { fontLabel, getFont, fontStyle } from './fonts'
 import './fonts.css'
 import { CounterEditor } from './Counters'
 import { WorkLog, LogButton } from './WorkLog'
+import { photoIds, type PhotoFiles } from './photos'
 import { RegionPreview } from './RegionSummary'
 import { pauseTimer } from './workTime'
 import { clearChartOffsets, sectionChanged, track } from './log'
@@ -85,6 +86,7 @@ import {
   readAdvanceCheck,
   readAppFont,
   readPanelLeft,
+  releasePhotos,
   remove,
   restore,
   save,
@@ -263,7 +265,21 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
         if (key === serial.current) pending(false)
       })
   }
-  async function activate(next: Book, file?: Blob, deleted = false) {
+  // Keep the editor and its draft intact if the combined photo/log transaction fails.
+  async function saveRecord(change: (b: Book) => void, photos: PhotoFiles) {
+    const before = latest.current
+    const next = structuredClone(before)
+    change(next)
+    next.updated = Date.now()
+    await save(next, undefined, photos)
+    replace(next)
+    clearJournal()
+    fail('')
+    sync?.edited(next)
+    const kept = new Set(photoIds(next))
+    void releasePhotos(photoIds(before).filter((id) => !kept.has(id))).catch(() => {})
+  }
+  async function activate(next: Book, file?: Blob, photos?: PhotoFiles, deleted = false) {
     const prev = latest.current
     if (!deleted && prev.id !== next.id && prev.workTime?.since !== undefined) {
       const paused = structuredClone(prev)
@@ -273,7 +289,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
       replace(paused)
     }
     const updated = { ...next, updated: Date.now() }
-    await save(updated, file)
+    await save(updated, file, photos)
     serial.current++
     clearJournal()
     pending(false)
@@ -288,7 +304,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
     const other = active ? (await library()).find((v) => v.id !== book.id) : undefined
     await remove(book.id)
     if (sync?.enabled(book.id)) sync.setBook(book, false)
-    if (active) await activate(other || demo(), undefined, true)
+    if (active) await activate(other || demo(), undefined, undefined, true)
   }
   async function run(label: string, action: () => Promise<void>) {
     if (busy) return
@@ -349,10 +365,10 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
         open({ name: 'legacy' })
         return
       }
-      const { book, blob } = await restore(f)
+      const { book, blob, photos } = await restore(f)
       if (blob && (await inspect(blob, book.kind === 'pdf')) !== book.pages)
         throw Error(tr('백업 안의 원본을 확인하세요.'))
-      await activate(book, blob)
+      await activate(book, blob, photos)
       notice(tr('기존 도안을 덮어쓰지 않고 사본으로 복원했어요.'))
     })
   }
@@ -490,6 +506,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
         return (
           <WorkLog
             b={b}
+            saveRecord={saveRecord}
             edit={edit}
             close={close}
             restored={() => {
@@ -1271,6 +1288,11 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
               )}
             </p>
             <h3>{tr('작업 로그')}</h3>
+            <p>
+              {tr(
+                '작업 사진은 기록 남기기에서 추가하세요. 사진 탭에서 작품별로 모아 보고 달력에서 날짜별로 확인할 수 있어요.',
+              )}
+            </p>
             <p>
               {tr(
                 '달력에서는 이 브라우저에 저장된 작품의 단수와 작업 시간을 월별로 볼 수 있어요. 날짜를 누르면 그날의 메모가 보이고, 작품을 누르면 상세 기록이 펼쳐져요.',

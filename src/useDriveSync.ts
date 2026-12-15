@@ -1,4 +1,5 @@
 import { tr } from './i18n.ts'
+import type { PhotoFiles } from './photos'
 import { useEffect, useMemo, useReducer, useRef } from 'react'
 import { disconnected, type Drive, type Entry } from './drive'
 import { fonts, type AppFont } from './fonts'
@@ -124,7 +125,7 @@ export class FolderSync {
   }
   // Explicitly resolving a conflict creates a successor to exactly the heads
   // seen by the user. A newer remote edit must be reviewed again.
-  async resolve(before: Book, choice: Book, project: Project) {
+  async resolve(before: Book, choice: Book, project: Project, photos?: PhotoFiles) {
     const latest = projects(await this.refreshList()).find((p) => p.id === project.id)
     if (
       !this.active ||
@@ -137,7 +138,12 @@ export class FolderSync {
     if (!prior || this.projectId(before.id) !== project.id) throw Error(tr('저장 폴더를 확인하세요.'))
     const next = { ...choice, id: before.id, updated: Date.now() }
     if (
-      !(await replaceProgress(before, next, () => this.active && this.options.links[before.id] === prior))
+      !(await replaceProgress(
+        before,
+        next,
+        () => this.active && this.options.links[before.id] === prior,
+        photos,
+      ))
     )
       throw Error(tr('기록이 바뀌었어요. 다시 열어 주세요.'))
     this.options.links[before.id] = { ...prior, disabled: false, hash: undefined, clock: project.clock }
@@ -319,11 +325,15 @@ export class FolderSync {
             if (group.heads.length > 1 || link.hash !== hash || book.workTime?.since !== undefined) {
               this.conflicts.add(id)
             } else if (this.callbacks().safe(book)) {
-              const remoteBook = (await this.drive.receive(this.folder, group.heads[0].id, id)).book
+              const { book: remoteBook, photos } = await this.drive.receive(
+                this.folder,
+                group.heads[0].id,
+                id,
+              )
               const remoteHash = await bookHash(remoteBook)
               const valid = () =>
                 !cancelled() && this.queued.get(id) === queued && this.callbacks().safe(book)
-              if (await replaceProgress(book, remoteBook, valid)) {
+              if (await replaceProgress(book, remoteBook, valid, photos)) {
                 this.callbacks().received(book, remoteBook)
                 link.hash = remoteHash
                 link.clock = group.clock

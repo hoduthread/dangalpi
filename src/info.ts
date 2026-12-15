@@ -47,10 +47,17 @@ const copy: Record<string, Record<Exclude<ReturnType<typeof language>, 'ko'>, st
     es: 'Para continuar en otro dispositivo, conecta Google desde Ajustes y copias → Sincronizar. Comprueba la cuenta y guarda o abre los patrones y el progreso que elijas en la carpeta que Dangalpi crea en Drive. El guardado automático por patrón y la sincronización de pantalla son opcionales. Todas las herramientas de tejido son gratuitas incluso sin Drive.',
   },
   date: {
-    en: 'Effective 15 December 2026',
-    ja: '2026年12月15日適用',
-    'zh-Hans': '2026年12月15日生效',
-    es: 'En vigor desde el 15 de diciembre de 2026',
+    en: 'Effective 16 December 2026',
+    ja: '2026年12月16日適用',
+    'zh-Hans': '2026年12月16日生效',
+    es: 'En vigor desde el 16 de diciembre de 2026',
+  },
+  workPhotos: {
+    en: 'Progress photos are compressed locally and stored in this browser. File backups include these photos. Saving to Drive or enabling autosave uploads them as separate files to your Drive. Removing a photo from a log may leave it in backups, local revisions and Drive. Deleting a photo file from Drive prevents restoring backups that reference it.',
+    ja: '作業写真は端末で圧縮し、ブラウザとバックアップに保存します。Driveに手動または自動保存する場合は、写真も別ファイルで送信します。記録から削除しても既存のバックアップ、履歴、Driveに残る場合があります。Driveで写真を削除すると、その写真を参照するバックアップは復元できません。',
+    'zh-Hans':
+      '进度照片在设备上压缩并保存在浏览器和文件备份中。手动或自动保存到 Drive 时，照片将作为单独文件上传至您的 Drive。从记录移除照片后，备份、历史版本和 Drive 中可能仍有副本。删除 Drive 照片文件后，引用该照片的备份将无法恢复。',
+    es: 'Las fotos se comprimen en el dispositivo y se guardan en el navegador y en las copias de seguridad. Al guardar manual o automáticamente en Drive, se suben como archivos independientes. Al quitarlas del diario pueden quedar en copias anteriores, versiones locales y Drive. Si borras una foto de Drive, no podrás restaurar las copias que la usen.',
   },
   device: {
     en: 'Data on your device',

@@ -13,6 +13,7 @@ import {
   type Piece,
 } from './model'
 import { dailyRows, dayStart, duration, pauseTimer, rowsToday, worked } from './workTime'
+import { photoId } from './photos'
 
 // Only progress is rewindable. Keep annotations, notes, and the pattern itself live.
 type Point =
@@ -32,6 +33,7 @@ export type LogEntry = {
   restoredRows?: number[]
   archivedRows?: number
   text?: string
+  photos?: string[]
 }
 
 function point(b: Book): Point {
@@ -227,6 +229,11 @@ export function validLog(b: Book) {
         !Number.isFinite(new Date(e.at).getTime()) ||
         ![e.action, e.part, e.position].every((s) => typeof s === 'string') ||
         (e.text !== undefined && typeof e.text !== 'string') ||
+        (e.photos !== undefined &&
+          (!Array.isArray(e.photos) ||
+            e.action !== '작업 메모' ||
+            !e.photos.every((id) => typeof id === 'string' && photoId.test(id)) ||
+            new Set(e.photos).size !== e.photos.length)) ||
         (e.archivedRows !== undefined && !natural(e.archivedRows)) ||
         (e.restoredRows !== undefined &&
           (!Array.isArray(e.restoredRows) || !e.restoredRows.every(natural))) ||

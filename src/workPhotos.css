@@ -1,0 +1,250 @@
+.workPhoto {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+  background: #eeeae1;
+  color: var(--muted);
+  border-radius: 10px;
+}
+.workPhoto img {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  object-fit: cover;
+}
+.photoPicker {
+  display: grid;
+  gap: 9px;
+}
+.photoSize b {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--green);
+  font-variant-numeric: tabular-nums;
+}
+.draftPhotos,
+.photoStrip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.draftPhotos {
+  max-height: 28dvh;
+  overflow: auto;
+  padding: 4px;
+}
+.draftPhotos > div,
+.draftPhotos .addPhoto {
+  position: relative;
+  flex: 0 0 83px;
+  height: 83px;
+}
+.draftPhotos .ico {
+  position: absolute;
+  right: -3px;
+  top: -3px;
+  background: white;
+  color: var(--ink);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  box-shadow: 0 1px 5px #241c1530;
+}
+.draftPhotos .addPhoto {
+  border: 1px dashed #ccbba7;
+  background: #faf8f3;
+  border-radius: 11px;
+  font-size: 13px;
+  flex-direction: column;
+  gap: 6px;
+  color: #91482d;
+}
+.draftPhotos .addPhoto:first-child {
+  height: 52px;
+  flex: 1;
+  flex-direction: row;
+  font-size: 14px;
+}
+.draftPhotos .addPhoto:disabled {
+  opacity: 0.6;
+}
+.logList .photoStrip {
+  padding: 0 8px 12px 84px;
+  border-bottom: 1px solid var(--edge);
+}
+.logRow:has(+ .photoStrip) {
+  border-bottom: none;
+}
+.photoStrip button,
+.calProject .photoStrip button {
+  flex: 0 0 70px;
+  width: 70px;
+  height: 70px;
+  border-radius: 10px;
+}
+.calProject .photoStrip {
+  gap: 6px;
+  margin-top: 8px;
+}
+.calProject .photoStrip button {
+  flex-basis: 58px;
+  width: 58px;
+  height: 58px;
+}
+.logGallery {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: calc(90dvh - 135px);
+}
+.photoGrid {
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(136px, 46%), 1fr));
+  gap: 16px 10px;
+  padding: 4px;
+  scrollbar-width: thin;
+}
+.photoGrid button {
+  display: grid;
+  min-width: 0;
+  text-align: left;
+  justify-content: stretch;
+  gap: 5px;
+  border-radius: 10px;
+}
+.photoGrid .workPhoto {
+  aspect-ratio: 1;
+  height: auto;
+  display: block;
+}
+.photoGrid img {
+  display: block;
+}
+.photoGrid button small {
+  text-align: center;
+  font-size: 12px;
+}
+.photoGrid button:hover .workPhoto,
+.photoStrip button:hover .workPhoto {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+dialog.wide:has(> .modal > .photoViewer) {
+  width: min(820px, calc(100% - 28px));
+  max-height: 94dvh;
+}
+.photoViewer {
+  display: grid;
+  gap: 10px;
+}
+.photoViewer .fullPhoto {
+  height: min(56dvh, 660px);
+  background: var(--tint);
+}
+.fullPhoto img {
+  object-fit: contain;
+}
+.photoViewer .spread {
+  text-align: center;
+  font-size: 14px;
+}
+.photoViewer small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.photoViewer p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 11dvh;
+  overflow: auto;
+}
+.modal:has(> .photoViewer) h2 {
+  margin-right: auto;
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.calGrid button:has(.workPhoto) {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  color: white;
+  justify-content: space-between;
+  background: #665c50;
+}
+.calGrid button .workPhoto {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  border-radius: inherit;
+  background: #847c72;
+}
+.calGrid button:has(.workPhoto)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(#160c008c, transparent 55%, #160c008c);
+  border-radius: inherit;
+}
+.workCalendar .calGrid button:has(.workPhoto) > span:first-child,
+.workCalendar .calGrid button:has(.workPhoto) > strong {
+  color: #fff;
+  background: #241a11a3;
+  border-radius: 6px;
+  padding: 0 3px;
+  max-width: 100%;
+  text-shadow: 0 1px 2px #231a0d;
+}
+.calGrid button:has(.workPhoto) > strong:empty {
+  display: none;
+}
+.calGrid button:has(.workPhoto) em {
+  color: inherit;
+}
+.calGrid button:has(.workPhoto)[aria-pressed='true']::after {
+  box-shadow:
+    inset 0 0 0 2px var(--accent),
+    inset 0 0 0 3px white;
+}
+.calGrid button:has(.workPhoto):hover {
+  outline: 1px solid var(--accent);
+}
+@media (max-width: 550px) {
+  .logList .photoStrip {
+    padding-left: 2px;
+  }
+  .logTabs button {
+    padding-inline: 7px;
+  }
+  .logTabs button svg {
+    display: none;
+  }
+  .photoGrid {
+    gap: 12px 8px;
+  }
+  .photoViewer .fullPhoto {
+    height: 48dvh;
+  }
+}
+@media (max-width: 380px) {
+  .modalHead:has(.logTabs) .logTabs {
+    width: 100%;
+    order: 3;
+  }
+  .logTabs button svg {
+    display: block;
+  }
+  .modal:has(.logTabs) .modalHead {
+    margin-bottom: 0;
+  }
+  .logGallery {
+    max-height: calc(90dvh - 162px);
+  }
+}
