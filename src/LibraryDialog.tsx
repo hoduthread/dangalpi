@@ -1,6 +1,8 @@
 import {
   BookOpen,
   Check,
+  Star,
+  ChevronDown,
   FileText,
   Folder,
   FolderInput,
@@ -13,9 +15,9 @@ import {
   Trash2,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { rowProgress, type Book } from './model'
+import { rowProgress, projectStates, type ProjectState, type Book } from './model'
 import { renderCover } from './render'
-import { bookshelf, saveLibrarySort, type FolderChange } from './storage'
+import { bookshelf, saveLibrarySort, markBooks, type ShelfMark, type FolderChange } from './storage'
 import { Icon, Modal } from './ui'
 import './library.css'
 
@@ -30,6 +32,12 @@ type Props = {
   changed: (books: Book[]) => void
 }
 
+const stateNames = { knitting: '뜨는 중', paused: '잠시 보류', finished: '완성' }
+const stateOptions = projectStates.map((state) => (
+  <option key={state} value={state}>
+    {stateNames[state]}
+  </option>
+))
 const labels = { pdf: 'PDF', image: '사진', demo: '예시', text: '글 도안' }
 const titles = { create: '새 폴더', rename: '폴더 이름 변경', remove: '폴더 삭제', move: '폴더 이동' }
 
@@ -84,6 +92,8 @@ export function LibraryDialog({ current, single, close, add, choose, changed }: 
   const [data, setData] = useState<Shelf>()
   const [filter, filterBy] = useState<string | null>(single ? (current.folder ?? '') : null)
   const [query, search] = useState('')
+  const [stateFilter, setStateFilter] = useState<ProjectState | 'all'>('all')
+  const [starredOnly, setStarredOnly] = useState(false)
   const [order, sort] = useState('recent')
   const [selected, select] = useState<string[] | null>(single ? [current.id] : null)
   const [form, edit] = useState<Form | null>(single ? 'move' : null)
@@ -110,17 +120,21 @@ export function LibraryDialog({ current, single, close, add, choose, changed }: 
   const visible = books
     .filter(
       (book) =>
+        (!starredOnly || book.favorite) &&
+        (stateFilter === 'all' || (book.projectState ?? 'knitting') === stateFilter) &&
         (filter === null || (book.folder ?? '') === filter) &&
         book.title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
     )
     .sort((a, b) =>
-      order === 'title' ? a.title.localeCompare(b.title, 'ko', { numeric: true }) : b.updated - a.updated,
+      order === 'title'
+        ? a.title.localeCompare(b.title, 'ko', { numeric: true })
+        : Number(!!b.favorite) - Number(!!a.favorite) || b.updated - a.updated,
     )
   const matches = visible.map((book) => book.id)
   const all = !!matches.length && matches.every((id) => selected?.includes(id))
   useEffect(() => {
     grid.current?.scrollTo(0, 0)
-  }, [filter, query, order])
+  }, [filter, query, order, stateFilter, starredOnly])
   function changeFilter(name: string | null) {
     filterBy(name)
     search('')
@@ -137,6 +151,26 @@ export function LibraryDialog({ current, single, close, add, choose, changed }: 
     if (single) return close()
     edit(null)
     fail('')
+  }
+  async function mark(ids: string[], value: ShelfMark) {
+    if (waiting || !ids.length) return
+    wait(true)
+    fail('')
+    report('')
+    try {
+      const updates = await markBooks(ids, value)
+      const byId = new Map(updates.map((item) => [item.id, item]))
+      setData((prev) => prev && { ...prev, books: prev.books.map((item) => byId.get(item.id) ?? item) })
+      changed(updates)
+      if (selected) {
+        select(null)
+        if ('projectState' in value) report(ids.length + '개 도안 · ' + stateNames[value.projectState])
+      }
+    } catch {
+      fail('도안 표시를 저장하지 못했어요. 내 도안을 다시 열어 주세요.')
+    } finally {
+      wait(false)
+    }
   }
   async function apply(change: FolderChange) {
     if (waiting) return
@@ -155,6 +189,8 @@ export function LibraryDialog({ current, single, close, add, choose, changed }: 
         if (change.kind === 'move')
           report((selected?.length ?? 0) + '개 도안을 ' + (change.name || '미분류') + '에 정리했어요.')
       }
+      setStateFilter('all')
+      setStarredOnly(false)
       select(null)
       edit(null)
     } catch (e) {
@@ -285,9 +321,11 @@ export function LibraryDialog({ current, single, close, add, choose, changed }: 
     <Modal
       key="shelf"
       title="내 도안"
-      close={close}
+      close={() => {
+        if (!waiting) close()
+      }}
       actions={
-        <div className="shelfActions">
+        <div className="shelfActions" inert={waiting}>
           <button
             className="soft"
             aria-pressed={!!selected}
@@ -307,7 +345,7 @@ export function LibraryDialog({ current, single, close, add, choose, changed }: 
         </div>
       }
     >
-      <div className="shelf">
+      <div className="shelf" inert={waiting}>
         <div className="shelfRail">
           <div className="shelfFolderTools">
             <b>폴더</b>
@@ -366,6 +404,33 @@ export function LibraryDialog({ current, single, close, add, choose, changed }: 
               <option value="title">이름순</option>
             </select>
           </div>
+          <div className="shelfFilters" role="group" aria-label="작품 상태 필터">
+            {(['all', ...projectStates] as const).map((state) => (
+              <button
+                key={state}
+                aria-pressed={stateFilter === state}
+                onClick={() => {
+                  setStateFilter(state)
+                  report('')
+                }}
+              >
+                {state === 'all' ? '전체' : stateNames[state]}
+              </button>
+            ))}
+            <button
+              className="favoritesOnly"
+              title="즐겨찾기만 보기"
+              aria-label="즐겨찾기만 보기"
+              aria-pressed={starredOnly}
+              onClick={() => {
+                setStarredOnly(!starredOnly)
+                report('')
+              }}
+            >
+              <Star size={16} fill={starredOnly ? 'currentColor' : 'none'} />
+              <span>즐겨찾기</span>
+            </button>
+          </div>
           {selected ? (
             <div className="shelfSelection">
               <button
@@ -382,6 +447,17 @@ export function LibraryDialog({ current, single, close, add, choose, changed }: 
                 {all ? '전체 해제' : '전체 선택'}
               </button>
               <b>{selected.length}개 선택</b>
+              <select
+                aria-label="선택한 도안 상태 변경"
+                value=""
+                disabled={!selected.length}
+                onChange={(e) => void mark(selected, { projectState: e.target.value as ProjectState })}
+              >
+                <option value="" disabled>
+                  상태 변경
+                </option>
+                {stateOptions}
+              </select>
               <button className="primary" disabled={!selected.length} onClick={() => openForm('move')}>
                 <FolderInput size={17} />
                 폴더 이동
@@ -404,36 +480,64 @@ export function LibraryDialog({ current, single, close, add, choose, changed }: 
               const active = current.id === book.id
               const checked = selected?.includes(book.id)
               const { done } = rowProgress(book)
+              const state = book.projectState ?? 'knitting'
               return (
-                <button
-                  className="libraryItem shelfCard"
-                  key={book.id}
-                  title={book.title}
-                  aria-current={active ? 'true' : undefined}
-                  aria-pressed={checked}
-                  onClick={() =>
-                    selected
-                      ? select(checked ? selected.filter((id) => id !== book.id) : [...selected, book.id])
-                      : choose(book)
-                  }
-                >
-                  <Cover book={book} cache={cache} />
-                  {selected ? (
-                    <i className="shelfCheck">{checked && <Check size={16} />}</i>
-                  ) : (
-                    active && <i className="shelfCurrent">열어 둔 도안</i>
+                <div className="shelfEntry" key={book.id}>
+                  <button
+                    className="libraryItem shelfCard"
+                    title={book.title}
+                    aria-current={active ? 'true' : undefined}
+                    aria-pressed={checked}
+                    onClick={() =>
+                      selected
+                        ? select(checked ? selected.filter((id) => id !== book.id) : [...selected, book.id])
+                        : choose(book)
+                    }
+                  >
+                    <Cover book={book} cache={cache} />
+                    {selected ? (
+                      <i className="shelfCheck">{checked && <Check size={16} />}</i>
+                    ) : (
+                      active && <i className="shelfCurrent">열어 둔 도안</i>
+                    )}
+                    <b>{book.title}</b>
+                    <small>
+                      {labels[book.kind]} ·{' '}
+                      {book.kind === 'text'
+                        ? book.pieces[book.active].name
+                        : book.page + 1 + ' / ' + book.pages + '쪽'}
+                    </small>
+                    <small>
+                      {done}단 완료{book.folder && ' · ' + book.folder}
+                    </small>
+                  </button>
+                  {!selected && (
+                    <>
+                      <button
+                        className="shelfStar"
+                        title={book.favorite ? '즐겨찾기 해제' : '즐겨찾기 추가'}
+                        aria-label={book.title + ' 즐겨찾기'}
+                        aria-pressed={!!book.favorite}
+                        onClick={() => void mark([book.id], { favorite: !book.favorite })}
+                      >
+                        <Star size={18} fill={book.favorite ? 'currentColor' : 'none'} />
+                      </button>
+                      <label className="shelfState" data-state={state}>
+                        <span>{stateNames[state]}</span>
+                        <ChevronDown size={16} />
+                        <select
+                          aria-label={book.title + ' 작품 상태'}
+                          value={state}
+                          onChange={(e) =>
+                            void mark([book.id], { projectState: e.target.value as ProjectState })
+                          }
+                        >
+                          {stateOptions}
+                        </select>
+                      </label>
+                    </>
                   )}
-                  <b>{book.title}</b>
-                  <small>
-                    {labels[book.kind]} ·{' '}
-                    {book.kind === 'text'
-                      ? book.pieces[book.active].name
-                      : book.page + 1 + ' / ' + book.pages + '쪽'}
-                  </small>
-                  <small>
-                    {done}단 완료{book.folder && ' · ' + book.folder}
-                  </small>
-                </button>
+                </div>
               )
             })}
             {!visible.length && !error && (
@@ -441,10 +545,10 @@ export function LibraryDialog({ current, single, close, add, choose, changed }: 
                 <BookOpen size={28} />
                 {!data
                   ? '도안을 불러오는 중…'
-                  : query.trim()
+                  : query.trim() || starredOnly || stateFilter !== 'all'
                     ? '일치하는 도안이 없어요.'
                     : '아직 이곳에 도안이 없어요.'}
-                {data && !query.trim() && filter && !selected && (
+                {data && !query.trim() && !starredOnly && stateFilter === 'all' && filter && !selected && (
                   <small>도안을 추가하거나 전체 도안에서 선택해 옮겨 보세요.</small>
                 )}
               </div>

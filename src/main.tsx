@@ -518,7 +518,13 @@ function App({ initial }: { initial: Book }) {
             choose={(item) => run('도안을 여는 중…', () => activate(item))}
             changed={(items) => {
               for (const item of items) {
-                if (item.id === latest.current.id) replace({ ...latest.current, folder: item.folder })
+                if (item.id === latest.current.id)
+                  replace({
+                    ...latest.current,
+                    folder: item.folder,
+                    projectState: item.projectState,
+                    favorite: item.favorite,
+                  })
                 sync?.edited(item)
               }
             }}
@@ -957,6 +963,10 @@ function App({ initial }: { initial: Book }) {
           '단갈피 사용법',
           <>
             <h3>도안 열기</h3>
+            <p>
+              내 도안에서 별을 누르면 최근 작업순 목록 위에 표시돼요. 표지 아래에서 뜨는 중, 잠시 보류,
+              완성을 고를 수 있어요. 작품 상태를 바꿔도 단수와 작업 기록은 그대로예요.
+            </p>
             <p>
               내 도안에서 표지를 눌러 이어 뜨세요. 새 폴더를 만들고 선택 → 폴더 이동으로 여러 도안을
               한꺼번에 정리할 수 있어요. 폴더를 삭제하면 도안은 미분류로 이동해요. 사진은 햇빛 아이콘으로

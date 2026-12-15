@@ -150,7 +150,45 @@ dialog:has(.shelf) {
   align-content: start;
   flex: 1;
 }
+.shelfEntry {
+  position: relative;
+  min-width: 0;
+  align-self: start;
+}
+.shelfFilters {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 20px 10px;
+}
+.shelfFilters button {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  color: #656358;
+  white-space: nowrap;
+}
+.shelfFilters button[aria-pressed='true'] {
+  color: #a54126;
+  background: var(--pale);
+  font-weight: 700;
+}
+.shelfFilters .favoritesOnly {
+  margin-left: auto;
+}
+.shelfFilters .favoritesOnly[aria-pressed='true'] {
+  color: #88570b;
+  background: #fff1cf;
+}
+.modal .shelfSelection select {
+  width: auto;
+  min-height: 38px;
+  font-size: 14px;
+  padding: 6px;
+}
 .shelfCard.libraryItem {
+  width: 100%;
   min-width: 0;
   display: block;
   position: relative;
@@ -180,6 +218,61 @@ dialog:has(.shelf) {
 }
 .shelfCard.libraryItem small:last-child {
   color: var(--green);
+}
+.shelfCard.libraryItem:not([aria-pressed]) {
+  padding-bottom: 52px;
+}
+.shelfEntry .shelfStar {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  background: #fffffff5;
+  color: #676558;
+  box-shadow: 0 1px 5px #4e40211c;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+.shelfEntry .shelfStar[aria-pressed='true'] {
+  color: #c77a00;
+  background: #fff7df;
+}
+.modal .shelfEntry .shelfState {
+  position: absolute;
+  bottom: 9px;
+  inset-inline: 10px;
+  background: var(--mint);
+  color: #3d684e;
+  border-radius: 9px;
+  padding: 0 10px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3px;
+  font-size: 13px;
+  font-weight: 650;
+  height: 35px;
+  white-space: nowrap;
+}
+.modal .shelfEntry [data-state='paused'] {
+  background: #f3f0ea;
+  color: #776042;
+}
+.modal .shelfEntry [data-state='finished'] {
+  background: #efecfa;
+  color: #695399;
+}
+.shelfState:focus-within {
+  outline: 3px solid #d66a4d75;
+}
+.modal .shelfState select {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+  opacity: 0;
+  height: 100%;
+  min-height: 0;
 }
 .shelfCover {
   height: 165px;
@@ -252,6 +345,20 @@ dialog:has(.shelf) {
   color: var(--muted);
 }
 @media (max-width: 740px) {
+  .shelfFilters {
+    margin: 0 12px 5px;
+    gap: 1px;
+  }
+  .shelfFilters button {
+    font-size: 13px;
+    padding: 4px 8px;
+  }
+  .shelfFilters .favoritesOnly span {
+    display: none;
+  }
+  .shelfFilters .favoritesOnly {
+    min-width: 36px;
+  }
   dialog:has(.shelf) {
     width: calc(100% - 16px);
   }
@@ -313,6 +420,26 @@ dialog:has(.shelf) {
   }
   .shelfCard.libraryItem small {
     font-size: 12px;
+  }
+}
+@media (max-width: 420px) {
+  .shelfSelection {
+    font-size: 12px;
+    gap: 3px;
+    white-space: nowrap;
+    flex-wrap: wrap;
+  }
+  .shelfSelection button,
+  .modal .shelfSelection select {
+    font-size: 12px;
+    padding-inline: 5px;
+  }
+  .shelfSelection svg {
+    display: none;
+  }
+  .shelfCurrent {
+    font-size: 11px;
+    padding: 4px 6px;
   }
 }
 @media (max-height: 510px) {

@@ -45,7 +45,11 @@ export type IndependentCounter = {
   value: number
   unit: (typeof counterUnits)[number]
 }
+export const projectStates = ['knitting', 'paused', 'finished'] as const
+export type ProjectState = (typeof projectStates)[number]
 export type Book = {
+  projectState?: ProjectState
+  favorite?: boolean
   folder?: string
   independent?: IndependentCounter[]
   selectedCounter?: string

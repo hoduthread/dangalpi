@@ -1,6 +1,8 @@
 import { openDB, type DBSchema } from 'idb'
 import {
   counterUnits,
+  projectStates,
+  type ProjectState,
   makeBook,
   validateRegion,
   type Book,
@@ -127,6 +129,19 @@ export async function bookshelf(change?: FolderChange) {
 export async function saveLibrarySort(order: string) {
   await (await database).put('settings', order, 'librarySort')
 }
+// Patch only the selected records. Organizing a shelf must not change the
+// last-open book, its knitting progress or the recent-work ordering.
+export type ShelfMark = { projectState: ProjectState } | { favorite: boolean }
+export async function markBooks(ids: string[], mark: ShelfMark) {
+  const tx = (await database).transaction('books', 'readwrite')
+  const books = await Promise.all(ids.map((id) => tx.store.get(id)))
+  const updated = books.map((book) => {
+    if (!book) throw Error('도안 목록이 바뀌었어요. 내 도안을 다시 열어 주세요.')
+    return { ...book, ...mark }
+  })
+  await Promise.all([...updated.map((book) => tx.store.put(book, book.id)), tx.done])
+  return updated
+}
 export async function start() {
   const db = await database
   // A browser can abort in-flight IndexedDB transactions on reload. Recover
@@ -205,6 +220,8 @@ export function checkBook(b: Book) {
   }
   if (
     !['pdf', 'image', 'demo', 'text'].includes(b.kind) ||
+    (b.projectState !== undefined && !projectStates.includes(b.projectState)) ||
+    (b.favorite !== undefined && typeof b.favorite !== 'boolean') ||
     (b.folder !== undefined && (typeof b.folder !== 'string' || b.folder.length > 60)) ||
     !b.title.trim() ||
     !Number.isInteger(b.pages) ||
