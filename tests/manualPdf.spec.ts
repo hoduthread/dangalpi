@@ -1,3 +1,4 @@
+import { openWorkspace } from './openWorkspace'
 import { expect, test, type Page } from '@playwright/test'
 
 // A small text PDF made in memory, with no external pattern assets.
@@ -33,7 +34,7 @@ const btn = (p: Page, name: string) => p.getByRole('button', { name, exact: true
 test('read immediately, count independently, recover the line and carry completed rows into sections', async ({
   page: p,
 }, info) => {
-  await p.goto('/')
+  await openWorkspace(p, '/')
   const click = (name: string) => btn(p, name).click()
   await p.getByLabel('도안 파일').setInputFiles({
     name: 'read.pdf',
@@ -120,7 +121,7 @@ test('tap a line on mobile, move or clear it without disturbing a bookmark', asy
     viewport: { width: 360, height: 780 },
   })
   try {
-    await p.goto('http://127.0.0.1:4173/')
+    await openWorkspace(p, 'http://127.0.0.1:4173/')
     await p.getByLabel('도안 파일').setInputFiles({
       name: 'mobile.pdf',
       mimeType: 'application/pdf',
@@ -159,7 +160,7 @@ test('tap a line on mobile, move or clear it without disturbing a bookmark', asy
 test('first import stages name and size, cancel discards, reopening preserves the choice', async ({
   page: p,
 }) => {
-  await p.goto('/')
+  await openWorkspace(p, '/')
   const file = {
     name: 'project.pdf',
     mimeType: 'application/pdf',
@@ -229,7 +230,7 @@ test('first import stages name and size, cancel discards, reopening preserves th
 })
 
 test('a PDF without a list accepts manual size input at import', async ({ page: p }) => {
-  await p.goto('/')
+  await openWorkspace(p, '/')
   await p
     .getByLabel('도안 파일')
     .setInputFiles({ name: 'notes.pdf', mimeType: 'application/pdf', buffer: pdf(['Row 1: knit']) })
@@ -244,7 +245,7 @@ test('a PDF without a list accepts manual size input at import', async ({ page: 
 test('a PDF with explicit sizes and row numbers only uses manual links and repeats', async ({
   page: p,
 }) => {
-  await p.goto('/')
+  await openWorkspace(p, '/')
   await p.getByLabel('도안 파일').setInputFiles({
     name: 'sizes.pdf',
     mimeType: 'application/pdf',
@@ -303,7 +304,7 @@ test('a PDF with explicit sizes and row numbers only uses manual links and repea
 test.describe('touch PDF groups', () => {
   test.use({ hasTouch: true, viewport: { width: 820, height: 1080 } })
   test('tap 1 and 5, then 2 to 4, knit 5 rows nine times and reopen', async ({ page: p }) => {
-    await p.goto('/')
+    await openWorkspace(p, '/')
     await p.getByLabel('도안 파일').setInputFiles({
       name: 'repeat.pdf',
       mimeType: 'application/pdf',
@@ -367,7 +368,7 @@ test.describe('touch PDF groups', () => {
 test('manual size and position stay readable alongside ordinary highlights, including after backup', async ({
   page: p,
 }, info) => {
-  await p.goto('/')
+  await openWorkspace(p, '/')
   await p.getByLabel('도안 파일').setInputFiles({
     name: 'manual-long-pattern-name.pdf',
     mimeType: 'application/pdf',

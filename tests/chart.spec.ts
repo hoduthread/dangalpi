@@ -1,10 +1,11 @@
+import { openWorkspace } from './openWorkspace'
 import { expect, test, type Page } from '@playwright/test'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const click = (p: Page, name: string) => button(p, name).click()
 const count = (p: Page) => p.locator('.acrossStatus small')
 async function setup(p: Page, repeats = 12) {
-  await p.goto('/')
+  await openWorkspace(p, '/')
   await p.locator('.page canvas').waitFor()
   await click(p, '차트')
   await p.getByLabel('가로 무늬 반복').check()

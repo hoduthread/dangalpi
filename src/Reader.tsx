@@ -70,6 +70,7 @@ type ToolbarTool = keyof typeof tools
 export type Tool = ToolbarTool | 'select' | 'reference'
 type Action = Tool | 'column'
 type Props = Base & {
+  practiceStep?: number
   locked: boolean
   tool: Tool
   setTool: (t: Tool) => void
@@ -766,7 +767,7 @@ export function Reader(props: Props) {
     <section className="workspace">
       {browsing && <PageBrowser book={b} close={() => setBrowsing(false)} go={pageTo} />}
       <div className="readerBar spread" inert={props.locked}>
-        <div className="row">
+        <div className="row" inert={!!props.practiceStep}>
           <Icon
             label={tr('이전 쪽')}
             icon={ChevronLeft}
@@ -861,6 +862,7 @@ export function Reader(props: Props) {
             <button
               className="focusBtn"
               aria-pressed={focus}
+              disabled={!!props.practiceStep && props.practiceStep !== 3}
               aria-label={focus ? tr('원문 보기') : tr('집중 모드')}
               onClick={() => {
                 const page = r?.page ?? reading?.page ?? guide?.page ?? b.readingLine?.page ?? b.pin?.page
@@ -1003,10 +1005,12 @@ export function Reader(props: Props) {
           />
         )}
         {!editing && (
-          <div className="toolbox">
+          <div className="toolbox" inert={!!props.practiceStep && props.practiceStep !== 4}>
             {(Object.keys(tools) as ToolbarTool[]).flatMap((t) => [
               <Icon
                 key={t}
+                data-tool={t}
+                disabled={!!props.practiceStep && !['pan', 'highlight', 'sticky'].includes(t)}
                 icon={tools[t][1]}
                 label={tr(tools[t][0])}
                 className={t === 'highlight' ? 'split' : ''}

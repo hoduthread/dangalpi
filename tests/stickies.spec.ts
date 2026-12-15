@@ -1,3 +1,4 @@
+import { openWorkspace } from './openWorkspace'
 import { test, expect, type Page, type Locator } from '@playwright/test'
 const btn = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 async function drag(p: Page, el: Locator, dx: number, dy: number) {
@@ -12,7 +13,7 @@ async function drag(p: Page, el: Locator, dx: number, dy: number) {
 test('attach a note, link, move, resize, fold, zoom and recover via file backup', async ({
   page: p,
 }, info) => {
-  await p.goto('/')
+  await openWorkspace(p, '/')
   await p.locator('.page canvas').waitFor()
   const page = p.locator('.page'),
     note = p.locator('.paperNote')
@@ -143,7 +144,7 @@ test('attach a note, link, move, resize, fold, zoom and recover via file backup'
 })
 
 test('small notes retain their own type size in reading mode and scroll long text', async ({ page: p }) => {
-  await p.goto('/')
+  await openWorkspace(p, '/')
   await p.locator('.page canvas').waitFor()
   const sheet = p.locator('.page')
   const click = (name: string) => btn(p, name).click()
@@ -170,7 +171,7 @@ test('small notes retain their own type size in reading mode and scroll long tex
 test('note toolbar follows the note, flips below at the top and keeps reader controls available', async ({
   page: p,
 }) => {
-  await p.goto('/')
+  await openWorkspace(p, '/')
   await p.locator('.page canvas').waitFor()
   const sheet = p.locator('.page')
   const menu = p.locator('.stickyBar')
@@ -215,7 +216,7 @@ test('note toolbar follows the note, flips below at the top and keeps reader con
 test.describe('small phone', () => {
   test.use({ viewport: { width: 320, height: 760 }, hasTouch: true })
   test('blank paper masks, hiding, tap isolation, lock and ink', async ({ page: p }) => {
-    await p.goto('/')
+    await openWorkspace(p, '/')
     await p.getByLabel('도안 파일').setInputFiles('public/icon-512.png')
     await p.locator('.freeCounter').waitFor()
     await p.locator('.page canvas').waitFor()

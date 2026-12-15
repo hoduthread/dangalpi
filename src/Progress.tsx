@@ -46,6 +46,7 @@ import { Counters } from './Counters'
 import { Resume } from './RowFinder'
 import { hasPartial, repeatStep } from './repeats'
 type Props = Base & {
+  practiceStep?: number
   locked: boolean
   advance: (action: 1 | 0 | -1) => void
   select: () => void
@@ -267,7 +268,7 @@ export function Progress(props: Props) {
         icon={RotateCcw}
         size={21}
         label={tr('한 단 되돌리기')}
-        disabled={prevDisabled}
+        disabled={prevDisabled || !!props.practiceStep}
         onClick={() => advance(-1)}
       />
       <button
@@ -287,7 +288,11 @@ export function Progress(props: Props) {
   const free = freeReading(b)
   const reading = b.readingLine
   return (
-    <aside className="progressPane" aria-label={tr('현재 작업')}>
+    <aside
+      className="progressPane"
+      aria-label={tr('현재 작업')}
+      inert={!!props.practiceStep && props.practiceStep !== 2}
+    >
       <div className={free ? 'meter freeMeter' : 'meter'}>
         {hasSections && !locked && (
           <SectionBar key={b.id + ':' + b.index} b={b} open={open}>

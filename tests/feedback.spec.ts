@@ -1,3 +1,4 @@
+import { openWorkspace } from './openWorkspace'
 import { test, expect } from '@playwright/test'
 
 test.use({ serviceWorkers: 'block', viewport: { width: 320, height: 740 } })
@@ -12,7 +13,7 @@ test('feedback is optional, opt-in and keeps text on a delivery error', async ({
     return route.fulfill({ json: { success: true } })
   })
   const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
-  await page.goto('/')
+  await openWorkspace(page, '/')
   await click('설정 및 백업')
   const open = page.getByRole('button', { name: '의견 보내기', exact: true })
   const key = process.env.VITE_WEB3FORMS_ACCESS_KEY?.trim()
@@ -76,7 +77,7 @@ test('successful submissions pause sending for 30s across tabs and reloads witho
   await context.clock.install({ time: now })
   await context.clock.pauseAt(new Date(now.getTime() + 1000))
   async function openForm(p: typeof page) {
-    await p.goto('/')
+    await openWorkspace(p, '/')
     await p.getByRole('button', { name: '설정 및 백업', exact: true }).click()
     await p.getByRole('button', { name: '의견 보내기', exact: true }).click()
     await p.getByLabel('의견 내용').fill('다음 의견')

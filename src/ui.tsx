@@ -12,6 +12,8 @@ export type Dialog =
         | 'library'
         | 'folder'
         | 'help'
+        | 'welcome'
+        | 'tour'
         | 'note'
         | 'tasks'
         | 'rename'

@@ -158,10 +158,11 @@ export async function start() {
   }
   const id = await db.get('settings', 'last')
   const book = id && (await db.get('books', id))
-  if (book) return book
-  const first = (await library())[0] || demo()
+  if (book) return { initial: book, firstVisit: false }
+  const existing = (await library())[0]
+  const first = existing ?? demo()
   await save(first)
-  return first
+  return { initial: first, firstVisit: !id && !existing }
 }
 const journalKey = dbName + ':pending'
 function readJournal(): Book | undefined {

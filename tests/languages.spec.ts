@@ -1,3 +1,4 @@
+import { openWorkspace } from './openWorkspace'
 import { expect, test } from '@playwright/test'
 
 for (const [locale, language, settings, advance] of [
@@ -11,7 +12,7 @@ for (const [locale, language, settings, advance] of [
     test('localized workspace fits on mobile and preserves progress and user text across languages', async ({
       page,
     }) => {
-      await page.goto('/')
+      await openWorkspace(page, '/')
       await expect(page.locator('html')).toHaveAttribute('lang', language)
       const open = page.locator('.openSettings')
       const choice = page.locator('.languageChoice select')
@@ -57,7 +58,7 @@ test('one optional support link follows the display language on mobile and on th
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 740 })
-  await page.goto('/')
+  await openWorkspace(page, '/')
   await page.locator('.openSettings').click()
   const panel = page.locator('.yarnSupport')
   const profile = process.env.VITE_BUYMEACOFFEE_URL?.trim()

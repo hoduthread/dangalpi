@@ -1,3 +1,4 @@
+import { openWorkspace } from './openWorkspace'
 import { test, expect, type Browser, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 
@@ -94,7 +95,7 @@ function fakeDrive(browser: Browser) {
         })
       return ok(f)
     })
-    await page.goto('./')
+    await openWorkspace(page, './')
     await expect(page.locator('.page canvas')).toBeVisible()
     return page
   }

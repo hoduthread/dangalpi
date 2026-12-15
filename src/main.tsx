@@ -24,6 +24,7 @@ import {
   PanelLeft,
   PanelRight,
   Pencil,
+  PlayCircle,
   RefreshCw,
   Settings,
   Plus,
@@ -95,13 +96,14 @@ import {
   type Legacy,
 } from './storage'
 import './style.css'
+import { Welcome, Tour } from './Tour'
 import { Modal, type Dialog, type Edit } from './ui'
 const format = { pdf: 'PDF', image: '사진', text: '글 도안', demo: '예시' }
 const accept = '.pdf,.png,.jpg,.jpeg,application/pdf,image/jpeg,image/png'
 const readable = (e: unknown) => (e instanceof Error ? e.message : tr('다시 시도하세요.'))
 const output = createRoot(document.getElementById('root')!)
 
-function App({ initial }: { initial: Book }) {
+function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
   const update = useAppUpdate()
   const [choice, setChoice] = useState(getLanguageChoice)
   useEffect(() => {
@@ -110,7 +112,7 @@ function App({ initial }: { initial: Book }) {
   }, [choice])
   const [b, set] = useState(initial),
     latest = useRef(b)
-  const [dialog, show] = useState<Dialog>(),
+  const [dialog, show] = useState<Dialog | undefined>(firstVisit ? { name: 'welcome' } : undefined),
     [tool, setTool] = useState<Tool>('pan')
   const [chartPreview, setChartPreview] = useState<Region>()
   const [editorLeft, setEditorLeft] = useState(true)
@@ -437,6 +439,10 @@ function App({ initial }: { initial: Book }) {
   }
   function dialogUI(d: Dialog): ReactNode {
     switch (d.name) {
+      case 'welcome':
+        return <Welcome close={close} practice={() => open({ name: 'tour' })} add={add} />
+      case 'tour':
+        return <Tour close={close} add={add} left={panelLeft} />
       case 'completed': {
         const region = b.regions[d.index]
         return (
@@ -711,6 +717,9 @@ function App({ initial }: { initial: Book }) {
               </select>
             </label>
 
+            <button className="settingsHelp" onClick={() => open({ name: 'tour' })}>
+              <PlayCircle size={18} /> {tr('예시 도안으로 둘러보기')} <ChevronRight size={16} />
+            </button>
             <button className="settingsHelp" onClick={() => open({ name: 'help' })}>
               <CircleHelp size={18} /> {tr('단갈피 사용법')} <ChevronRight size={16} />
             </button>
@@ -1152,6 +1161,9 @@ function App({ initial }: { initial: Book }) {
         return popup(
           tr('단갈피 사용법'),
           <>
+            <button className="soft" onClick={() => open({ name: 'tour' })}>
+              <PlayCircle size={18} /> {tr('예시 도안으로 둘러보기')}
+            </button>
             <h3>{tr('도안 열기')}</h3>
             <p>
               {tr(
@@ -1297,7 +1309,14 @@ function App({ initial }: { initial: Book }) {
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault()
-        if (locked || editing || dialog?.name === 'pdfSetup' || dialog?.name === 'update') return
+        if (
+          locked ||
+          editing ||
+          dialog?.name === 'pdfSetup' ||
+          dialog?.name === 'update' ||
+          dialog?.name === 'tour'
+        )
+          return
         const f = e.dataTransfer.files[0]
         if (f) upload(f)
       }}
@@ -1486,7 +1505,7 @@ function App({ initial }: { initial: Book }) {
   )
 }
 start()
-  .then((initial) => output.render(<App initial={initial} />))
+  .then((props) => output.render(<App {...props} />))
   .catch(() =>
     output.render(
       <div className="loading">

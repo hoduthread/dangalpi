@@ -1,3 +1,4 @@
+import { openWorkspace } from './openWorkspace'
 import { expect, test, type Page } from '@playwright/test'
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 async function draw(p: Page, selector: string, top: number, bottom: number, left = 0.5, right = 0.5) {
@@ -12,7 +13,7 @@ test('two repeat groups on mobile, custom edits, gap, preview, backup and undo',
   page: p,
 }, info) => {
   await p.setViewportSize({ width: 360, height: 800 })
-  await p.goto('/')
+  await openWorkspace(p, '/')
   await p.getByLabel('도안 파일').setInputFiles('public/icon-512.png')
   await button(p, '구간 지정').click()
   await p.locator('.page canvas').waitFor()
@@ -90,7 +91,7 @@ test('two repeat groups on mobile, custom edits, gap, preview, backup and undo',
   await expect(button(p, '완료됨')).toBeVisible()
 })
 async function setup(p: Page) {
-  await p.goto('/')
+  await openWorkspace(p, '/')
   await p.getByLabel('도안 파일').setInputFiles('public/icon-512.png')
   await button(p, '구간 지정').click()
   await p.locator('.page canvas').waitFor()

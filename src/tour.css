@@ -1,0 +1,213 @@
+.modal:has(.welcome) {
+  text-align: center;
+  gap: 0;
+  padding: 30px 26px 15px;
+  background: linear-gradient(180deg, #fff5ec, white 58%);
+}
+.modal:has(.welcome)::before {
+  content: '';
+  display: block;
+  width: 60px;
+  height: 60px;
+  margin: 0 auto 19px;
+  background: url('/icon.svg') center / contain no-repeat;
+  transform: rotate(-7deg);
+}
+.modal:has(.welcome) .modalHead {
+  justify-content: center;
+}
+.modal:has(.welcome) .modalHead .ico {
+  position: absolute;
+  right: 18px;
+  top: 10px;
+}
+.welcome {
+  display: grid;
+  gap: 10px;
+  text-wrap: balance;
+}
+.welcome p {
+  margin: 4px 0 14px;
+}
+.welcome button {
+  min-height: 48px;
+}
+.welcomeSkip {
+  font-size: 13px;
+  color: #66655e;
+}
+dialog.tourShell {
+  width: 100%;
+  height: 100dvh;
+  max-height: none;
+  max-width: none;
+  border-radius: 0;
+  background: #f8f7f3;
+  margin: 0;
+}
+.tourGuide {
+  flex: none;
+  position: relative;
+  background: #fffefa;
+  padding: 18px 24px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+.tourHeading,
+.tourButtons {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tourHeading {
+  flex-shrink: 0;
+  padding-right: 24px;
+  border-right: 1px solid var(--edge);
+}
+.tourHeading span {
+  display: block;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--accent);
+  margin-top: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.tourCopy {
+  flex: 1;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.tourCopy h2 {
+  font-size: 18px;
+  margin-bottom: 3px;
+}
+.tourCopy p {
+  color: #53534c;
+  text-wrap: pretty;
+}
+.tourCopy svg {
+  vertical-align: middle;
+  color: var(--accent);
+}
+.tourExit {
+  min-height: 38px;
+  font-size: 14px;
+  color: #68665b;
+}
+.tourTrack {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--edge);
+}
+.tourTrack i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.tour .toolbox[inert],
+.tour .progressPane[inert] .actions,
+.tour .readerBar [inert],
+.tour .focusBtn:disabled {
+  opacity: 0.55;
+}
+.tour[data-step='1'] .rowBand {
+  background: #ffac563b;
+  box-shadow: 0 0 0 3px #e05a2838;
+}
+.tour[data-step='2'] .actions .primary,
+.tour[data-step='3'] .focusBtn[aria-pressed='false'],
+.tour[data-step='3'] .windows,
+.tour[data-step='4'] .toolbox :is([data-tool='highlight'], [data-tool='sticky']) {
+  box-shadow:
+    0 0 0 2px white,
+    0 0 0 5px #eb8860;
+}
+.tour[data-step='3'] .focusBtn[aria-pressed='false'],
+.tour[data-step='4'] .toolbox :is([data-tool='highlight'], [data-tool='sticky']) {
+  background: var(--pale);
+  color: var(--accent);
+}
+.tour[data-step='4'] .toolbox [data-tool][aria-pressed='true']:not([data-tool='pan']) {
+  background: var(--accent);
+  color: white;
+}
+.tour .toolbox .ico:disabled {
+  opacity: 0.3;
+}
+@media (max-width: 885px) {
+  .tourGuide {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 5px 8px;
+    padding: 6px 15px 14px;
+  }
+  .tourHeading {
+    border: 0;
+    padding: 0;
+    gap: 7px;
+  }
+  .tourHeading img {
+    width: 23px;
+    height: 23px;
+  }
+  .tourHeading b {
+    display: none;
+  }
+  .tourHeading span {
+    margin: 0;
+  }
+  .tourExit {
+    grid-area: 1 / 2;
+    justify-self: end;
+  }
+  .tourCopy h2 {
+    font-size: 16px;
+  }
+  .tourCopy p {
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .tourButtons {
+    gap: 3px;
+    justify-self: end;
+  }
+  .tourNext {
+    font-size: 14px;
+    padding: 9px 12px;
+  }
+  .tour[data-step='5'] .tourCopy {
+    grid-column: 1 / -1;
+  }
+  .tour[data-step='5'] .tourButtons {
+    grid-column: 1 / -1;
+  }
+  .tour[data-step='4'] .progressPane,
+  .tour[data-step='5'] .progressPane {
+    display: none;
+  }
+}
+@media (max-width: 420px) {
+  .tourNext svg.lucide-arrow-right {
+    display: none;
+  }
+  .tourGuide {
+    padding-inline: 10px;
+  }
+}
+@media (max-height: 540px) {
+  .tourGuide {
+    padding-block: 4px 8px;
+    row-gap: 0;
+  }
+  .tour:not([data-step='2']) .progressPane {
+    display: none;
+  }
+  .tour:not([data-step='2']) main {
+    display: flex;
+  }
+  .tour:not([data-step='2']) .workspace {
+    flex: 1;
+  }
+}

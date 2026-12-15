@@ -1,3 +1,4 @@
+import { openWorkspace } from './openWorkspace'
 import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { preview } from 'vite'
@@ -45,7 +46,7 @@ async function releases() {
 }
 
 async function start(p: Page) {
-  await p.goto(origin)
+  await openWorkspace(p, origin)
   await p.locator('.page canvas').waitFor()
   await p.waitForFunction(() => !!navigator.serviceWorker.controller)
   await expect(p.locator('.updateBanner')).toHaveCount(0)

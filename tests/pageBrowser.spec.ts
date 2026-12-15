@@ -1,3 +1,4 @@
+import { openWorkspace } from './openWorkspace'
 import { expect, test, type Page } from '@playwright/test'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
@@ -5,7 +6,7 @@ const button = (p: Page, name: string) => p.getByRole('button', { name, exact: t
 test('page previews show bookmarks, folded notes and sections without changing row progress', async ({
   page: p,
 }) => {
-  await p.goto('/')
+  await openWorkspace(p, '/')
   await p.locator('.page canvas').waitFor()
   await button(p, '책갈피').click()
   await p.locator('.page').click({ position: { x: 230, y: 170 } })
@@ -49,7 +50,7 @@ test('a long PDF only renders nearby pages, restores the current page and suppor
   const buffer = await source.pdf()
   await source.close()
   await p.setViewportSize({ width: 360, height: 720 })
-  await p.goto('/')
+  await openWorkspace(p, '/')
   await p.getByLabel('도안 파일').setInputFiles({ name: 'pages.pdf', mimeType: 'application/pdf', buffer })
   await button(p, '도안 열기').click()
   await expect(button(p, '쪽 선택')).toHaveText('1 / 32')

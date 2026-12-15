@@ -1,3 +1,4 @@
+import { openWorkspace } from './openWorkspace'
 import { test, expect } from '@playwright/test'
 import { preview } from 'vite'
 test('dangalpi reuses both previous Pages paths and reopens offline', async ({ page, context }) => {
@@ -10,7 +11,7 @@ test('dangalpi reuses both previous Pages paths and reopens offline', async ({ p
   const origin = 'http://127.0.0.1:4174'
   const old = await serve('/knitting-companion/')
   try {
-    await page.goto(origin + '/knitting-companion/')
+    await openWorkspace(page, origin + '/knitting-companion/')
     await page.getByRole('button', { name: '12단 완료' }).click()
     await expect(page.getByRole('button', { name: '13단 완료' })).toBeVisible()
     await expect(page.locator('.saveStatus')).toHaveText('기기에 저장됨')

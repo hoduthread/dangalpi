@@ -1,3 +1,4 @@
+import { openWorkspace } from './openWorkspace'
 import { test, expect, type Page } from '@playwright/test'
 import { existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -40,7 +41,7 @@ test.beforeEach(async ({ page }) => {
   page.on('console', (m) => {
     if (['warning', 'error'].includes(m.type())) console.log(m.text().slice(0, 290))
   })
-  await page.goto('./')
+  await openWorkspace(page, './')
   await ready(page)
 })
 async function manage(p: Page, tab?: string) {
@@ -496,7 +497,7 @@ test('tablet switches the active counter and respects pattern lock and project b
     viewport: { width: 820, height: 1024 },
   })
   const p = await context.newPage()
-  await p.goto('http://127.0.0.1:4173/')
+  await openWorkspace(p, 'http://127.0.0.1:4173/')
   await ready(p)
   await addCounter(p, '소매', 12)
   await addCounter(p, '코 줍기', 32, '코')
@@ -590,7 +591,7 @@ test('tablet lock blocks touch pan and pinch, then releases them', async ({ brow
     viewport: { width: 820, height: 1000 },
   })
   const p = await context.newPage()
-  await p.goto('http://127.0.0.1:4173/')
+  await openWorkspace(p, 'http://127.0.0.1:4173/')
   await ready(p)
   for (let i = 0; i < 4; i++) await button(p, '확대').tap()
   const view = p.locator('.paperScroll')
@@ -1410,7 +1411,7 @@ test('phone: a single tap on a stitch and a touch swipe in focus mode', async ({
     viewport: { width: 390, height: 844 },
   })
   const p = await touch.newPage()
-  await p.goto('http://127.0.0.1:4173/')
+  await openWorkspace(p, 'http://127.0.0.1:4173/')
   await ready(p)
   await button(p, '집중 모드').tap()
   await button(p, '형광펜').tap()
@@ -1628,7 +1629,7 @@ test('touch layout: row button stays under thumb and toggles panel', async ({ br
     viewport: { width: 390, height: 844 },
   })
   const p = await touch.newPage()
-  await p.goto('http://127.0.0.1:4173/')
+  await openWorkspace(p, 'http://127.0.0.1:4173/')
   await ready(p)
   const first = (await button(p, '12단 완료').boundingBox())!
   await button(p, '12단 완료').tap()
