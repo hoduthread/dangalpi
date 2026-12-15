@@ -1,19 +1,20 @@
+import { tr } from './i18n.ts'
 import { makeBook, region, type Box } from './model'
 const sections = ['몸판 무늬', '소매 무늬', '목둘레 고무단']
 const width = 840,
   height = 1060
 const grid: Box = [72 / width, 290 / height, 696 / width, 528 / height]
 export function demo() {
-  const b = makeBook('sample', '모스 스웨터', 'demo', 'Moss Sweater.pdf', 3)
+  const b = makeBook('sample', tr('모스 스웨터'), 'demo', 'Moss Sweater.pdf', 3)
   b.regions = sections.map((s, i) => {
-    const r = region(i, [...grid], s, 24, 5)
+    const r = region(i, [...grid], tr(s), 24, 5)
     r.face = 1
     r.initial = [120, 48, 80][i]
     r.times = i === 1 ? 2 : 1
     return r
   })
   b.regions[0].done = 11
-  b.regions[0].counters = [{ label: '무늬 반복', start: 6, interval: 6, times: 4, delta: 0 }]
+  b.regions[0].counters = [{ label: tr('무늬 반복'), start: 6, interval: 6, times: 4, delta: 0 }]
   return b
 }
 const knit = `<defs>
@@ -34,10 +35,10 @@ export function sheet(page: number) {
  <g fill="#343d30" font-family="Malgun Gothic, Apple SD Gothic Neo, sans-serif">
  <text x="70" y="71" fill="#727d60" letter-spacing="3" font-family="Georgia,serif" font-size="14">KNITTING PATTERN  /  01</text>
  <text x="67" y="143" font-size="63" font-family="Georgia,serif" letter-spacing="-2">Moss Sweater</text>
- <text x="72" y="184" font-size="19" fill="#65705e">모스 스웨터　　 대바늘 4.5 mm　　 사이즈 M</text>
+ <text x="72" y="184" font-size="19" fill="#65705e">${tr('모스 스웨터　　 대바늘 4.5 mm　　 사이즈 M')}</text>
  <path d="M72 225H768" stroke="#9ba28d"/>
- <text x="72" y="266" font-size="23" font-weight="bold">${'ABC'[page]}.  ${sections[page]} 차트</text>
- <text x="767" y="265" font-size="17" fill="#666c62" text-anchor="end">30코 × 24단</text>
+ <text x="72" y="266" font-size="23" font-weight="bold">${'ABC'[page]}.  ${tr(sections[page])} ${tr('차트')}</text>
+ <text x="767" y="265" font-size="17" fill="#666c62" text-anchor="end">${tr('30코 × 24단')}</text>
  <g transform="translate(72 290)">`,
   ]
   for (let i = 0; i <= 30; i++)
@@ -96,8 +97,8 @@ export function sheet(page: number) {
         )
     }
   }
-  parts.push(`</g><path d="M72 876H768" stroke="#c8cdbf"/><text x="72" y="914" font-size="20" font-weight="bold">기호 설명</text>
- <text x="72" y="956" font-size="18">□  겉뜨기　　 −  안뜨기　　 ○  바늘비우기　　 ╱  오른코 모아뜨기　　 ╲  왼코 모아뜨기</text>
- <text x="72" y="1015" font-size="16" fill="#767e6b">단갈피 사용을 위한 예시 차트입니다.</text><text x="768" y="1015" text-anchor="end" font-size="16">${page + 1} / 3</text></g></svg>`)
+  parts.push(`</g><path d="M72 876H768" stroke="#c8cdbf"/><text x="72" y="914" font-size="20" font-weight="bold">${tr('기호 설명')}</text>
+ <text x="72" y="956" font-size="18">${tr('□  겉뜨기　　 −  안뜨기　　 ○  바늘비우기　　 ╱  오른코 모아뜨기　　 ╲  왼코 모아뜨기')}</text>
+ <text x="72" y="1015" font-size="16" fill="#767e6b">${tr('단갈피 사용을 위한 예시 차트입니다.')}</text><text x="768" y="1015" text-anchor="end" font-size="16">${page + 1} / 3</text></g></svg>`)
   return new Blob(parts, { type: 'image/svg+xml' })
 }

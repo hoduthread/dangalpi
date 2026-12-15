@@ -1,3 +1,5 @@
+import { fontLabel } from './fonts'
+import { tr } from './i18n.ts'
 import { Check } from 'lucide-react'
 import { useState } from 'react'
 import { fonts, fontStyle, getFont, type AppFont } from './fonts'
@@ -18,19 +20,19 @@ export function FontPicker({
   const [group, setGroup] = useState(getFont(current).group)
   const [preview, setPreview] = useState('')
   return (
-    <Modal title="화면 글꼴" close={close} wide>
+    <Modal title={tr('화면 글꼴')} close={close} wide>
       <div className="fontPicker">
         <input
           type="text"
-          aria-label="글꼴 미리보기 문구"
-          placeholder="미리 볼 문구를 입력하세요"
+          aria-label={tr('글꼴 미리보기 문구')}
+          placeholder={tr('미리 볼 문구를 입력하세요')}
           maxLength={40}
           value={preview}
           onChange={(e) => setPreview(e.target.value)}
         />
-        <div className="fontTabs" role="group" aria-label="글꼴 종류">
+        <div className="fontTabs" role="group" aria-label={tr('글꼴 종류')}>
           {groups.map((name) => (
-            <button key={name} aria-pressed={name === group} onClick={() => setGroup(name)}>
+            <button key={tr(name)} aria-pressed={name === group} onClick={() => setGroup(name)}>
               {name}
             </button>
           ))}
@@ -41,24 +43,24 @@ export function FontPicker({
             .map((f) => (
               <button
                 key={f.id}
-                aria-label={f.label}
+                aria-label={fontLabel(f)}
                 aria-pressed={current === f.id}
                 onClick={() => choose(f.id)}
               >
                 <span className="spread">
-                  {f.label}
+                  {fontLabel(f)}
                   {current === f.id && <Check size={16} />}
                 </span>
-                <span style={fontStyle(f.id)}>{preview.trim() || sample}</span>
+                <span style={fontStyle(f.id)}>{preview.trim() || tr(sample)}</span>
               </button>
             ))}
         </div>
         <div className="spread">
           <a href="./font-credits.txt" target="_blank" rel="noopener">
-            글꼴 출처와 사용 조건
+            {tr('글꼴 출처와 사용 조건')}
           </a>
           <button className="link" onClick={() => choose('pretendard')}>
-            기본 글꼴로
+            {tr('기본 글꼴로')}
           </button>
         </div>
       </div>

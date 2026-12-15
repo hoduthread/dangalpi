@@ -1,3 +1,4 @@
+import { tr } from './i18n.ts'
 import { Cloud, Download, HardDrive, Monitor, Upload } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { DrivePanel, type DriveProps } from './DrivePanel'
@@ -33,12 +34,12 @@ export function SettingsDialog({
   const transferring = !!waiting && !!connection
   return (
     <Modal
-      title="설정 및 백업"
+      title={tr('설정 및 백업')}
       close={() => {
         if (!transferring) close()
       }}
     >
-      <div className="settingsNav" role="group" aria-label="설정 항목">
+      <div className="settingsNav" role="group" aria-label={tr('설정 항목')}>
         {sections.map(([id, label, Icon]) => (
           <button
             key={id}
@@ -51,7 +52,7 @@ export function SettingsDialog({
             }}
           >
             <Icon size={18} />
-            {label}
+            {tr(label)}
             {id === 'drive' && sync?.error && <i className="syncWarning" title={sync.error} />}
           </button>
         ))}
@@ -62,21 +63,25 @@ export function SettingsDialog({
           <div className="transfer">
             <div className="transferHero">
               <b>
-                {book.title} · {rowProgress(book).done}단 완료
+                {book.title} · {rowProgress(book).done}
+                {tr('단 완료')}
               </b>
               <p>
-                도안 원본과 진행 기록, 작업 로그, 메모, 필기를 .knit.zip 파일로 저장해요. 로그인은 필요
-                없어요.
+                {tr(
+                  '도안 원본과 진행 기록, 작업 로그, 메모, 필기를 .knit.zip 파일로 저장해요. 로그인은 필요 없어요.',
+                )}
               </p>
               <button className="primary" onClick={download}>
-                <Download /> 현재 도안 백업
+                <Download /> {tr('현재 도안 백업')}
               </button>
             </div>
             <button className="soft" onClick={restore}>
-              <Upload /> 백업 불러오기
+              <Upload /> {tr('백업 불러오기')}
             </button>
             <p>
-              기존 도안을 유지하고 사본을 추가해요. Windows 앱의 projects.json은 원본 PDF나 사진도 필요해요.
+              {tr(
+                '기존 도안을 유지하고 사본을 추가해요. Windows 앱의 projects.json은 원본 PDF나 사진도 필요해요.',
+              )}
             </p>
           </div>
         )}

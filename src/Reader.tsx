@@ -1,3 +1,4 @@
+import { tr } from './i18n.ts'
 import {
   BookmarkCheck,
   BookmarkPlus,
@@ -155,12 +156,14 @@ function Reference({ b, edit }: Base) {
   return (
     <aside className="reference">
       <div className="spread">
-        <b>참고 · {ref.page + 1}쪽</b>
+        <b>
+          {tr('참고 ·')} {tr('{0}쪽', ref.page + 1)}
+        </b>
         <div className="row">
-          <Icon label="참고 축소" icon={Minus} onClick={() => set(Math.max(1, zoom - 0.5))} />
+          <Icon label={tr('참고 축소')} icon={Minus} onClick={() => set(Math.max(1, zoom - 0.5))} />
           <button onClick={() => set(1)}>{zoom * 100}%</button>
-          <Icon label="참고 확대" icon={Plus} onClick={() => set(Math.min(6, zoom + 0.5))} />
-          <Icon label="참고 해제" icon={X} onClick={() => edit((d) => delete d.reference)} />
+          <Icon label={tr('참고 확대')} icon={Plus} onClick={() => set(Math.min(6, zoom + 0.5))} />
+          <Icon label={tr('참고 해제')} icon={X} onClick={() => edit((d) => delete d.reference)} />
         </div>
       </div>
       {canvas ? (
@@ -180,7 +183,7 @@ function Reference({ b, edit }: Base) {
           </div>
         </div>
       ) : (
-        error || '불러오는 중…'
+        error || tr('불러오는 중…')
       )}
     </aside>
   )
@@ -555,7 +558,7 @@ export function Reader(props: Props) {
     const area = box(d.start, p)
     if (d.action === 'select' || d.action === 'reference') {
       if (area[2] * width < 8 || area[3] * height < 6) {
-        notice('원하는 범위를 사각형으로 드래그하세요.')
+        notice(tr('원하는 범위를 사각형으로 드래그하세요.'))
         return
       }
       if (d.action === 'reference') {
@@ -569,7 +572,10 @@ export function Reader(props: Props) {
       const bands = detect(canvas, area)
       const draft = editing
         ? { ...editing, page: b.page, rect: area, bands: [] }
-        : { ...region(b.page, area, '구간 ' + (b.regions.length + 1), Math.max(1, bands.length)), bands }
+        : {
+            ...region(b.page, area, tr('구간') + ' ' + (b.regions.length + 1), Math.max(1, bands.length)),
+            bands,
+          }
       open({
         name: 'region',
         index: editing ? editingIndex : -1,
@@ -607,10 +613,10 @@ export function Reader(props: Props) {
   }
   const drawing = ['highlight', 'pen', 'check', 'eraser'].includes(tool)
   const hints: Partial<Record<Tool, string>> = {
-    bookmark: b.pin ? '옮길 줄을 누르세요' : '책갈피를 놓을 줄을 누르세요',
-    stitch: '멈춘 코를 누르세요',
-    select: '읽을 구간을 드래그하세요',
-    reference: '참고할 영역을 드래그하세요',
+    bookmark: b.pin ? tr('옮길 줄을 누르세요') : tr('책갈피를 놓을 줄을 누르세요'),
+    stitch: tr('멈춘 코를 누르세요'),
+    select: tr('읽을 구간을 드래그하세요'),
+    reference: tr('참고할 영역을 드래그하세요'),
   }
   const choose = (t: ToolbarTool) => {
     if (t === 'stitch' && b.stitch) {
@@ -627,47 +633,57 @@ export function Reader(props: Props) {
       <div className="readerBar spread" inert={props.locked}>
         <div className="row">
           <Icon
-            label="이전 쪽"
+            label={tr('이전 쪽')}
             icon={ChevronLeft}
             disabled={b.page === 0}
             onClick={() => pageTo(b.page - 1)}
           />
           <label className="pagePick">
             {b.page + 1} <span>/ {b.pages}</span>
-            <select aria-label="쪽 선택" value={b.page} onChange={(e) => pageTo(+e.target.value)}>
+            <select aria-label={tr('쪽 선택')} value={b.page} onChange={(e) => pageTo(+e.target.value)}>
               {Array.from({ length: b.pages }, (_, i) => (
                 <option key={i} value={i}>
-                  {i + 1}쪽
+                  {tr('{0}쪽', i + 1)}
                 </option>
               ))}
             </select>
           </label>
           <Icon
-            label="다음 쪽"
+            label={tr('다음 쪽')}
             icon={ChevronRight}
             disabled={b.page === b.pages - 1}
             onClick={() => pageTo(b.page + 1)}
           />
         </div>
         <div className="row zoom">
-          <Icon label="축소" icon={Minus} disabled={percent <= 50} onClick={() => zoom(percent - 10)} />
-          <button title="너비에 맞추기" onClick={() => zoom(100)}>
+          <Icon
+            label={tr('축소')}
+            icon={Minus}
+            disabled={percent <= 50}
+            onClick={() => zoom(percent - 10)}
+          />
+          <button title={tr('너비에 맞추기')} onClick={() => zoom(100)}>
             {percent}%
           </button>
-          <Icon label="확대" icon={Plus} disabled={percent >= 400} onClick={() => zoom(percent + 10)} />
+          <Icon
+            label={tr('확대')}
+            icon={Plus}
+            disabled={percent >= 400}
+            onClick={() => zoom(percent + 10)}
+          />
         </div>
         <div className="row">
           {b.kind === 'image' && (
             <Icon
               icon={SunMedium}
-              label="사진 대비 보정"
+              label={tr('사진 대비 보정')}
               aria-pressed={b.contrast}
               onClick={() => edit((d) => (d.contrast = !d.contrast))}
             />
           )}
           {!editing && b.pin && (
             <Icon
-              label="책갈피 관리"
+              label={tr('책갈피 관리')}
               icon={BookmarkCheck}
               onClick={() => {
                 if (tool === 'bookmark') setTool('pan')
@@ -678,7 +694,7 @@ export function Reader(props: Props) {
           )}
           {!editing && b.reference && (
             <Icon
-              label="참고 창"
+              label={tr('참고 창')}
               icon={PanelRightOpen}
               aria-pressed={b.reference.expanded}
               onClick={() => edit((d) => (d.reference!.expanded = !d.reference!.expanded))}
@@ -687,24 +703,24 @@ export function Reader(props: Props) {
           {editing ? (
             <button
               className="focusBtn"
-              aria-label="편집 구간으로 이동"
-              title="편집 구간으로 이동"
+              aria-label={tr('편집 구간으로 이동')}
+              title={tr('편집 구간으로 이동')}
               onClick={() => {
                 pageTo(editing.page)
                 locateAgain((n) => n + 1)
               }}
             >
               <Target />
-              <span>구간 위치</span>
+              <span>{tr('구간 위치')}</span>
             </button>
           ) : (
             <button
               className="focusBtn"
               aria-pressed={focus}
-              aria-label={focus ? '원문 보기' : '집중 모드'}
+              aria-label={focus ? tr('원문 보기') : tr('집중 모드')}
               onClick={() => {
                 if (!r && !b.pin) {
-                  notice('먼저 구간을 지정하거나 책갈피 도구로 읽을 줄을 표시하세요.')
+                  notice(tr('먼저 구간을 지정하거나 책갈피 도구로 읽을 줄을 표시하세요.'))
                   return
                 }
                 const view = scroll.current
@@ -719,7 +735,7 @@ export function Reader(props: Props) {
               }}
             >
               {focus ? <Minimize2 /> : <Maximize2 />}
-              <span>{focus ? '원문 보기' : '집중 모드'}</span>
+              <span>{focus ? tr('원문 보기') : tr('집중 모드')}</span>
             </button>
           )}
         </div>
@@ -792,14 +808,14 @@ export function Reader(props: Props) {
             </div>
           </div>
         </div>
-        {!canvas && <div className="loading">{error || '도안을 여는 중…'}</div>}
+        {!canvas && <div className="loading">{error || tr('도안을 여는 중…')}</div>}
         {!editing && (
           <div className="toolbox">
             {(Object.keys(tools) as ToolbarTool[]).map((t) => (
               <Icon
                 key={t}
                 icon={tools[t][1]}
-                label={tools[t][0]}
+                label={tr(tools[t][0])}
                 className={t === 'highlight' ? 'split' : ''}
                 aria-pressed={tool === t || (t === 'stitch' && b.stitch)}
                 onClick={() => choose(t)}
@@ -808,14 +824,14 @@ export function Reader(props: Props) {
             {(hist.undo.length > 0 || hist.redo.length > 0) && (
               <>
                 <Icon
-                  label="필기 취소"
+                  label={tr('필기 취소')}
                   className="split"
                   icon={Undo2}
                   onClick={() => undo()}
                   disabled={!hist.undo.length}
                 />
                 <Icon
-                  label="필기 다시 실행"
+                  label={tr('필기 다시 실행')}
                   icon={Redo2}
                   onClick={() => undo(true)}
                   disabled={!hist.redo.length}
@@ -830,47 +846,50 @@ export function Reader(props: Props) {
               (tool === 'highlight' ? highlights : palette).map((c, i) => (
                 <button
                   key={c}
-                  aria-label={'색상 ' + (i + 1)}
+                  aria-label={tr('색상') + ' ' + (i + 1)}
                   style={{ background: c }}
                   aria-pressed={i === color}
                   onClick={() => setColor(i)}
                 />
               ))}
             {tool === 'highlight' ? (
-              <div className="markerHeight row" role="group" aria-label="형광펜 높이">
-                <span>높이</span>
+              <div className="markerHeight row" role="group" aria-label={tr('형광펜 높이')}>
+                <span>{tr('높이')}</span>
                 <Icon
                   icon={Minus}
                   size={16}
-                  label="형광펜 높이 줄이기"
+                  label={tr('형광펜 높이 줄이기')}
                   disabled={markerHeight <= 0.5}
                   onClick={() => setMarkerHeight((h) => h - 0.25)}
                 />
                 <button
-                  title="기본 높이 1줄로 되돌리기"
-                  aria-label="형광펜 높이 초기화"
+                  title={tr('기본 높이 1줄로 되돌리기')}
+                  aria-label={tr('형광펜 높이 초기화')}
                   onClick={() => setMarkerHeight(1)}
                 >
-                  <output>{markerHeight}줄</output>
+                  <output>
+                    {markerHeight}
+                    {tr('줄')}
+                  </output>
                 </button>
                 <Icon
                   icon={Plus}
                   size={16}
-                  label="형광펜 높이 늘리기"
+                  label={tr('형광펜 높이 늘리기')}
                   disabled={markerHeight >= 3}
                   onClick={() => setMarkerHeight((h) => h + 0.25)}
                 />
               </div>
             ) : (
-              <select aria-label="굵기" value={weight} onChange={(e) => setWeight(+e.target.value)}>
-                {['가늘게', '보통', '굵게'].map((t, i) => (
+              <select aria-label={tr('굵기')} value={weight} onChange={(e) => setWeight(+e.target.value)}>
+                {[tr('가늘게'), tr('보통'), tr('굵게')].map((t, i) => (
                   <option value={i} key={i}>
                     {t}
                   </option>
                 ))}
               </select>
             )}
-            <Icon label="필기 끝" icon={X} onClick={() => setTool('pan')} />
+            <Icon label={tr('필기 끝')} icon={X} onClick={() => setTool('pan')} />
           </div>
         )}
         {hints[tool] && (
@@ -879,22 +898,22 @@ export function Reader(props: Props) {
             {tool === 'bookmark' && b.pin && (
               <button
                 className="clearBookmark"
-                aria-label="책갈피 지우기"
+                aria-label={tr('책갈피 지우기')}
                 onClick={() => {
                   edit(removeBookmark)
                   setTool('pan')
                 }}
               >
-                지우기
+                {tr('지우기')}
               </button>
             )}
-            <Icon label="도구 닫기" icon={X} onClick={() => setTool('pan')} />
+            <Icon label={tr('도구 닫기')} icon={X} onClick={() => setTool('pan')} />
           </div>
         )}
         {focus && !drawing && (
           <div className="windows row">
             {sizes.map((s, i) => (
-              <button key={s} aria-pressed={i === b.window} onClick={() => edit((d) => (d.window = i))}>
+              <button key={tr(s)} aria-pressed={i === b.window} onClick={() => edit((d) => (d.window = i))}>
                 {s}
               </button>
             ))}

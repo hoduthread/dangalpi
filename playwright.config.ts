@@ -5,6 +5,7 @@ export default defineConfig({
   timeout: 55000,
   workers: 2,
   use: {
+    locale: 'ko-KR',
     baseURL: 'http://127.0.0.1:4173/',
     channel: process.env.CHROME_CHANNEL || 'chrome',
     viewport: { width: 1440, height: 900 },

@@ -1,3 +1,4 @@
+import { tr } from './i18n.ts'
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import type { Book } from './model'
 
@@ -56,7 +57,7 @@ export function useShelfDrag(drop: (ids: string[], folder: string) => void) {
     function begin() {
       moving = true
       skipClick.current = true
-      setDrag({ ids, label: ids.length > 1 ? ids.length + '개 도안' : book.title })
+      setDrag({ ids, label: ids.length > 1 ? ids.length + tr('개 도안') : book.title })
       frame = requestAnimationFrame(paint)
     }
     function stop() {

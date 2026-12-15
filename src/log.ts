@@ -1,3 +1,4 @@
+import { tr, language, logLabel } from './i18n.ts'
 import {
   countAt,
   current,
@@ -89,7 +90,7 @@ export function finishTimer(b: Book) {
   pauseTimer(b, at)
   const work = b.workTime
   if (work?.elapsed === undefined) return
-  const action = '작업 종료 · ' + duration(work.elapsed)
+  const action = '작업 종료 · ' + duration(work.elapsed, true)
   delete work.elapsed
   ;(b.log ??= []).push({ at, action, ...position(b), point: point(b) })
 }
@@ -100,16 +101,16 @@ export function todayText(b: Book, now = Date.now()) {
   const current = position(b)
   const notes = entries.filter((e) => e.at >= start && e.at <= now && e.text).map((e) => e.text)
   const lines = [
-    '🧶 ' + logDay(now) + ' 뜨개 기록',
+    '🧶 ' + logDay(now) + ' ' + tr('뜨개 기록'),
     '',
     b.title,
-    current.part + ' · ' + current.position,
+    current.part + ' · ' + logLabel(current.position),
     '',
-    '오늘 뜬 단수  ' + rowsToday(entries, now) + '단',
+    tr('오늘 뜬 단수') + '  ' + rowsToday(entries, now) + tr('단'),
   ]
   const count = logCount(current)
-  if (count) lines.push('현재 코 수  ' + count)
-  lines.push('작업 시간  ' + duration(worked(b.workTime, now, start)))
+  if (count) lines.push(tr('현재 코 수') + '  ' + count)
+  lines.push(tr('작업 시간') + '  ' + duration(worked(b.workTime, now, start)))
   if (notes.length) lines.push('', ...notes.map((n) => n!))
   return lines.join('\n')
 }
@@ -280,19 +281,21 @@ export function validLog(b: Book) {
   )
 }
 
-const dateFormat = new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' })
-const timeFormat = new Intl.DateTimeFormat('ko-KR', {
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-})
-export const logDay = (at: number) => dateFormat.format(at)
-export const logTime = (at: number) => timeFormat.format(at)
+const dateFormat = () =>
+  new Intl.DateTimeFormat(language(), { year: 'numeric', month: 'long', day: 'numeric' })
+const timeFormat = () =>
+  new Intl.DateTimeFormat(language(), {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  })
+export const logDay = (at: number) => dateFormat().format(at)
+export const logTime = (at: number) => timeFormat().format(at)
 export const logCount = (e: Pick<LogEntry, 'stitches'>) =>
-  e.stitches && e.stitches > 0 ? e.stitches + '코' : ''
+  e.stitches && e.stitches > 0 ? e.stitches + tr('코') : ''
 export function logText(title: string, entries: LogEntry[]) {
   let day = ''
-  const lines = [title + ' · 작업 로그']
+  const lines = [title + ' ' + tr('· 작업 로그')]
   for (const e of entries) {
     const date = logDay(e.at)
     if (day !== date) {
@@ -302,8 +305,8 @@ export function logText(title: string, entries: LogEntry[]) {
     lines.push(
       [
         logTime(e.at) + '  ' + e.part,
-        e.action,
-        e.action.endsWith('완료') || e.action === '부위 완성' ? '' : e.position,
+        logLabel(e.action),
+        e.action.endsWith('완료') || e.action === '부위 완성' ? '' : logLabel(e.position),
         logCount(e),
       ]
         .filter(Boolean)

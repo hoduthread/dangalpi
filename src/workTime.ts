@@ -1,3 +1,4 @@
+import { tr } from './i18n.ts'
 import type { Book } from './model'
 import type { LogEntry } from './log'
 
@@ -58,12 +59,15 @@ export function clockTime(ms: number) {
     .join(':')
 }
 
-export function duration(ms: number) {
+export function duration(ms: number, stored = false) {
+  const unit = stored ? (key: string) => key : tr
   const s = Math.floor(ms / 1000)
   const h = Math.floor(s / 3600),
     m = Math.floor(s / 60) % 60
   return (
-    [h && h + '시간', m && m + '분', !h && s % 60 && (s % 60) + '초'].filter(Boolean).join(' ') || '0초'
+    [h && h + unit('시간'), m && m + unit('분'), !h && s % 60 && (s % 60) + unit('초')]
+      .filter(Boolean)
+      .join(' ') || unit('0초')
   )
 }
 

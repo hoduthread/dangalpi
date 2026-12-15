@@ -1,3 +1,4 @@
+import { tr } from './i18n.ts'
 import { useEffect, useMemo, useReducer, useRef } from 'react'
 import { disconnected, type Drive, type Entry } from './drive'
 import { fonts, type AppFont } from './fonts'
@@ -145,7 +146,7 @@ export class FolderSync {
       this.update()
       return
     }
-    this.status = navigator.onLine ? '저장 대기 중' : '오프라인 · 연결 후 다시 저장해요'
+    this.status = navigator.onLine ? tr('저장 대기 중') : tr('오프라인 · 연결 후 다시 저장해요')
     this.update()
     this.timer = window.setTimeout(() => void this.flush(), ms)
   }
@@ -171,7 +172,7 @@ export class FolderSync {
     if (this.running || !this.active || !navigator.onLine) return
     this.running = true
     this.error = ''
-    this.status = 'Drive 동기화 중…'
+    this.status = tr('Drive 동기화 중…')
     this.update()
     let failed = false
     try {
@@ -183,7 +184,7 @@ export class FolderSync {
           if (e instanceof Error && e.message === disconnected) throw e
           this.refresh = this.settings
           failed = this.settings
-          if (failed) this.error = '화면 설정 동기화 실패 · 다시 시도할게요.'
+          if (failed) this.error = tr('화면 설정 동기화 실패 · 다시 시도할게요.')
         }
       }
       for (const [id, queued] of [...this.queued]) {
@@ -218,7 +219,7 @@ export class FolderSync {
           this.error =
             e instanceof Error && !(e instanceof TypeError)
               ? e.message
-              : 'Drive 저장 실패 · 다시 시도할게요.'
+              : tr('Drive 저장 실패 · 다시 시도할게요.')
         }
       }
     } catch (e) {
@@ -228,20 +229,20 @@ export class FolderSync {
         return
       }
       failed = true
-      this.error = 'Drive 저장 실패 · 다시 시도할게요.'
+      this.error = tr('Drive 저장 실패 · 다시 시도할게요.')
     } finally {
       this.running = false
       if (this.active) {
         clearTimeout(this.timer)
         if (!failed) this.delay = 10000
         if (this.pending) {
-          this.status = failed ? '저장 대기 중' : '변경사항 저장 중…'
+          this.status = failed ? tr('저장 대기 중') : tr('변경사항 저장 중…')
           this.timer = window.setTimeout(() => void this.flush(), failed ? this.delay : 1200)
           if (failed) this.delay = Math.min(this.delay * 2, 120000)
         } else
           this.status =
             this.settings || Object.keys(this.options.links).some((id) => this.enabled(id))
-              ? 'Drive 동기화 완료'
+              ? tr('Drive 동기화 완료')
               : ''
         this.update()
       }

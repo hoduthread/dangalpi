@@ -1,3 +1,4 @@
+import { tr } from './i18n.ts'
 export type Box = [number, number, number, number]
 export type Point = [number, number]
 export type Task = { label: string; start: number; interval: number; times: number; delta: number }
@@ -165,7 +166,7 @@ export function shapingPreview(r: Region, t: Task) {
 export const line = (r: Region) =>
   r.mode === 4 ? r.cursor : r.mode === 5 ? r.rows - 1 - (r.done % r.rows) : r.done % r.rows
 export const face = (r: Region) =>
-  !r.face ? '' : r.face === 3 ? '원통' : (r.done + r.face) % 2 ? '겉면 RS' : '안면 WS'
+  !r.face ? '' : r.face === 3 ? tr('원통') : (r.done + r.face) % 2 ? tr('겉면 RS') : tr('안면 WS')
 export const inside = ([x, y]: Point, [a, b, w, h]: Box) => x >= a && x <= a + w && y >= b && y <= b + h
 export const box = ([a, b]: Point, [x, y]: Point): Box => [
   Math.min(a, x),
@@ -306,23 +307,24 @@ export function upcoming(r: Region) {
     .sort((a, b) => a.away - b.away)
 }
 export function validateRegion(r: Region, completed = false) {
-  if (!r.title.trim()) return '구간 이름을 입력하세요.'
+  if (!r.title.trim()) return tr('구간 이름을 입력하세요.')
   if (r.targetCm !== undefined && (!Number.isFinite(r.targetCm) || r.targetCm <= 0))
-    return '목표 길이는 0보다 큰 숫자로 입력하거나 비워 두세요.'
+    return tr('목표 길이는 0보다 큰 숫자로 입력하거나 비워 두세요.')
   if (
     ![r.rows, r.times, r.first].every((n) => Number.isInteger(n) && n >= 1 && n <= 99999) ||
     limit(r) > 999999
   )
-    return '단수와 반복 횟수, 시작 단을 확인하세요.'
-  if (r.counters.length > 1000) return '구간당 단별 작업은 최대 1,000개입니다.'
+    return tr('단수와 반복 횟수, 시작 단을 확인하세요.')
+  if (r.counters.length > 1000) return tr('구간당 단별 작업은 최대 1,000개입니다.')
   if (!openEnd(r) && (completed ? r.done !== limit(r) : r.done >= limit(r)))
-    return '이미 진행한 단수를 확인하세요.'
+    return tr('이미 진행한 단수를 확인하세요.')
   if (!openEnd(r) && Object.keys(r.notes).some((key) => Number(key) >= limit(r)))
-    return '새 범위 밖에 단 메모가 있어요.'
-  if (!Number.isInteger(r.initial) || r.initial < 0 || r.initial > 99999) return '시작 코 수를 확인하세요.'
+    return tr('새 범위 밖에 단 메모가 있어요.')
+  if (!Number.isInteger(r.initial) || r.initial < 0 || r.initial > 99999)
+    return tr('시작 코 수를 확인하세요.')
   const last = openEnd(r) ? Infinity : r.first + limit(r) - 1
   for (const t of r.counters) {
-    if (!t.label.trim()) return '작업 이름을 입력하세요.'
+    if (!t.label.trim()) return tr('작업 이름을 입력하세요.')
     if (
       ![t.start, t.interval, t.times, t.delta].every(Number.isSafeInteger) ||
       t.start < r.first ||
@@ -330,7 +332,7 @@ export function validateRegion(r: Region, completed = false) {
       t.times < 0 ||
       t.start + Math.max(0, t.times - 1) * t.interval > last
     )
-      return '작업의 첫 단, 간격, 횟수를 구간에 맞춰 주세요.'
+      return tr('작업의 첫 단, 간격, 횟수를 구간에 맞춰 주세요.')
   }
   if (
     r.initial &&
@@ -345,7 +347,7 @@ export function validateRegion(r: Region, completed = false) {
       }
     for (let i = r.first; i <= last; i++) {
       n += changes[i - r.first]
-      if (n < 1) return i + '단 후 남은 코가 없어요.'
+      if (n < 1) return i + tr('단 후 남은 코가 없어요.')
     }
   }
   return ''
@@ -498,11 +500,16 @@ export function describe(p: Piece, row: number) {
   const before = countAt(p, row - 1),
     after = countAt(p, row)
   const due = p.rules.filter((t) => hits(t, row) > hits(t, row - 1))
-  const rib = before && before % 4 === 0 && !due.length ? ' · ' + before / 4 + '회 반복' : ' · 반복 확인'
+  const rib =
+    before && before % 4 === 0 && !due.length ? ' · ' + before / 4 + tr('회 반복') : ' ' + tr('· 반복 확인')
   const work = part
-    ? [rs ? '겉뜨기' : '안뜨기', '겉뜨기 2코, 안뜨기 2코' + rib, '겉뜨기', '안뜨기', part.text][
-        part.pattern
-      ]
+    ? [
+        rs ? tr('겉뜨기') : tr('안뜨기'),
+        tr('겉뜨기 2코, 안뜨기 2코') + rib,
+        tr('겉뜨기'),
+        tr('안뜨기'),
+        part.text,
+      ][part.pattern]
     : ''
   return { work, rs, due, before, after }
 }

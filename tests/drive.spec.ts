@@ -12,7 +12,11 @@ function fakeDrive(browser: Browser) {
   let deny = false
   let corrupt = false
   async function device() {
-    const page = await browser.newPage({ viewport: { width: 390, height: 840 }, serviceWorkers: 'block' })
+    const page = await browser.newPage({
+      locale: 'ko-KR',
+      viewport: { width: 390, height: 840 },
+      serviceWorkers: 'block',
+    })
     await page.route('https://accounts.google.com/**', (r) =>
       r.fulfill({
         contentType: 'application/javascript',

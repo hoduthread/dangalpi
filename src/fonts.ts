@@ -1,3 +1,4 @@
+import { language, tr } from './i18n.ts'
 export const fonts = [
   { id: 'pretendard', label: '기본 · Pretendard', group: '단정한', family: 'Pretendard' },
   { id: 'diary', label: '학교안심 그림일기', group: '단정한', family: 'Geurimilgi' },
@@ -28,3 +29,5 @@ export function fontStyle(id: AppFont) {
     letterSpacing: 'normal',
   }
 }
+export const fontLabel = (f: (typeof fonts)[number]) =>
+  language() === 'ko' || f.id === 'pretendard' ? tr(f.label) : f.family

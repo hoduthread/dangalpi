@@ -1,3 +1,4 @@
+import { tr } from './i18n.ts'
 import { ChevronDown, Hash, Minus, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { counterUnits, type IndependentCounter } from './model'
@@ -28,11 +29,15 @@ export function Counters({
     })
   }
   return (
-    <section aria-label="독립 카운터" className={'tallies' + (!list.length ? ' empty' : '')} inert={locked}>
+    <section
+      aria-label={tr('독립 카운터')}
+      className={'tallies' + (!list.length ? ' empty' : '')}
+      inert={locked}
+    >
       {!list.length ? (
         <button className="newTally" onClick={add}>
           <Plus size={16} />
-          독립 카운터 추가
+          {tr('독립 카운터 추가')}
         </button>
       ) : (
         <>
@@ -40,9 +45,9 @@ export function Counters({
             <div className="spread tallyHead">
               <h3>
                 <Hash />
-                독립 카운터
+                {tr('독립 카운터')}
               </h3>
-              <Icon label="독립 카운터 추가" icon={Plus} onClick={add} />
+              <Icon label={tr('독립 카운터 추가')} icon={Plus} onClick={add} />
             </div>
           )}
           <div className="tallyList">
@@ -54,8 +59,8 @@ export function Counters({
                     <button
                       className="tallyName"
                       onClick={configure}
-                      title={c.name + ' 수정'}
-                      aria-label={c.name + ' 카운터 수정'}
+                      title={c.name + ' ' + tr('수정')}
+                      aria-label={c.name + ' ' + tr('카운터 수정')}
                     >
                       <span>{c.name}</span>
                       <Pencil size={16} />
@@ -66,7 +71,7 @@ export function Counters({
                       <span>{c.name}</span>
                       <ChevronDown size={16} />
                       <select
-                        aria-label="독립 카운터 선택"
+                        aria-label={tr('독립 카운터 선택')}
                         value={c.id}
                         onChange={(e) =>
                           edit((book) => {
@@ -77,7 +82,7 @@ export function Counters({
                         {list.map((option) => (
                           <option key={option.id} value={option.id}>
                             {option.name} · {option.value}
-                            {option.unit}
+                            {tr(option.unit)}
                           </option>
                         ))}
                       </select>
@@ -85,20 +90,24 @@ export function Counters({
                   )}
                   <div className="row tallySteps">
                     <Icon
-                      label={c.name + ' 1' + c.unit + ' 내리기'}
+                      label={c.name + ' 1' + tr(c.unit) + ' ' + tr('내리기')}
                       icon={Minus}
                       disabled={!c.value}
                       onClick={() => adjust(c.id, -1)}
                     />
-                    <button className="tallyValue" aria-label={c.name + ' 값 수정'} onClick={configure}>
+                    <button
+                      className="tallyValue"
+                      aria-label={c.name + ' ' + tr('값 수정')}
+                      onClick={configure}
+                    >
                       <span aria-live="polite">
                         {c.value}
-                        <small>{c.unit}</small>
+                        <small>{tr(c.unit)}</small>
                       </span>
                     </button>
                     <Icon
                       className="tallyUp"
-                      label={c.name + ' 1' + c.unit + ' 올리기'}
+                      label={c.name + ' 1' + tr(c.unit) + ' ' + tr('올리기')}
                       icon={Plus}
                       disabled={c.value === Number.MAX_SAFE_INTEGER}
                       onClick={() => adjust(c.id, 1)}
@@ -119,7 +128,7 @@ export function Counters({
                   })
                 }
               />
-              선택한 카운터를 작업 화면에 표시
+              {tr('선택한 카운터를 작업 화면에 표시')}
             </label>
           )}
         </>
@@ -160,21 +169,24 @@ export function CounterEditor({ b, edit, id, close }: Props & { id?: string; clo
   }
   if (deleting && counter)
     return (
-      <Modal title="독립 카운터 삭제" close={() => setDeleting(false)} key="delete">
+      <Modal title={tr('독립 카운터 삭제')} close={() => setDeleting(false)} key="delete">
         <p>
-          ‘{counter.name}’ 카운터를 삭제할까요? 현재 값({counter.value}
-          {counter.unit})도 함께 사라져요.
+          ‘{counter.name}
+          {tr('’ 카운터를 삭제할까요? 현재 값(')}
+          {counter.value}
+          {tr(counter.unit)}
+          {tr(')도 함께 사라져요.')}
         </p>
         <footer>
-          <button onClick={() => setDeleting(false)}>취소</button>
+          <button onClick={() => setDeleting(false)}>{tr('취소')}</button>
           <button className="primary" onClick={remove}>
-            삭제
+            {tr('삭제')}
           </button>
         </footer>
       </Modal>
     )
   return (
-    <Modal title={counter ? '독립 카운터 수정' : '독립 카운터 추가'} close={close}>
+    <Modal title={counter ? tr('독립 카운터 수정') : tr('독립 카운터 추가')} close={close}>
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -182,18 +194,18 @@ export function CounterEditor({ b, edit, id, close }: Props & { id?: string; clo
         }}
       >
         <label>
-          카운터 이름
+          {tr('카운터 이름')}
           <input
             data-initial-focus
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="예: 왼쪽 소매, 꽈배기 반복"
+            placeholder={tr('예: 왼쪽 소매, 꽈배기 반복')}
           />
         </label>
         <div className="fields">
           <label>
-            {counter ? '현재 값' : '시작 값'}
+            {counter ? tr('현재 값') : tr('시작 값')}
             <input
               type="number"
               inputMode="numeric"
@@ -206,43 +218,45 @@ export function CounterEditor({ b, edit, id, close }: Props & { id?: string; clo
             />
           </label>
           <label>
-            단위
+            {tr('단위')}
             <select value={unit} onChange={(e) => setUnit(e.target.value as IndependentCounter['unit'])}>
               {counterUnits.map((u) => (
-                <option key={u}>{u}</option>
+                <option key={u} value={u}>
+                  {tr(u)}
+                </option>
               ))}
             </select>
           </label>
         </div>
         {duplicate ? (
           <p role="alert" className="danger">
-            이미 사용 중인 이름이에요. 다른 이름을 정해 주세요.
+            {tr('이미 사용 중인 이름이에요. 다른 이름을 정해 주세요.')}
           </p>
         ) : value && !valid ? (
           <p role="alert" className="danger">
-            0 이상의 정수를 입력하세요.
+            {tr('0 이상의 정수를 입력하세요.')}
           </p>
         ) : (
-          <p>이 도안에서만 사용하며 메인 단수와 따로 세요.</p>
+          <p>{tr('이 도안에서만 사용하며 메인 단수와 따로 세요.')}</p>
         )}
         {counter && (
           <div className="spread tallyEdit">
             <button type="button" onClick={() => setValue('0')} disabled={value === '0'}>
               <RotateCcw size={16} />
-              0으로 초기화
+              {tr('0으로 초기화')}
             </button>
             <button className="danger" type="button" onClick={() => setDeleting(true)}>
               <Trash2 size={16} />
-              카운터 삭제
+              {tr('카운터 삭제')}
             </button>
           </div>
         )}
         <footer>
           <button type="button" onClick={close}>
-            취소
+            {tr('취소')}
           </button>
           <button className="primary" type="submit" disabled={!canSave}>
-            {counter ? '저장' : '추가'}
+            {counter ? tr('저장') : tr('추가')}
           </button>
         </footer>
       </form>

@@ -2573,3 +2573,53 @@ main.editing {
 .syncOptions small.danger {
   color: var(--accent);
 }
+.settingsBody .languageChoice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+}
+.languageChoice select {
+  width: auto;
+  max-width: 100%;
+}
+:where(:lang(en), :lang(es)) .alerts {
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+html:is(:lang(en), :lang(es)) .actions .primary {
+  white-space: normal;
+  text-wrap: balance;
+  line-height: 1.15;
+  padding-inline: 6px;
+  font-size: 15px;
+}
+@media (max-width: 1390px) {
+  html:not(:lang(ko)) header :is(.saveStatus, .bookName small, .openSettings span) {
+    display: none;
+  }
+  html:not(:lang(ko)) header .openSettings {
+    width: 36px;
+    padding: 0;
+  }
+}
+@media (max-width: 660px) {
+  html:is(:lang(en), :lang(es)) .actions .primary {
+    font-size: 14px;
+    min-height: 49px;
+    height: auto;
+  }
+  html:is(:lang(en), :lang(es)) .actions .primary svg {
+    display: none;
+  }
+  html:is(:lang(en), :lang(es)) .rowNumber {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+}
+html:is(:lang(en), :lang(es)) .shapingLine {
+  grid-template-columns: minmax(0, 1fr) 60px minmax(0, 1fr) 60px;
+}
+html:is(:lang(en), :lang(es)) .shapingLine span {
+  font-size: 13px;
+}

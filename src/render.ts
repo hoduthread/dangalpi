@@ -1,3 +1,4 @@
+import { tr, language } from './i18n.ts'
 import { useEffect, useState } from 'react'
 import type { PDFDocumentLoadingTask } from 'pdfjs-dist'
 import { fileFor } from './storage'
@@ -44,7 +45,7 @@ async function renderPage(b: Book, page: number, signal: AbortSignal, cover = fa
   try {
     const blob = b.kind === 'demo' ? sheet(page) : await fileFor(b.id)
     if (signal.aborted) return
-    if (!blob) throw Error('원본을 찾지 못했습니다.')
+    if (!blob) throw Error(tr('원본을 찾지 못했습니다.'))
     const canvas = document.createElement('canvas'),
       ctx = canvas.getContext('2d', { willReadFrequently: !cover })!
     if (b.kind === 'pdf') {
@@ -100,7 +101,7 @@ export function renderCover(book: Book, signal: AbortSignal) {
 }
 
 export function useCanvas(b: Book, page: number) {
-  const key = [b.id, page, b.contrast].join(':')
+  const key = [b.id, page, b.contrast, b.kind === 'demo' ? language() : ''].join(':')
   const [state, set] = useState<{ key: string; canvas?: HTMLCanvasElement; error?: string }>({ key: '' })
   useEffect(() => {
     if (page < 0 || b.kind === 'text') return
@@ -111,7 +112,7 @@ export function useCanvas(b: Book, page: number) {
         if (canvas && !signal.aborted) set({ canvas, key })
       })
       .catch(() => {
-        if (!signal.aborted) set({ key, error: '이 쪽을 표시할 수 없어요. 원본 파일을 확인하세요.' })
+        if (!signal.aborted) set({ key, error: tr('이 쪽을 표시할 수 없어요. 원본 파일을 확인하세요.') })
       })
     return () => controller.abort()
   }, [key])

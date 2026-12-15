@@ -1,4 +1,13 @@
 import {
+  tr,
+  language,
+  chooseLanguage,
+  getLanguageChoice,
+  languages,
+  type LanguageChoice,
+  logLabel,
+} from './i18n.ts'
+import {
   ArrowLeftRight,
   BookOpen,
   Check,
@@ -23,7 +32,7 @@ import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { RegionEditor, TextEditor } from './Editors'
 import { FontPicker } from './FontPicker'
-import { getFont, fontStyle } from './fonts'
+import { fontLabel, getFont, fontStyle } from './fonts'
 import './fonts.css'
 import { CounterEditor } from './Counters'
 import { WorkLog, LogButton } from './WorkLog'
@@ -80,14 +89,19 @@ import './style.css'
 import { Modal, type Dialog, type Edit } from './ui'
 const format = { pdf: 'PDF', image: '사진', text: '글 도안', demo: '예시' }
 const accept = '.pdf,.png,.jpg,.jpeg,application/pdf,image/jpeg,image/png'
-const readable = (e: unknown) => (e instanceof Error ? e.message : '다시 시도하세요.')
+const readable = (e: unknown) => (e instanceof Error ? e.message : tr('다시 시도하세요.'))
 const output = createRoot(document.getElementById('root')!)
 if (import.meta.env.PROD && 'serviceWorker' in navigator)
   navigator.serviceWorker
     .register('./sw.js')
-    .catch(() => console.warn('오프라인 저장을 시작하지 못했습니다.'))
+    .catch(() => console.warn(tr('오프라인 저장을 시작하지 못했습니다.')))
 
 function App({ initial }: { initial: Book }) {
+  const [choice, setChoice] = useState(getLanguageChoice)
+  useEffect(() => {
+    document.documentElement.lang = language()
+    document.title = tr('단갈피 · 도안 작업실')
+  }, [choice])
   const [b, set] = useState(initial),
     latest = useRef(b)
   const [dialog, show] = useState<Dialog>(),
@@ -130,7 +144,7 @@ function App({ initial }: { initial: Book }) {
   }, [])
   const expireDrive = useCallback(() => {
     connectDrive(undefined)
-    notice('Drive 연결이 만료됐어요. 기기에 계속 저장해요. 다시 연결하면 동기화돼요.')
+    notice(tr('Drive 연결이 만료됐어요. 기기에 계속 저장해요. 다시 연결하면 동기화돼요.'))
   }, [notice])
   useEffect(() => {
     if (!connection) return
@@ -155,7 +169,7 @@ function App({ initial }: { initial: Book }) {
           saveAdvanceCheck(remote.confirm)
         }
       } catch {
-        notice('기기 공간이 부족해 화면 설정을 저장하지 못했어요.')
+        notice(tr('기기 공간이 부족해 화면 설정을 저장하지 못했어요.'))
       }
     },
   })
@@ -165,7 +179,9 @@ function App({ initial }: { initial: Book }) {
       changeTool('pan')
     }
     setLocked(!locked)
-    notice(locked ? '도안 잠금을 풀었어요.' : '도안을 잠갔어요. 단 완료와 되돌리기는 계속 쓸 수 있어요.')
+    notice(
+      locked ? tr('도안 잠금을 풀었어요.') : tr('도안을 잠갔어요. 단 완료와 되돌리기는 계속 쓸 수 있어요.'),
+    )
   }
   useEffect(() => {
     if (!locked) return
@@ -191,7 +207,7 @@ function App({ initial }: { initial: Book }) {
     try {
       savePanelLeft(nextLeft)
     } catch {
-      notice('저장 공간을 사용할 수 없어 이번에만 배치가 바뀌어요.')
+      notice(tr('저장 공간을 사용할 수 없어 이번에만 배치가 바뀌어요.'))
     }
   }
   function open(d: Dialog) {
@@ -226,7 +242,7 @@ function App({ initial }: { initial: Book }) {
           fail('')
         }
       })
-      .catch(() => fail('저장 실패 · 기기 공간을 확인하고 백업하세요.'))
+      .catch(() => fail(tr('저장 실패 · 기기 공간을 확인하고 백업하세요.')))
       .finally(() => {
         if (key === serial.current) pending(false)
       })
@@ -264,30 +280,36 @@ function App({ initial }: { initial: Book }) {
     }
   }
   async function upload(f: File, old?: NonNullable<Legacy['pdfs']>[number]) {
-    await run('도안을 여는 중…', async () => {
+    await run(tr('도안을 여는 중…'), async () => {
       const pdf = /\.pdf$/i.test(f.name)
-      if (!pdf && !/\.(png|jpe?g)$/i.test(f.name)) throw Error('PDF, JPG, PNG 파일을 선택하세요.')
+      if (!pdf && !/\.(png|jpe?g)$/i.test(f.name)) throw Error(tr('PDF, JPG, PNG 파일을 선택하세요.'))
       const id = await digest(f)
-      if (old && id !== old.hash) throw Error('기존 기록과 파일 내용이 달라요. 같은 원본을 선택하세요.')
+      if (old && id !== old.hash) throw Error(tr('기존 기록과 파일 내용이 달라요. 같은 원본을 선택하세요.'))
       const prior = await find(id)
       if (prior && !old) {
         await activate(prior)
-        notice('저장된 도안을 이어서 열었어요.')
+        notice(tr('저장된 도안을 이어서 열었어요.'))
         return
       }
       const pages = await inspect(f, pdf).catch(() => {
-        throw Error('파일을 열 수 없어요. 형식이나 암호 보호 여부를 확인하세요.')
+        throw Error(tr('파일을 열 수 없어요. 형식이나 암호 보호 여부를 확인하세요.'))
       })
       const next = old
         ? migrate(old)
-        : makeBook(id, f.name.replace(/\.[^.]+$/, '') || '새 도안', pdf ? 'pdf' : 'image', f.name, pages)
+        : makeBook(
+            id,
+            f.name.replace(/\.[^.]+$/, '') || tr('새 도안'),
+            pdf ? 'pdf' : 'image',
+            f.name,
+            pages,
+          )
       if (!old && dialog?.name === 'add' && dialog.folder) next.folder = dialog.folder
-      if (next.pages !== pages) throw Error('원본 쪽 수가 기록과 달라요.')
+      if (next.pages !== pages) throw Error(tr('원본 쪽 수가 기록과 달라요.'))
       await activate(next, f)
     })
   }
   function restoreFile(f: File) {
-    run('백업을 읽는 중…', async () => {
+    run(tr('백업을 읽는 중…'), async () => {
       if (f.name.toLowerCase().endsWith('.json')) {
         const data: Legacy = JSON.parse(await f.text())
         if (
@@ -296,16 +318,16 @@ function App({ initial }: { initial: Book }) {
           !data.projects.every((v) => typeof v.title === 'string') ||
           (data.pdfs && !data.pdfs.every((v) => typeof v.path === 'string'))
         )
-          throw Error('기존 앱의 projects.json 파일을 선택하세요.')
+          throw Error(tr('기존 앱의 projects.json 파일을 선택하세요.'))
         loadLegacy(data)
         open({ name: 'legacy' })
         return
       }
       const { book, blob } = await restore(f)
       if (blob && (await inspect(blob, book.kind === 'pdf')) !== book.pages)
-        throw Error('백업 안의 원본을 확인하세요.')
+        throw Error(tr('백업 안의 원본을 확인하세요.'))
       await activate(book, blob)
-      notice('기존 도안을 덮어쓰지 않고 사본으로 복원했어요.')
+      notice(tr('기존 도안을 덮어쓰지 않고 사본으로 복원했어요.'))
     })
   }
   function changeTool(t: Tool) {
@@ -405,10 +427,11 @@ function App({ initial }: { initial: Book }) {
         return (
           <Modal title={region.title} close={close} wide>
             <p>
-              {region.page + 1}쪽 · {region.done}단 완료
+              {tr('{0}쪽', region.page + 1)} · {region.done}
+              {tr('단 완료')}
             </p>
             <RegionPreview b={b} r={region} whole />
-            <small>원문을 누르면 확대할 수 있어요.</small>
+            <small>{tr('원문을 누르면 확대할 수 있어요.')}</small>
           </Modal>
         )
       }
@@ -450,28 +473,31 @@ function App({ initial }: { initial: Book }) {
               close()
               changeTool('pan')
               scroll((n) => n + 1)
-              notice('선택한 시점의 진행 상태로 돌아왔어요.')
+              notice(tr('선택한 시점의 진행 상태로 돌아왔어요.'))
             }}
           />
         )
       case 'advance': {
         const stitches = stitchesAfterStep(b)
         return popup(
-          '단 완료 확인',
+          tr('단 완료 확인'),
           <>
             <div className="advanceSummary">
               <span>{p?.name ?? r?.title}</span>
-              <strong>{advanceLabel(b)}</strong>
+              <strong>{logLabel(advanceLabel(b) ?? '', true)}</strong>
               {stitches !== null ? (
-                <b className="advanceStitches">완료 후 예상 {stitches}코</b>
+                <b className="advanceStitches">
+                  {tr('완료 후 예상')} {stitches}
+                  {tr('코')}
+                </b>
               ) : (
-                <span>{r && !r.initial ? '시작 코 수 미설정' : '코 수를 직접 확인하세요.'}</span>
+                <span>{r && !r.initial ? tr('시작 코 수 미설정') : tr('코 수를 직접 확인하세요.')}</span>
               )}
-              {d.keyboard && <span>8초 안에 스페이스바를 한 번 더 누르세요.</span>}
+              {d.keyboard && <span>{tr('8초 안에 스페이스바를 한 번 더 누르세요.')}</span>}
             </div>
             <footer className="advanceChoices">
               <button className="soft" onClick={close}>
-                취소 {d.keyboard && <kbd aria-hidden="true">Esc</kbd>}
+                {tr('취소')} {d.keyboard && <kbd aria-hidden="true">Esc</kbd>}
               </button>
               <button
                 className="primary"
@@ -481,7 +507,7 @@ function App({ initial }: { initial: Book }) {
                   applyStep(1)
                 }}
               >
-                완료 {d.keyboard && <kbd aria-hidden="true">Space</kbd>}
+                {tr('완료')} {d.keyboard && <kbd aria-hidden="true">Space</kbd>}
               </button>
             </footer>
           </>,
@@ -489,22 +515,26 @@ function App({ initial }: { initial: Book }) {
       }
       case 'add':
         return popup(
-          '도안 추가',
+          tr('도안 추가'),
           <>
-            {d.folder && <small>저장할 폴더 · {d.folder}</small>}
+            {d.folder && (
+              <small>
+                {tr('저장할 폴더 ·')} {d.folder}
+              </small>
+            )}
             <button className="fileDrop" onClick={() => fileInput.current?.click()}>
               <ImagePlus size={34} />
-              <b>PDF 또는 사진 열기</b>
-              <span>파일을 선택하거나 여기에 끌어다 놓으세요.</span>
+              <b>{tr('PDF 또는 사진 열기')}</b>
+              <span>{tr('파일을 선택하거나 여기에 끌어다 놓으세요.')}</span>
               <small>PDF · JPG · PNG</small>
             </button>
             <button className="menuItem" onClick={() => open({ name: 'text', folder: d.folder })}>
               <Text />
-              <b>글 도안 입력</b>
+              <b>{tr('글 도안 입력')}</b>
               <ChevronRight />
             </button>
             <p>
-              <HardDrive /> 도안과 기록은 기본적으로 이 브라우저에 저장됩니다.
+              <HardDrive /> {tr('도안과 기록은 기본적으로 이 브라우저에 저장됩니다.')}
             </p>
           </>,
         )
@@ -516,7 +546,7 @@ function App({ initial }: { initial: Book }) {
             single={d.name === 'folder'}
             close={close}
             add={(folder) => open({ name: 'add', folder })}
-            choose={(item) => run('도안을 여는 중…', () => activate(item))}
+            choose={(item) => run(tr('도안을 여는 중…'), () => activate(item))}
             changed={(items) => {
               for (const item of items) {
                 if (item.id === latest.current.id)
@@ -542,7 +572,7 @@ function App({ initial }: { initial: Book }) {
               try {
                 saveAppFont(value)
               } catch {
-                notice('저장 공간을 사용할 수 없어 이번에만 적용돼요.')
+                notice(tr('저장 공간을 사용할 수 없어 이번에만 적용돼요.'))
               }
               open({ name: 'settings' })
             }}
@@ -558,35 +588,53 @@ function App({ initial }: { initial: Book }) {
             sync={sync}
             change={connectDrive}
             activate={activate}
-            download={() => run('백업 만드는 중…', () => backup(b))}
+            download={() => run(tr('백업 만드는 중…'), () => backup(b))}
             restore={() => backupInput.current?.click()}
           >
-            <small>이 브라우저의 모든 도안에 적용돼요.</small>
+            <label className="spread languageChoice">
+              {tr('언어')}
+              <select
+                value={choice}
+                onChange={(event) => {
+                  const next = event.currentTarget.value as LanguageChoice
+                  chooseLanguage(next)
+                  setChoice(next)
+                }}
+              >
+                <option value="auto">{tr('브라우저 언어')}</option>
+                {Object.entries(languages).map(([code, name]) => (
+                  <option key={code} value={code} lang={code}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <small>{tr('이 브라우저의 모든 도안에 적용돼요.')}</small>
             <button
               className="fontChoice spread"
-              aria-label="화면 글꼴"
+              aria-label={tr('화면 글꼴')}
               aria-haspopup="dialog"
               onClick={() => open({ name: 'fonts' })}
             >
-              화면 글꼴
+              {tr('화면 글꼴')}
               <span>
-                {getFont(font).label} <ChevronRight size={16} />
+                {fontLabel(getFont(font))} <ChevronRight size={16} />
               </span>
             </button>
 
             <div className="panelPosition">
-              <span>작업 패널 위치</span>
-              <div className="typeChoice" role="group" aria-label="작업 패널 위치">
+              <span>{tr('작업 패널 위치')}</span>
+              <div className="typeChoice" role="group" aria-label={tr('작업 패널 위치')}>
                 <button aria-pressed={panelLeft} onClick={() => changePanelSide(true)}>
-                  <PanelLeft size={17} /> 왼쪽
+                  <PanelLeft size={17} /> {tr('왼쪽')}
                 </button>
                 <button aria-pressed={!panelLeft} onClick={() => changePanelSide(false)}>
-                  <PanelRight size={17} /> 오른쪽
+                  <PanelRight size={17} /> {tr('오른쪽')}
                 </button>
               </div>
             </div>
             <label>
-              단 완료 확인
+              {tr('단 완료 확인')}
               <select
                 value={advanceCheck}
                 onChange={(e) => {
@@ -596,31 +644,31 @@ function App({ initial }: { initial: Book }) {
                   try {
                     saveAdvanceCheck(mode)
                   } catch {
-                    notice('저장 공간을 사용할 수 없어 이번에만 적용돼요.')
+                    notice(tr('저장 공간을 사용할 수 없어 이번에만 적용돼요.'))
                   }
                 }}
               >
-                <option value="space">스페이스바로 넘길 때만 확인</option>
-                <option value="always">버튼을 눌러도 항상 확인</option>
-                <option value="off">확인 없이 바로 완료</option>
+                <option value="space">{tr('스페이스바로 넘길 때만 확인')}</option>
+                <option value="always">{tr('버튼을 눌러도 항상 확인')}</option>
+                <option value="off">{tr('확인 없이 바로 완료')}</option>
               </select>
             </label>
 
             <button className="settingsHelp" onClick={() => open({ name: 'help' })}>
-              <CircleHelp size={18} /> 단갈피 사용법 <ChevronRight size={16} />
+              <CircleHelp size={18} /> {tr('단갈피 사용법')} <ChevronRight size={16} />
             </button>
             <Support />
             <a className="link" href="./privacy.html" target="_blank" rel="noopener">
-              개인정보 처리 안내
+              {tr('개인정보 처리 안내')}
             </a>
           </SettingsDialog>
         )
       case 'pattern':
         return popup(
-          '도안 관리',
+          tr('도안 관리'),
           <>
             <p className="info">
-              {b.title} · {format[b.kind]}
+              {b.title} · {tr(format[b.kind])}
             </p>
             {p &&
               b.pieces.map((part, i) => (
@@ -639,29 +687,31 @@ function App({ initial }: { initial: Book }) {
             {p && (
               <button className="menuItem" onClick={() => open({ name: 'text' })}>
                 <Plus />
-                부위 추가
+                {tr('부위 추가')}
               </button>
             )}
             <button className="menuItem" onClick={() => open({ name: 'folder' })}>
               <FolderOpen />
-              폴더 이동{b.folder && ' · ' + b.folder}
+              {tr('폴더 이동')}
+              {b.folder && ' · ' + b.folder}
             </button>
             <button className="menuItem" onClick={() => open({ name: 'rename' })}>
               <Pencil />
-              이름 변경
+              {tr('이름 변경')}
             </button>
             <button className="menuItem" onClick={() => open({ name: 'note' })}>
               <BookOpen />
-              메모
+              {tr('메모')}
             </button>
             <button className="menuItem danger" onClick={() => open({ name: 'delete' })}>
-              <Trash2 />이 도안 삭제
+              <Trash2 />
+              {tr('이 도안 삭제')}
             </button>
           </>,
         )
       case 'rename':
         return popup(
-          '도안 이름 변경',
+          tr('도안 이름 변경'),
           <form
             onSubmit={(e) => {
               e.preventDefault()
@@ -673,23 +723,25 @@ function App({ initial }: { initial: Book }) {
             }}
           >
             <input name="title" required defaultValue={b.title} />
-            <button className="primary">저장</button>
+            <button className="primary">{tr('저장')}</button>
           </form>,
         )
       case 'delete':
         return popup(
-          '도안을 삭제할까요?',
+          tr('도안을 삭제할까요?'),
           <>
             <p>
-              “{b.title}”의 저장된 사본, 진행 기록, 필기가 이 브라우저에서 삭제됩니다. 기기의 원본 파일은
-              유지됩니다.
+              “{b.title}
+              {tr(
+                '”의 저장된 사본, 진행 기록, 필기가 이 브라우저에서 삭제됩니다. 기기의 원본 파일은 유지됩니다.',
+              )}
             </p>
             <footer>
-              <button onClick={close}>취소</button>
+              <button onClick={close}>{tr('취소')}</button>
               <button
                 className="primary"
                 onClick={() =>
-                  run('도안을 정리하는 중…', async () => {
+                  run(tr('도안을 정리하는 중…'), async () => {
                     const other = (await library()).find((v) => v.id !== b.id)
                     await remove(b.id)
                     if (sync?.enabled(b.id)) sync.setBook(b, false)
@@ -697,16 +749,16 @@ function App({ initial }: { initial: Book }) {
                   })
                 }
               >
-                삭제
+                {tr('삭제')}
               </button>
             </footer>
           </>,
         )
       case 'legacy':
         return popup(
-          'Windows 기록 가져오기',
+          tr('Windows 기록 가져오기'),
           <>
-            <p>가져올 작품을 고르세요. 파일 도안은 원본을 선택하면 내용이 일치하는지 확인합니다.</p>
+            <p>{tr('가져올 작품을 고르세요. 파일 도안은 원본을 선택하면 내용이 일치하는지 확인합니다.')}</p>
             {legacy?.pdfs?.map((v, i) => (
               <label key={i} className="menuItem">
                 {v.path.split(/[\\/]/).at(-1)}
@@ -726,7 +778,7 @@ function App({ initial }: { initial: Book }) {
                 key={i}
                 className="menuItem"
                 onClick={() =>
-                  run('기록 확인 중…', async () => {
+                  run(tr('기록 확인 중…'), async () => {
                     const next = {
                       ...makeBook(crypto.randomUUID(), v.title, 'text'),
                       pieces: v.pieces,
@@ -737,7 +789,7 @@ function App({ initial }: { initial: Book }) {
                   })
                 }
               >
-                {v.title} · 글 도안
+                {v.title} {tr('· 글 도안')}
                 <ChevronRight />
               </button>
             ))}
@@ -753,7 +805,7 @@ function App({ initial }: { initial: Book }) {
                 edit((v) => (v.active = v.pieces.push(piece) - 1))
                 close()
               } else
-                run('도안 저장 중…', () =>
+                run(tr('도안 저장 중…'), () =>
                   activate({
                     ...makeBook(crypto.randomUUID(), title.trim(), 'text'),
                     folder: d.folder,
@@ -817,7 +869,7 @@ function App({ initial }: { initial: Book }) {
       }
       case 'note':
         return popup(
-          '메모',
+          tr('메모'),
           <form
             onSubmit={(e) => {
               e.preventDefault()
@@ -837,25 +889,25 @@ function App({ initial }: { initial: Book }) {
           >
             {r && (
               <label>
-                {r.title} · {r.first + r.done}단 메모
+                {r.title} · {tr('{0}단 메모', r.first + r.done)}
                 <textarea
                   rows={3}
                   name="note"
-                  placeholder="이 단에서 확인할 내용"
+                  placeholder={tr('이 단에서 확인할 내용')}
                   defaultValue={r.notes[r.done]}
                 />
               </label>
             )}
             <label>
-              {p ? '부위' : '작품'} 메모
+              {p ? tr('부위') : tr('작품')} {tr('메모')}
               <textarea
                 rows={5}
                 name="memo"
                 defaultValue={p ? p.notes : b.note}
-                placeholder="사용하는 실, 바늘, 사이즈 등"
+                placeholder={tr('사용하는 실, 바늘, 사이즈 등')}
               />
             </label>
-            <button className="primary">저장</button>
+            <button className="primary">{tr('저장')}</button>
           </form>,
         )
       case 'measure':
@@ -863,7 +915,7 @@ function App({ initial }: { initial: Book }) {
         const measure = d.name === 'measure',
           n = measure ? countAt(p, p.completed_rows) : r!.first + r!.done
         return popup(
-          measure ? '실측 코 수' : '현재 단으로 이동',
+          measure ? tr('실측 코 수') : tr('현재 단으로 이동'),
           <form
             onSubmit={(e) => {
               e.preventDefault()
@@ -892,12 +944,12 @@ function App({ initial }: { initial: Book }) {
             <p>
               {measure
                 ? p.setup_done
-                  ? '지금까지 뜬 코 수를 기준으로 다시 계산합니다.'
-                  : '먼저 코잡기를 완료하세요.'
-                : '이 단 직전까지 완료한 것으로 기록합니다. 단별 작업과 예상 코 수도 함께 바뀝니다.'}
+                  ? tr('지금까지 뜬 코 수를 기준으로 다시 계산합니다.')
+                  : tr('먼저 코잡기를 완료하세요.')
+                : tr('이 단 직전까지 완료한 것으로 기록합니다. 단별 작업과 예상 코 수도 함께 바뀝니다.')}
             </p>
             <label>
-              {measure ? '현재 코 수' : '뜨고 있는 단'}
+              {measure ? tr('현재 코 수') : tr('뜨고 있는 단')}
               <input
                 name="value"
                 type="number"
@@ -909,11 +961,11 @@ function App({ initial }: { initial: Book }) {
               />
             </label>
             <button className="primary" disabled={measure && !p.setup_done}>
-              적용
+              {tr('적용')}
             </button>
             {!measure && (
               <button type="button" className="soft" onClick={() => open({ name: 'finder' })}>
-                코 수로 단 찾기
+                {tr('코 수로 단 찾기')}
               </button>
             )}
           </form>,
@@ -921,7 +973,7 @@ function App({ initial }: { initial: Book }) {
       }
       case 'guide':
         return popup(
-          '책갈피',
+          tr('책갈피'),
           <>
             <button
               className="primary"
@@ -934,7 +986,7 @@ function App({ initial }: { initial: Book }) {
                 jumpPin((i) => i + 1)
               }}
             >
-              {b.pin!.page + 1}쪽으로 이동
+              {tr('{0}쪽으로 이동', b.pin!.page + 1)}
             </button>
             <button
               className="soft"
@@ -942,11 +994,11 @@ function App({ initial }: { initial: Book }) {
                 open({
                   name: 'region',
                   index: -1,
-                  draft: region(b.pin!.page, b.pin!.rect, '책갈피 구간', 1, 1),
+                  draft: region(b.pin!.page, b.pin!.rect, tr('책갈피 구간'), 1, 1),
                 })
               }
             >
-              이 위치로 구간 만들기
+              {tr('이 위치로 구간 만들기')}
             </button>
             <button
               className="danger"
@@ -956,108 +1008,113 @@ function App({ initial }: { initial: Book }) {
                 close()
               }}
             >
-              책갈피 지우기
+              {tr('책갈피 지우기')}
             </button>
           </>,
         )
       case 'help':
         return popup(
-          '단갈피 사용법',
+          tr('단갈피 사용법'),
           <>
-            <h3>도안 열기</h3>
+            <h3>{tr('도안 열기')}</h3>
             <p>
-              내 도안에서 별을 누르면 최근 작업순 목록 위에 표시돼요. 표지 아래에서 뜨는 중, 잠시 보류,
-              완성을 고를 수 있어요. 작품 상태를 바꿔도 단수와 작업 기록은 그대로예요.
+              {tr(
+                '내 도안에서 별을 누르면 최근 작업순 목록 위에 표시돼요. 표지 아래에서 뜨는 중, 잠시 보류, 완성을 고를 수 있어요. 작품 상태를 바꿔도 단수와 작업 기록은 그대로예요.',
+              )}
             </p>
             <p>
-              내 도안에서 표지를 눌러 이어 뜨세요. 새 폴더를 만들고 선택 → 폴더 이동으로 여러 도안을
-              한꺼번에 정리할 수 있어요. 표지를 폴더로 끌어 놓아도 돼요. 터치 화면에서는 표지를 길게 누른 뒤
-              끌어 보세요. 폴더를 삭제하면 도안은 미분류로 이동해요. 사진은 햇빛 아이콘으로 대비를 높일 수
-              있습니다.
+              {tr(
+                '내 도안에서 표지를 눌러 이어 뜨세요. 새 폴더를 만들고 선택 → 폴더 이동으로 여러 도안을 한꺼번에 정리할 수 있어요. 표지를 폴더로 끌어 놓아도 돼요. 터치 화면에서는 표지를 길게 누른 뒤 끌어 보세요. 폴더를 삭제하면 도안은 미분류로 이동해요. 사진은 햇빛 아이콘으로 대비를 높일 수 있습니다.',
+              )}
             </p>
-            <h3>화면 설정</h3>
+            <h3>{tr('화면 설정')}</h3>
             <p>
-              설정 및 백업 → 화면 설정에서 화면 글꼴과 단 완료 확인 방식을 바꿀 수 있어요. 도안과 작업
-              패널이 나란히 보이면 작업 패널 위치도 고를 수 있어요. 이 설정은 같은 브라우저의 모든 도안에
-              적용됩니다. PDF와 사진 속 글자는 그대로예요.
+              {tr(
+                '설정 및 백업 → 화면 설정에서 화면 글꼴과 단 완료 확인 방식을 바꿀 수 있어요. 도안과 작업 패널이 나란히 보이면 작업 패널 위치도 고를 수 있어요. 이 설정은 같은 브라우저의 모든 도안에 적용됩니다. PDF와 사진 속 글자는 그대로예요.',
+              )}
             </p>
-            <h3>작업 관리</h3>
+            <h3>{tr('작업 관리')}</h3>
             <p>
-              구간이나 부위 목록, 메모, 단별 작업, 카운터는 작업 관리에서 열 수 있어요. 첫 구간은 구간
-              지정으로 만들고, 다음부터는 작업 패널의 ＋ 구간 추가를 누르세요. 완료 구간을 펼치고 이름을
-              누르면 진행 위치를 바꾸지 않고 원문을 볼 수 있어요.
+              {tr(
+                '구간이나 부위 목록, 메모, 단별 작업, 카운터는 작업 관리에서 열 수 있어요. 첫 구간은 구간 지정으로 만들고, 다음부터는 작업 패널의 ＋ 구간 추가를 누르세요. 완료 구간을 펼치고 이름을 누르면 진행 위치를 바꾸지 않고 원문을 볼 수 있어요.',
+              )}
             </p>
-            <h3>구간과 집중 모드</h3>
+            <h3>{tr('구간과 집중 모드')}</h3>
             <p>
-              구간을 편집하면서 도안을 확대하거나 다른 쪽을 볼 수 있어요. 대상 모양의 구간 위치 버튼을
-              누르면 편집 중인 구간으로 돌아옵니다. 좁은 화면에서는 편집 패널을 접어도 입력한 내용이
-              유지돼요.
-            </p>
-            <p>
-              단수 지정은 같은 영역을 보면서 정해진 단수만큼 뜹니다. 길이 도달은 목표 길이를 선택해서 적고,
-              직접 잰 뒤 구간 종료를 누르세요. 평면뜨기라면 첫 단의 면을 지정하면 겉면과 안면이 번갈아
-              표시됩니다.
+              {tr(
+                '구간을 편집하면서 도안을 확대하거나 다른 쪽을 볼 수 있어요. 대상 모양의 구간 위치 버튼을 누르면 편집 중인 구간으로 돌아옵니다. 좁은 화면에서는 편집 패널을 접어도 입력한 내용이 유지돼요.',
+              )}
             </p>
             <p>
-              구간 반복은 도안의 반복할 줄을 한 번만 선택하고 반복 횟수를 입력하세요. 두 줄을 총 9회 뜨면
-              18단입니다. ‘코 수가 달라져요’를 켜고 첫 작업 단과 간격, 한 번에 늘리거나 줄일 전체 코 수를
-              정하세요. 예를 들어 1단부터 4단마다 2코씩 늘리면 1단, 5단, 9단, 13단 순서로 표시됩니다. 차트는
-              숫자 칸을 빼고 아래에서 위로 읽습니다. 집중 모드에서는 1줄, 3줄, 5줄, 전체를 선택할 수
-              있습니다.
-            </p>
-            <h3>화면 켜짐 유지와 도안 잠금</h3>
-            <p>
-              전구를 누르면 도안을 보는 동안 화면이 꺼지지 않게 요청해요. 노란색이면 작동 중이에요. 다른
-              탭에서 돌아오면 다시 요청합니다.
+              {tr(
+                '단수 지정은 같은 영역을 보면서 정해진 단수만큼 뜹니다. 길이 도달은 목표 길이를 선택해서 적고, 직접 잰 뒤 구간 종료를 누르세요. 평면뜨기라면 첫 단의 면을 지정하면 겉면과 안면이 번갈아 표시됩니다.',
+              )}
             </p>
             <p>
-              자물쇠를 누르면 확대, 이동, 필기와 편집이 잠겨요. 단 완료와 되돌리기는 그대로 사용할 수
-              있어요. 자물쇠를 다시 누르면 잠금이 풀립니다.
+              {tr(
+                '구간 반복은 도안의 반복할 줄을 한 번만 선택하고 반복 횟수를 입력하세요. 두 줄을 총 9회 뜨면 18단입니다. ‘코 수가 달라져요’를 켜고 첫 작업 단과 간격, 한 번에 늘리거나 줄일 전체 코 수를 정하세요. 예를 들어 1단부터 4단마다 2코씩 늘리면 1단, 5단, 9단, 13단 순서로 표시됩니다. 차트는 숫자 칸을 빼고 아래에서 위로 읽습니다. 집중 모드에서는 1줄, 3줄, 5줄, 전체를 선택할 수 있습니다.',
+              )}
             </p>
-            <h3>책갈피와 필기</h3>
+            <h3>{tr('화면 켜짐 유지와 도안 잠금')}</h3>
             <p>
-              형광펜은 시작한 줄을 따라 좌우로 긋습니다. 짧게 누르면 한 곳만 칠해져요. −와 ＋로 높이를
-              조절하고 숫자를 누르면 1줄로 돌아갑니다.
-            </p>
-            <p>
-              손 도구로 도안을 드래그하고 두 손가락으로 확대하세요. 책갈피 도구를 선택하고 읽던 줄을 누르면
-              초록줄이 생깁니다. 책갈피 도구를 다시 선택하면 다른 줄로 옮기거나 지울 수 있어요.
+              {tr(
+                '전구를 누르면 도안을 보는 동안 화면이 꺼지지 않게 요청해요. 노란색이면 작동 중이에요. 다른 탭에서 돌아오면 다시 요청합니다.',
+              )}
             </p>
             <p>
-              체크는 다시 누르면 지워져요. 코 마커로 멈춘 코를, 작업 관리의 참고 고정으로 범례를 표시하세요.
+              {tr(
+                '자물쇠를 누르면 확대, 이동, 필기와 편집이 잠겨요. 단 완료와 되돌리기는 그대로 사용할 수 있어요. 자물쇠를 다시 누르면 잠금이 풀립니다.',
+              )}
             </p>
-            <h3>코 수로 단 찾기</h3>
+            <h3>{tr('책갈피와 필기')}</h3>
             <p>
-              PDF나 사진에서 시작 코 수와 늘림·줄임을 설정했다면 작업 관리에서 코 수로 단 찾기를 누르세요.
-              한 단을 마친 뒤 직접 센 코 수를 입력하면 맞는 위치와 다음에 뜰 원문을 볼 수 있어요. 편물과
-              비교한 다음 복원하거나 위치를 변경하세요.
-            </p>
-            <h3>독립 카운터</h3>
-            <p>
-              작업 관리의 카운터 탭에서 ＋를 누르고 이름과 단위(단·코·회)를 정하세요. ＋와 −로 따로 세고,
-              이름이나 숫자를 누르면 수정하거나 초기화할 수 있어요. 작업 화면에는 하나만 표시하거나 모두
-              숨길 수 있어요. 단을 되돌리거나 작업 로그를 복원해도 이 숫자는 유지됩니다.
-            </p>
-            <h3>작업 로그</h3>
-            <p>
-              타이머를 시작하면 창을 닫아도 시간이 흐릅니다. 쉴 때는 일시정지를 누르세요. 다른 도안을 열면
-              자동으로 일시정지됩니다. 오늘의 요약에서 단수와 시간, 메모를 확인하고 복사할 수 있어요.
+              {tr(
+                '형광펜은 시작한 줄을 따라 좌우로 긋습니다. 짧게 누르면 한 곳만 칠해져요. −와 ＋로 높이를 조절하고 숫자를 누르면 1줄로 돌아갑니다.',
+              )}
             </p>
             <p>
-              단수 변경과 되돌림은 자동으로 기록돼요. 글을 덧붙이거나 날짜별 기록을 복사할 수 있어요. 기록을
-              눌러 그때의 진행 상태로 돌아가도 필기와 메모는 유지됩니다.
+              {tr(
+                '손 도구로 도안을 드래그하고 두 손가락으로 확대하세요. 책갈피 도구를 선택하고 읽던 줄을 누르면 초록줄이 생깁니다. 책갈피 도구를 다시 선택하면 다른 줄로 옮기거나 지울 수 있어요.',
+              )}
             </p>
-            <h3>단 이동</h3>
             <p>
-              기본 설정에서는 Space를 누르면 완료할 단과 그 단을 다 떴을 때의 예상 코 수가 표시됩니다.
-              바늘에 걸린 코 수와 비교하고 8초 안에 Space를 한 번 더 누르면 완료됩니다. Esc로 취소하거나
-              Backspace로 한 단 되돌리세요. 필기는 Ctrl + Z / Y를 사용하세요.
+              {tr(
+                '체크는 다시 누르면 지워져요. 코 마커로 멈춘 코를, 작업 관리의 참고 고정으로 범례를 표시하세요.',
+              )}
+            </p>
+            <h3>{tr('코 수로 단 찾기')}</h3>
+            <p>
+              {tr(
+                'PDF나 사진에서 시작 코 수와 늘림·줄임을 설정했다면 작업 관리에서 코 수로 단 찾기를 누르세요. 한 단을 마친 뒤 직접 센 코 수를 입력하면 맞는 위치와 다음에 뜰 원문을 볼 수 있어요. 편물과 비교한 다음 복원하거나 위치를 변경하세요.',
+              )}
+            </p>
+            <h3>{tr('독립 카운터')}</h3>
+            <p>
+              {tr(
+                '작업 관리의 카운터 탭에서 ＋를 누르고 이름과 단위(단·코·회)를 정하세요. ＋와 −로 따로 세고, 이름이나 숫자를 누르면 수정하거나 초기화할 수 있어요. 작업 화면에는 하나만 표시하거나 모두 숨길 수 있어요. 단을 되돌리거나 작업 로그를 복원해도 이 숫자는 유지됩니다.',
+              )}
+            </p>
+            <h3>{tr('작업 로그')}</h3>
+            <p>
+              {tr(
+                '타이머를 시작하면 창을 닫아도 시간이 흐릅니다. 쉴 때는 일시정지를 누르세요. 다른 도안을 열면 자동으로 일시정지됩니다. 오늘의 요약에서 단수와 시간, 메모를 확인하고 복사할 수 있어요.',
+              )}
+            </p>
+            <p>
+              {tr(
+                '단수 변경과 되돌림은 자동으로 기록돼요. 글을 덧붙이거나 날짜별 기록을 복사할 수 있어요. 기록을 눌러 그때의 진행 상태로 돌아가도 필기와 메모는 유지됩니다.',
+              )}
+            </p>
+            <h3>{tr('단 이동')}</h3>
+            <p>
+              {tr(
+                '기본 설정에서는 Space를 누르면 완료할 단과 그 단을 다 떴을 때의 예상 코 수가 표시됩니다. 바늘에 걸린 코 수와 비교하고 8초 안에 Space를 한 번 더 누르면 완료됩니다. Esc로 취소하거나 Backspace로 한 단 되돌리세요. 필기는 Ctrl + Z / Y를 사용하세요.',
+              )}
             </p>
             <p className="info">
-              도안은 이 브라우저에 자동 저장돼요. 설정 및 백업 → 백업 및 복원에서 파일을 내려받거나 자동
-              동기화에서 Google Drive를 연결하세요. 도안 자동 저장과 화면 설정 동기화는 따로 켤 수 있어요.
-              다른 기기에서는 같은 폴더의 최신 기록을 사본으로 열어 주세요. 오프라인 사용은 첫 접속 후
-              저장이 끝나야 가능합니다.
+              {tr(
+                '도안은 이 브라우저에 자동 저장돼요. 설정 및 백업 → 백업 및 복원에서 파일을 내려받거나 자동 동기화에서 Google Drive를 연결하세요. 도안 자동 저장과 화면 설정 동기화는 따로 켤 수 있어요. 다른 기기에서는 같은 폴더의 최신 기록을 사본으로 열어 주세요. 오프라인 사용은 첫 접속 후 저장이 끝나야 가능합니다.',
+              )}
             </p>
           </>,
         )
@@ -1082,7 +1139,7 @@ function App({ initial }: { initial: Book }) {
         ref={fileInput}
         hidden
         accept={accept}
-        aria-label="도안 파일"
+        aria-label={tr('도안 파일')}
         onChange={(e) => {
           const f = e.target.files?.[0]
           if (f) upload(f)
@@ -1094,7 +1151,7 @@ function App({ initial }: { initial: Book }) {
         ref={backupInput}
         hidden
         accept=".zip,.json"
-        aria-label="백업 파일"
+        aria-label={tr('백업 파일')}
         onChange={(e) => {
           const f = e.target.files?.[0]
           if (f) restoreFile(f)
@@ -1105,28 +1162,33 @@ function App({ initial }: { initial: Book }) {
         <div className="headerGroup" inert={locked}>
           <button className="brand" disabled={!!editing} onClick={libraryOpen}>
             <img src="./icon.svg" alt="" />
-            단갈피
+            {tr('단갈피')}
           </button>
           <span className="divider" />
-          <button className="libraryBtn" disabled={!!editing} onClick={libraryOpen} aria-label="내 도안">
+          <button
+            className="libraryBtn"
+            disabled={!!editing}
+            onClick={libraryOpen}
+            aria-label={tr('내 도안')}
+          >
             <FolderOpen />
-            <span>내 도안</span>
+            <span>{tr('내 도안')}</span>
           </button>
           <ChevronRight className="crumb" />
           <button
             className="bookName"
             disabled={!!editing}
-            aria-label="도안 관리"
+            aria-label={tr('도안 관리')}
             aria-haspopup="dialog"
             onClick={() => open({ name: 'pattern' })}
           >
             <b>{b.title}</b>
-            {b.kind === 'demo' && <small>예시</small>}
+            {b.kind === 'demo' && <small>{tr('예시')}</small>}
             <ChevronDown />
           </button>
           <div className="grow" />
           {editing ? (
-            <span className="editingStatus">구간 편집 중</span>
+            <span className="editingStatus">{tr('구간 편집 중')}</span>
           ) : (
             <>
               <button
@@ -1138,26 +1200,26 @@ function App({ initial }: { initial: Book }) {
                 {sync?.enabled(b.id) ? <Cloud /> : <CheckCircle2 />}
                 {error ||
                   (saving
-                    ? '저장 중'
+                    ? tr('저장 중')
                     : sync?.enabled(b.id)
                       ? sync.error
-                        ? 'Drive 확인'
+                        ? tr('Drive 확인')
                         : sync.pending
-                          ? 'Drive 대기 중'
-                          : 'Drive 저장됨'
-                      : '기기에 저장됨')}
+                          ? tr('Drive 대기 중')
+                          : tr('Drive 저장됨')
+                      : tr('기기에 저장됨'))}
               </button>
               <LogButton b={b} open={() => open({ name: 'log' })} />
             </>
           )}
           <button
             className="swapLayout"
-            title={left ? '작업 패널을 오른쪽으로 옮기기' : '작업 패널을 왼쪽으로 옮기기'}
+            title={left ? tr('작업 패널을 오른쪽으로 옮기기') : tr('작업 패널을 왼쪽으로 옮기기')}
             aria-pressed={left}
             onClick={swapLayout}
           >
             <ArrowLeftRight size={16} />
-            좌우 바꾸기
+            {tr('좌우 바꾸기')}
           </button>
         </div>
         <ScreenTools editing={!!editing} locked={locked} toggleLock={toggleLock} notice={notice} />
@@ -1165,18 +1227,18 @@ function App({ initial }: { initial: Book }) {
           <div className="headerGroup" inert={locked}>
             <button
               className="ico openSettings"
-              title="설정 및 백업"
-              aria-label="설정 및 백업"
+              title={tr('설정 및 백업')}
+              aria-label={tr('설정 및 백업')}
               aria-haspopup="dialog"
               onClick={() => open({ name: 'settings' })}
             >
               <Settings size={20} />
               {sync?.error && <i className="syncWarning" title={sync.error} />}
-              <span>설정 및 백업</span>
+              <span>{tr('설정 및 백업')}</span>
             </button>
-            <button className="primary add" onClick={add} aria-label="도안 추가">
+            <button className="primary add" onClick={add} aria-label={tr('도안 추가')}>
               <Plus />
-              <span>도안 추가</span>
+              <span>{tr('도안 추가')}</span>
             </button>
           </div>
         )}
@@ -1233,7 +1295,7 @@ start()
   .catch(() =>
     output.render(
       <div className="loading">
-        이 브라우저의 저장소를 열 수 없어요. 사이트 데이터 저장 권한을 확인하세요.
+        {tr('이 브라우저의 저장소를 열 수 없어요. 사이트 데이터 저장 권한을 확인하세요.')}
       </div>,
     ),
   )

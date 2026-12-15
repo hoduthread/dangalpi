@@ -1,3 +1,4 @@
+import { tr } from './i18n.ts'
 import { X, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import type { Book, Point, Region } from './model'
@@ -89,7 +90,7 @@ export function Modal({
         <div className="spread modalHead">
           <h2>{title}</h2>
           {actions}
-          <Icon icon={X} label="닫기" onClick={close} />
+          <Icon icon={X} label={tr('닫기')} onClick={close} />
         </div>
         {children}
         <div id="modalFeedback" />
@@ -120,7 +121,7 @@ export function NumberField({
         inputMode={min < 0 ? 'text' : 'numeric'}
         min={min}
         max={max}
-        placeholder={optional ? '선택' : ''}
+        placeholder={optional ? tr('선택') : ''}
         value={optional && !n ? '' : n || ''}
         onChange={(e) => change(+e.target.value)}
       />

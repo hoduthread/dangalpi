@@ -7,7 +7,7 @@ import { join } from 'node:path'
 // Keep the offline cache tied to this Pages subdirectory and these exact build bytes.
 export default defineConfig({
   base: './',
-  build: { target: 'es2022', rollupOptions: { input: ['index.html', 'about.html'] } },
+  build: { target: 'es2022', rollupOptions: { input: ['index.html', 'about.html', 'privacy.html'] } },
   plugins: [
     react(),
     {

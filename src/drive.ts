@@ -1,3 +1,4 @@
+import { tr } from './i18n.ts'
 import { rowProgress, type Book } from './model'
 import { checkBook, digest, fileFor, snapshot } from './storage'
 import { inspect } from './render'
@@ -31,7 +32,7 @@ export function prepareGoogle() {
     const failed = () => {
       loading = undefined
       script.remove()
-      reject(new Error('Google에 연결하지 못했어요. 인터넷 연결을 확인하세요.'))
+      reject(new Error(tr('Google에 연결하지 못했어요. 인터넷 연결을 확인하세요.')))
     }
     const timeout = window.setTimeout(failed, 15000)
     script.src = 'https://accounts.google.com/gsi/client'
@@ -50,9 +51,9 @@ export function prepareGoogle() {
 }
 export async function connect() {
   const google = oauth()
-  if (!google || !clientId) throw Error('Google 연결 설정을 확인하세요.')
+  if (!google || !clientId) throw Error(tr('Google 연결 설정을 확인하세요.'))
   const token = await new Promise<Token>((resolve, reject) => {
-    const cancelled = () => reject(Error('Google 연결을 취소했거나 팝업이 차단됐어요.'))
+    const cancelled = () => reject(Error(tr('Google 연결을 취소했거나 팝업이 차단됐어요.')))
     google
       .initTokenClient({
         client_id: clientId,
@@ -90,7 +91,7 @@ export class Drive {
   }
   async identify() {
     const { user } = await (await this.request('/drive/v3/about?fields=user(emailAddress)')).json()
-    if (!user?.emailAddress) throw Error('연결한 계정을 확인할 수 없어요.')
+    if (!user?.emailAddress) throw Error(tr('연결한 계정을 확인할 수 없어요.'))
     this.email = user.emailAddress
   }
   disconnect() {
@@ -115,8 +116,8 @@ export class Drive {
       throw Error(disconnected)
     }
     if (response.status === 403 || response.status === 429)
-      throw Error('Drive 권한, 남은 용량 또는 요청 한도를 확인하세요. 기기 기록은 유지돼요.')
-    if (!response.ok) throw Error('Drive 요청에 실패했어요. 잠시 후 다시 시도하세요.')
+      throw Error(tr('Drive 권한, 남은 용량 또는 요청 한도를 확인하세요. 기기 기록은 유지돼요.'))
+    if (!response.ok) throw Error(tr('Drive 요청에 실패했어요. 잠시 후 다시 시도하세요.'))
     return response
   }
   private async list(condition: string) {
@@ -130,7 +131,7 @@ export class Drive {
     })
     do {
       const page = await (await this.request('/drive/v3/files?' + query)).json()
-      if (page.incompleteSearch) throw Error('Drive 목록을 다시 불러와 주세요.')
+      if (page.incompleteSearch) throw Error(tr('Drive 목록을 다시 불러와 주세요.'))
       entries.push(...(page.files || []))
       if (!page.nextPageToken) break
       query.set('pageToken', page.nextPageToken)
@@ -144,7 +145,7 @@ export class Drive {
     return folders.filter((f) => !f.shared && validId(f.id))
   }
   async createFolder(name: string): Promise<Entry> {
-    if (!name.trim() || name.length > 60) throw Error('폴더 이름을 확인하세요.')
+    if (!name.trim() || name.length > 60) throw Error(tr('폴더 이름을 확인하세요.'))
     return (
       await this.request('/drive/v3/files?fields=' + fields, {
         method: 'POST',
@@ -158,7 +159,7 @@ export class Drive {
     ).json()
   }
   async records(folder: string) {
-    if (!validId(folder)) throw Error('저장 폴더를 확인하세요.')
+    if (!validId(folder)) throw Error(tr('저장 폴더를 확인하세요.'))
     return this.list(
       "'" + folder + "' in parents and appProperties has { key='dangalpi' and value='progress-v1' }",
     )
@@ -183,9 +184,9 @@ export class Drive {
       body: JSON.stringify({ name, mimeType, parents: updateId ? undefined : [folder], appProperties }),
     })
     const target = new URL(start.headers.get('Location') || '')
-    if (cancelled()) throw Error('자동 저장이 중지됐어요.')
+    if (cancelled()) throw Error(tr('자동 저장이 중지됐어요.'))
     if (target.origin !== base || !target.pathname.startsWith('/upload/drive/'))
-      throw Error('Drive 업로드 주소를 확인할 수 없어요.')
+      throw Error(tr('Drive 업로드 주소를 확인할 수 없어요.'))
     return (
       await this.request(target.pathname + target.search, {
         method: 'PUT',
@@ -195,7 +196,7 @@ export class Drive {
     ).json()
   }
   private async privateFolder(folder: string) {
-    if (!validId(folder)) throw Error('저장 폴더를 선택하세요.')
+    if (!validId(folder)) throw Error(tr('저장 폴더를 선택하세요.'))
     const info: Entry = await (
       await this.request('/drive/v3/files/' + folder + '?fields=' + fields + ',trashed')
     ).json()
@@ -206,7 +207,7 @@ export class Drive {
       info.appProperties?.dangalpi !== 'folder-v1' ||
       ('trashed' in info && info.trashed)
     )
-      throw Error('공유되지 않은 내 단갈피 폴더를 선택하세요.')
+      throw Error(tr('공유되지 않은 내 단갈피 폴더를 선택하세요.'))
     return info
   }
   async preferences(folder: string, changes: Record<string, string> = {}) {
@@ -248,7 +249,7 @@ export class Drive {
     }
     if (!original && (book.kind === 'pdf' || book.kind === 'image')) {
       const blob = await fileFor(book.id)
-      if (!blob) throw Error('기기에서 원본을 찾을 수 없어요.')
+      if (!blob) throw Error(tr('기기에서 원본을 찾을 수 없어요.'))
       const sha = await digest(blob)
       const files = await this.list(
         "'" +
@@ -267,7 +268,7 @@ export class Drive {
     if (cancelled()) return
     let prior: Entry | undefined
     if (slot) {
-      if (!validId(slot)) throw Error('자동 저장 정보를 확인하세요.')
+      if (!validId(slot)) throw Error(tr('자동 저장 정보를 확인하세요.'))
       const matches = await this.list(
         "'" +
           folder +
@@ -283,7 +284,7 @@ export class Drive {
     const payload = new Blob([JSON.stringify({ version: 1, book, original })], { type: 'application/json' })
     return this.upload(
       folder,
-      (slot ? '[자동] ' : '') + book.title + '.dangalpi.json',
+      (slot ? tr('[자동]') + ' ' : '') + book.title + '.dangalpi.json',
       payload,
       {
         dangalpi: 'progress-v1',
@@ -295,15 +296,15 @@ export class Drive {
     )
   }
   async receive(folder: string, id: string) {
-    if (!validId(id) || !validId(folder)) throw Error('선택한 기록을 확인하세요.')
+    if (!validId(id) || !validId(folder)) throw Error(tr('선택한 기록을 확인하세요.'))
     const data = await (await this.request('/drive/v3/files/' + id + '?alt=media')).json()
-    if (data.version !== 1) throw Error('지원하지 않는 Drive 기록이에요.')
+    if (data.version !== 1) throw Error(tr('지원하지 않는 Drive 기록이에요.'))
     const book: Book = data.book
     checkBook(book)
     let blob: Blob | undefined
     if (book.kind === 'pdf' || book.kind === 'image') {
       const { id: source, sha } = data.original ?? {}
-      if (!validId(source) || !/^[a-f0-9]{64}$/.test(sha)) throw Error('원본 정보가 없어요.')
+      if (!validId(source) || !/^[a-f0-9]{64}$/.test(sha)) throw Error(tr('원본 정보가 없어요.'))
       const meta = await (
         await this.request('/drive/v3/files/' + source + '?fields=parents,appProperties,trashed')
       ).json()
@@ -313,10 +314,10 @@ export class Drive {
         meta.appProperties?.dangalpi !== 'original-v1' ||
         meta.appProperties?.sha !== sha
       )
-        throw Error('같은 폴더에서 원본을 찾을 수 없어요.')
+        throw Error(tr('같은 폴더에서 원본을 찾을 수 없어요.'))
       blob = await (await this.request('/drive/v3/files/' + source + '?alt=media')).blob()
       if ((await digest(blob)) !== sha || (await inspect(blob, book.kind === 'pdf')) !== book.pages)
-        throw Error('원본이 바뀌어 복원을 중단했어요.')
+        throw Error(tr('원본이 바뀌어 복원을 중단했어요.'))
     }
     book.id = crypto.randomUUID()
     book.updated = Date.now()

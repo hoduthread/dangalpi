@@ -1,3 +1,4 @@
+import { tr, logLabel, language } from './i18n.ts'
 import {
   ArrowUp,
   Check,
@@ -57,7 +58,7 @@ function SectionBar({ b, open, children }: Pick<Base, 'b' | 'open'> & { children
             aria-controls={listId}
             onClick={() => setExpanded(!expanded)}
           >
-            완료 구간 <span>{b.index}</span>
+            {tr('완료 구간')} <span>{b.index}</span>
             <ChevronRight size={15} />
           </button>
         )}
@@ -70,18 +71,19 @@ function SectionBar({ b, open, children }: Pick<Base, 'b' | 'open'> & { children
               <div className="sectionRow" key={i}>
                 <button
                   onClick={() => open({ name: 'completed', index: i })}
-                  title={s.title + ' 원문 보기'}
+                  title={s.title + ' ' + tr('원문 보기')}
                 >
                   <CheckCircle2 />
                   <span>{s.title}</span>
                   <small>
-                    {s.page + 1}쪽 · {s.done}단
+                    {tr('{0}쪽', s.page + 1)} · {s.done}
+                    {tr('단')}
                   </small>
                 </button>
                 <Icon
                   icon={Ellipsis}
                   size={16}
-                  label={s.title + ' 수정'}
+                  label={s.title + ' ' + tr('수정')}
                   onClick={() => open({ name: 'region', index: i, draft: s })}
                 />
               </div>
@@ -98,9 +100,9 @@ export function Sections({ b, open, select, go }: Props) {
       <div className="spread">
         <h3>
           <Layers />
-          구간 목록 <small>{b.regions.length}</small>
+          {tr('구간 목록')} <small>{b.regions.length}</small>
         </h3>
-        <Icon icon={Plus} label="구간 추가" onClick={select} />
+        <Icon icon={Plus} label={tr('구간 추가')} onClick={select} />
       </div>
       {b.index > 0 && <SectionBar b={b} open={open} />}
       {b.regions.slice(b.index).map((s, offset) => {
@@ -112,19 +114,20 @@ export function Sections({ b, open, select, go }: Props) {
               <span>{s.title}</span>
               <small>
                 {s.done}
-                {!openEnd(s) && ' / ' + limit(s)}단
+                {!openEnd(s) && ' / ' + limit(s)}
+                {tr('단')}
               </small>
             </button>
             <Icon
               size={16}
               icon={Ellipsis}
-              label={s.title + ' 수정'}
+              label={s.title + ' ' + tr('수정')}
               onClick={() => open({ name: 'region', index: i, draft: s })}
             />
           </div>
         )
       })}
-      {!b.regions.length && <p>도안을 드래그해 첫 구간을 지정하세요.</p>}
+      {!b.regions.length && <p>{tr('도안을 드래그해 첫 구간을 지정하세요.')}</p>}
     </div>
   )
 }
@@ -135,17 +138,17 @@ export function Tasks({ r, open }: { r: Region; open: Base['open'] }) {
       <div className="spread">
         <h3>
           <Repeat2 />
-          단별 작업
+          {tr('단별 작업')}
         </h3>
         <Icon
           icon={r.counters.length ? SlidersHorizontal : Plus}
-          label="단별 작업 설정"
+          label={tr('단별 작업 설정')}
           onClick={() => open({ name: 'tasks' })}
         />
       </div>
       {!r.counters.length && (
         <button className="emptyTask" onClick={() => open({ name: 'tasks' })}>
-          특정 단에 할 작업 추가
+          {tr('특정 단에 할 작업 추가')}
         </button>
       )}
       {r.counters.map((t, i) => {
@@ -157,19 +160,21 @@ export function Tasks({ r, open }: { r: Region; open: Base['open'] }) {
           <button className={'task ' + (due ? 'due' : '')} key={i} onClick={() => open({ name: 'tasks' })}>
             <span>
               <b>
-                {t.label} {t.delta !== 0 && (t.delta > 0 ? ' +' : ' ') + t.delta + '코'}
+                {t.label} {t.delta !== 0 && (t.delta > 0 ? ' +' : ' ') + t.delta + tr('코')}
               </b>
               <small>
-                {t.interval}단마다 · {done}
-                {goal ? ' / ' + goal : ''}회 완료
+                {t.interval}
+                {tr('단마다 ·')} {done}
+                {goal ? ' / ' + goal : ''}
+                {tr('회 완료')}
               </small>
             </span>
             <em>
               {due
-                ? '이번 단'
+                ? tr('이번 단')
                 : (!openEnd(r) && next >= r.first + limit(r)) || (goal && done === goal)
-                  ? '완료'
-                  : next + '단 · ' + (next - row) + '단 뒤'}
+                  ? tr('완료')
+                  : next + tr('단 ·') + ' ' + (next - row) + tr('단 뒤')}
             </em>
           </button>
         )
@@ -206,37 +211,48 @@ export function Progress(props: Props) {
   const max = p ? total(p) : r && !openEnd(r) ? limit(r) : 0
   const n = p ? (state === 'row' ? done + 1 : done) : r ? r.first + r.done : 0
   const overall = rowProgress(b)
+  const latin = language() === 'en' || language() === 'es'
   const section = state === 'row' ? p.sections.find((s) => s.from <= n && n <= s.to) : null
   const offset = r && r.first !== 1
   const info = r ? status(r) : null
   const taskNames = info?.due
-    .map((t) => t.label + (t.delta ? ' ' + (t.delta > 0 ? '+' : '') + t.delta + '코' : ''))
+    .map((t) => t.label + (t.delta ? ' ' + (t.delta > 0 ? '+' : '') + t.delta + tr('코') : ''))
     .join(', ')
-  const side = p ? (state === 'row' ? (describe(p, n).rs ? '겉면 RS' : '안면 WS') : '') : r ? face(r) : ''
+  const side = p
+    ? state === 'row'
+      ? describe(p, n).rs
+        ? tr('겉면 RS')
+        : tr('안면 WS')
+      : ''
+    : r
+      ? face(r)
+      : ''
   const nowNote = r?.notes[done]
   const est =
     info && r!.initial
       ? info.before > 0
         ? info.before +
-          '코' +
-          (info.before !== info.after ? ' → ' + (info.after > 0 ? info.after + '코' : '확인 필요') : '')
-        : '코 수 확인 필요'
+          tr('코') +
+          (info.before !== info.after
+            ? ' → ' + (info.after > 0 ? info.after + tr('코') : tr('확인 필요'))
+            : '')
+        : tr('코 수 확인 필요')
       : ''
   const prevDisabled = p ? !step(p) : !b.index && !done
   const hasSections = !p && b.regions.length > 0
   const manageButton = !locked && (
     <button className="manageButton" aria-haspopup="dialog" onClick={() => open({ name: 'manage' })}>
-      <Ellipsis size={18} /> 작업 관리
+      <Ellipsis size={18} /> {tr('작업 관리')}
     </button>
   )
   return (
-    <aside className="progressPane" aria-label="현재 작업">
+    <aside className="progressPane" aria-label={tr('현재 작업')}>
       <div className="meter">
         {hasSections && !locked && (
           <SectionBar key={b.id + ':' + b.index} b={b} open={open}>
             <button className="addSection" onClick={select}>
               <Plus size={16} />
-              구간 추가
+              {tr('구간 추가')}
             </button>
             {manageButton}
           </SectionBar>
@@ -246,29 +262,29 @@ export function Progress(props: Props) {
             <div className="spread counterHead" inert={locked}>
               <button
                 onClick={p || complete ? () => open({ name: 'manage' }) : go}
-                title={p ? '부위 선택' : complete ? '구간 목록' : '현재 단으로 이동'}
+                title={p ? tr('부위 선택') : complete ? tr('구간 목록') : tr('현재 단으로 이동')}
               >
-                {p ? p.name : complete ? '모두 완료' : r?.title}
+                {p ? p.name : complete ? tr('모두 완료') : r?.title}
                 {p ? <ChevronDown size={17} /> : r && <Target size={16} />}
               </button>
               {side && !complete && <em className="tinySide">{side.split(' ')[0]}</em>}
               {r && (
                 <button
                   className="mode"
-                  title="구간 목표와 진행 방식 수정"
+                  title={tr('구간 목표와 진행 방식 수정')}
                   onClick={() => open({ name: 'region', index: b.index, draft: r })}
                 >
                   {r.mode === 5 ? (
                     <>
                       <ArrowUp size={14} />
-                      차트
+                      {tr('차트')}
                     </>
                   ) : r.mode === 3 && r.targetCm ? (
-                    '목표 ' + r.targetCm + 'cm'
+                    tr('목표') + ' ' + r.targetCm + 'cm'
                   ) : r.mode === 2 ? (
-                    '반복 ' + (Math.floor(r.done / r.rows) + 1) + ' / ' + r.times + '회'
+                    tr('반복') + ' ' + (Math.floor(r.done / r.rows) + 1) + ' / ' + r.times + tr('회')
                   ) : (
-                    modes[r.mode]
+                    tr(modes[r.mode])
                   )}
                   <SlidersHorizontal size={14} />
                 </button>
@@ -277,21 +293,34 @@ export function Progress(props: Props) {
             <div className="countWrap">
               <div className="numeric">
                 {complete ? (
-                  <strong className="end">완성!</strong>
+                  <strong className="end">{tr('완성!')}</strong>
                 ) : (
                   <>
                     <div className="rowNumber">
-                      <small>{p ? '부위' : offset ? '도안' : '구간'}</small>
+                      <small>
+                        {latin
+                          ? tr(p ? '부위 단' : offset ? '도안 단' : '구간 단')
+                          : p
+                            ? tr('부위')
+                            : offset
+                              ? tr('도안')
+                              : tr('구간')}
+                      </small>
                       <button
-                        aria-label="현재 단 설정"
+                        aria-label={tr('현재 단 설정')}
                         disabled={locked || !r}
                         onClick={() => open({ name: 'jump' })}
                       >
                         {n}
                       </button>
-                      <b>단</b>
+                      {!latin && <b>{tr('단')}</b>}
                     </div>
-                    {!!max && !offset && <span>/ {max}단</span>}
+                    {!!max && !offset && (
+                      <span>
+                        / {max}
+                        {!latin && tr('단')}
+                      </span>
+                    )}
                   </>
                 )}
               </div>
@@ -313,49 +342,59 @@ export function Progress(props: Props) {
                   <span>
                     {offset ? (
                       <>
-                        구간 {done + 1}
-                        {max > 0 && ' / ' + max}단
+                        {tr('구간')} {done + 1}
+                        {max > 0 && ' / ' + max}
+                        {tr('단')}
                       </>
                     ) : section ? (
                       <>
-                        구간 {n - section.from + 1} / {section.to - section.from + 1}단
+                        {tr('구간')} {n - section.from + 1} / {section.to - section.from + 1}
+                        {tr('단')}
                       </>
                     ) : (
-                      done + '단 완료'
+                      done + tr('단 완료')
                     )}
                   </span>
                   {r && r.times > 1 ? (
                     <span>
                       {r.mode === 5
-                        ? '반복 ' + (Math.floor(done / r.rows) + 1) + ' / ' + r.times + '회'
-                        : (done % r.rows) + 1 + ' / ' + r.rows + '줄'}
+                        ? tr('반복') + ' ' + (Math.floor(done / r.rows) + 1) + ' / ' + r.times + tr('회')
+                        : (done % r.rows) + 1 + ' / ' + r.rows + tr('줄')}
                     </span>
                   ) : max > 0 ? (
                     <span>{Math.round((done * 100) / max)}%</span>
                   ) : (
-                    <span>직접 종료</span>
+                    <span>{tr('직접 종료')}</span>
                   )}
                 </div>
               )}
               <div className="spread rowSummary">
                 {overall.row !== null ? (
                   <span>
-                    전체 <b>{overall.row}단</b>
-                    {overall.goal !== null && ' / ' + overall.goal + '단'}
+                    {language() === 'ko' ? tr('전체') : tr('전체 단')}{' '}
+                    <b>
+                      {overall.row}
+                      {!latin && tr('단')}
+                    </b>
+                    {overall.goal !== null && ' / ' + overall.goal + (latin ? '' : tr('단'))}
                   </span>
                 ) : (
                   <span>
-                    전체 <b>{overall.goal}단</b>
+                    {language() === 'ko' ? tr('전체') : tr('전체 단')}{' '}
+                    <b>
+                      {overall.goal}
+                      {tr('단')}
+                    </b>
                   </span>
                 )}
-                <span>누적 {overall.done}단 완료</span>
+                <span>{tr('누적 {0}단 완료', overall.done)}</span>
               </div>
             </div>
             <div className="actions">
               <Icon
                 icon={RotateCcw}
                 size={21}
-                label="한 단 되돌리기"
+                label={tr('한 단 되돌리기')}
                 disabled={prevDisabled}
                 onClick={() => advance(-1)}
               />
@@ -370,7 +409,7 @@ export function Progress(props: Props) {
                 onClick={() => advance(1)}
               >
                 <Check />
-                {advanceLabel(b) ?? '완료됨'}
+                {logLabel(advanceLabel(b) ?? '완료됨', true)}
               </button>
             </div>
             {!complete && (taskNames || nowNote || est) && (
@@ -382,13 +421,13 @@ export function Progress(props: Props) {
                   <button className="alerts" onClick={() => open({ name: nowNote ? 'note' : 'tasks' })}>
                     {taskNames && (
                       <span>
-                        이번 단 · {taskNames}
+                        {tr('이번 단 ·')} {taskNames}
                         {est && <span className="mobileStitches"> · {est}</span>}
                       </span>
                     )}
                     {nowNote && (
                       <span>
-                        메모 · {nowNote}
+                        {tr('메모 ·')} {nowNote}
                         {!taskNames && est && <span className="mobileStitches"> · {est}</span>}
                       </span>
                     )}
@@ -404,30 +443,31 @@ export function Progress(props: Props) {
                   <>
                     <Icon
                       icon={ChevronUp}
-                      label="이전 줄"
+                      label={tr('이전 줄')}
                       onClick={() => edit((d) => (current(d)!.cursor = Math.max(0, r.cursor - 1)))}
                     />
-                    {r.cursor + 1} / {r.rows}줄
+                    {r.cursor + 1} / {r.rows}
+                    {tr('줄')}
                     <Icon
                       icon={ChevronDown}
-                      label="다음 줄"
+                      label={tr('다음 줄')}
                       onClick={() => edit((d) => (current(d)!.cursor = Math.min(r.cursor + 1, r.rows - 1)))}
                     />
                   </>
                 )}
                 <button onClick={() => advance(0)}>
-                  구간 종료 <ChevronRight />
+                  {tr('구간 종료')} <ChevronRight />
                 </button>
               </div>
             )}
           </>
         ) : (
           <div className="first" inert={locked}>
-            <h2>어디부터 뜰까요?</h2>
-            <p>도안에서 읽을 범위를 드래그하면 한 단씩 따라갈 수 있어요.</p>
+            <h2>{tr('어디부터 뜰까요?')}</h2>
+            <p>{tr('도안에서 읽을 범위를 드래그하면 한 단씩 따라갈 수 있어요.')}</p>
             <button className="primary" onClick={select}>
               <Scan />
-              구간 지정
+              {tr('구간 지정')}
             </button>
           </div>
         )}
@@ -448,12 +488,12 @@ export function WorkManager({
     p = b.pieces[b.active]
   const [tab, setTab] = useState('sections')
   const tabs = [
-    ['sections', p ? '부위' : '구간'],
-    ...(r ? [['tasks', '단별 작업']] : []),
-    ['counters', '카운터'],
+    ['sections', p ? tr('부위') : tr('구간')],
+    ...(r ? [['tasks', tr('단별 작업')]] : []),
+    ['counters', tr('카운터')],
   ]
   return (
-    <Modal title="작업 관리" close={close}>
+    <Modal title={tr('작업 관리')} close={close}>
       <div className="manageNav">
         {tabs.map(([id, title]) => (
           <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>
@@ -468,9 +508,9 @@ export function WorkManager({
               <div className="spread">
                 <h3>
                   <Layers />
-                  부위 목록
+                  {tr('부위 목록')}
                 </h3>
-                <Icon label="부위 추가" icon={Plus} onClick={() => open({ name: 'text' })} />
+                <Icon label={tr('부위 추가')} icon={Plus} onClick={() => open({ name: 'text' })} />
               </div>
               {b.pieces.map((v, i) => (
                 <div key={i} className={'sectionRow ' + (i === b.active ? 'active' : '')}>
@@ -483,7 +523,8 @@ export function WorkManager({
                     <Circle />
                     {v.name}
                     <small>
-                      {v.completed_rows} / {total(v)}단
+                      {v.completed_rows} / {total(v)}
+                      {tr('단')}
                     </small>
                   </button>
                 </div>
@@ -501,12 +542,12 @@ export function WorkManager({
           <div className="manageShortcuts">
             <button className="soft" onClick={() => open({ name: 'note' })}>
               <NotebookPen size={17} />
-              메모 편집
+              {tr('메모 편집')}
             </button>
             {!p && (
               <button className="soft" onClick={reference}>
                 <PanelsTopLeft size={17} />
-                참고 고정
+                {tr('참고 고정')}
               </button>
             )}
           </div>
@@ -529,52 +570,55 @@ export function TextReader({ b, open, locked }: Base & { locked: boolean }) {
         <div className="spread">
           <h2>{p.name}</h2>
           <button className="soft" disabled={locked} onClick={() => open({ name: 'measure' })}>
-            코 수 실측
+            {tr('코 수 실측')}
           </button>
         </div>
         <div className="instruction">
           {now === 'row' ? (
             <>
               <p>
-                {row}단 · {d.rs ? '겉면 RS' : '안면 WS'}
+                {row}
+                {tr('단 ·')} {d.rs ? tr('겉면 RS') : tr('안면 WS')}
               </p>
               <h1>{d.work}</h1>
               <p>
                 {d.before === null || d.after === null
-                  ? '실측 코 수를 확인하세요.'
-                  : d.before + '코 → ' + d.after + '코'}
+                  ? tr('실측 코 수를 확인하세요.')
+                  : d.before + tr('코 →') + ' ' + d.after + tr('코')}
               </p>
               {d.due.map((t, i) => (
                 <b key={i}>
-                  {t.source} · {hits(t, row)}회차
+                  {t.source} · {hits(t, row)}
+                  {tr('회차')}
                 </b>
               ))}
             </>
           ) : (
             <h1>
               {now === 'setup'
-                ? p.cast_on + '코 잡기'
+                ? p.cast_on + tr('코 잡기')
                 : now === 'manual'
                   ? p.manual[p.manual_done].source
                   : now === 'finish'
-                    ? '남은 코 확인 · ' + (countAt(p, row - 1) ?? '실측')
-                    : '부위 완성'}
+                    ? tr('남은 코 확인 ·') + ' ' + (countAt(p, row - 1) ?? tr('실측'))
+                    : tr('부위 완성')}
             </h1>
           )}
         </div>
-        <h3>진행표</h3>
+        <h3>{tr('진행표')}</h3>
         {p.sections.map((s, i) => (
           <div
             className={'instructionRow ' + (now === 'row' && s.from <= row && s.to >= row ? 'active' : '')}
             key={i}
           >
             <b>
-              {s.from}–{s.to}단
+              {s.from}–{s.to}
+              {tr('단')}
             </b>
             <span>{s.source}</span>
           </div>
         ))}
-        <h3>원문</h3>
+        <h3>{tr('원문')}</h3>
         <p className="source">{p.source}</p>
       </article>
     </section>

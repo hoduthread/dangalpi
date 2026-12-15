@@ -1,0 +1,154 @@
+import { language, tr } from './i18n.ts'
+
+// Brackets mark the existing link or emphasis element. Keep destinations in HTML.
+const copy: Record<string, Record<Exclude<ReturnType<typeof language>, 'ko'>, string>> = {
+  open: {
+    en: 'Open Dangalpi',
+    ja: 'Dangalpi を開く',
+    'zh-Hans': '打开 Dangalpi',
+    es: 'Abrir Dangalpi',
+  },
+  about: {
+    en: 'A free pattern reader that remembers your row',
+    ja: '編んでいた段を覚えてくれる無料の編み図ビューア',
+    'zh-Hans': '记住编织进度的免费图解阅读器',
+    es: 'Un lector de patrones gratuito que recuerda tu vuelta',
+  },
+  intro: {
+    en: 'Dangalpi highlights the line you’re knitting and tracks rows and stitches. Open a PDF, photo or written pattern, repeat sections, take notes and track your time.',
+    ja: 'Dangalpi は編んでいる行をハイライトし、段数と目数を記録するウェブアプリです。PDF、写真、文章のパターンを開き、区間の繰り返し、メモ、作業時間の記録ができます。',
+    'zh-Hans':
+      'Dangalpi 是一款网页应用，可高亮当前编织行，记录行数与针数。支持 PDF、照片和文字图解，可重复区段、做笔记和记录编织时间。',
+    es: 'Dangalpi resalta la línea que estás tejiendo y cuenta vueltas y puntos. Abre un PDF, una foto o un patrón escrito, repite secciones, toma notas y registra el tiempo.',
+  },
+  local: {
+    en: 'No sign-in required',
+    ja: 'ログインなしで使う',
+    'zh-Hans': '无需登录',
+    es: 'Sin iniciar sesión',
+  },
+  localInfo: {
+    en: 'Start without an account or subscription. Patterns stay in this browser. Download a backup to open it on another device.',
+    ja: '登録や定期購入は不要です。パターンはこのブラウザに保存されます。バックアップをダウンロードして別の端末で開けます。',
+    'zh-Hans': '无需注册或订阅。图解保存在此浏览器中。可下载备份并在其他设备上打开。',
+    es: 'Empieza sin registrarte ni suscribirte. Tus patrones se guardan en este navegador. Puedes descargar una copia y abrirla en otro dispositivo.',
+  },
+  optional: {
+    en: 'Optional Google Drive sync',
+    ja: '任意の Google Drive 連携',
+    'zh-Hans': '可选的 Google Drive 同步',
+    es: 'Sincronización opcional con Google Drive',
+  },
+  driveIntro: {
+    en: 'To continue on another device, connect Google under Settings & backup → Auto-sync. Check the account, then save or open selected patterns and progress in a folder Dangalpi creates in Drive. Autosave for each pattern and display sync are optional. All knitting tools are free with or without Drive.',
+    ja: '別の端末で続きを編むには、設定・バックアップから自動同期を開き、Google に接続してください。アカウントを確認し、Dangalpi が Drive に作成したフォルダでパターンと進捗を保存・復元できます。作品ごとの自動保存と表示設定の同期は任意です。連携しなくてもすべての編み物機能を無料で使えます。',
+    'zh-Hans':
+      '如需在其他设备上继续，请在设置与备份的自动同步选项中连接 Google。确认账号后，可在 Dangalpi 创建的 Drive 文件夹中保存或打开选定的图解和进度。各图解的自动保存和显示设置同步均可选。无需连接也可免费使用全部编织功能。',
+    es: 'Para continuar en otro dispositivo, conecta Google desde Ajustes y copias → Sincronizar. Comprueba la cuenta y guarda o abre los patrones y el progreso que elijas en la carpeta que Dangalpi crea en Drive. El guardado automático por patrón y la sincronización de pantalla son opcionales. Todas las herramientas de tejido son gratuitas incluso sin Drive.',
+  },
+  date: {
+    en: 'Effective 15 December 2026',
+    ja: '2026年12月15日適用',
+    'zh-Hans': '2026年12月15日生效',
+    es: 'En vigor desde el 15 de diciembre de 2026',
+  },
+  device: {
+    en: 'Data on your device',
+    ja: '端末に保存する情報',
+    'zh-Hans': '保存在设备上的信息',
+    es: 'Datos en tu dispositivo',
+  },
+  deviceInfo: {
+    en: 'Dangalpi works without an account. This browser stores originals, progress, annotations, logs, notes and settings. Deleting them or clearing site data removes them. Back up important patterns first. You manage and delete your own exported files.',
+    ja: 'アカウントは不要です。原本、進捗、書き込み、作業ログ、メモ、設定はこのブラウザに保存します。削除やサイトデータの消去で失われるため、先にバックアップしてください。書き出したファイルはご自身で保管・削除します。',
+    'zh-Hans':
+      '无需账号即可使用。原件、进度、批注、日志、笔记和设置保存在此浏览器。删除或清除网站数据会使这些信息丢失，请先备份重要图解。导出的文件由你自行保存和删除。',
+    es: 'Puedes usar Dangalpi sin cuenta. Este navegador guarda originales, progreso, anotaciones, registros, notas y ajustes. Si los eliminas o borras los datos del sitio, se perderán. Haz una copia antes. Tú conservas y eliminas los archivos exportados.',
+  },
+  drive: {
+    en: 'When you connect Google Drive',
+    ja: 'Google Drive に接続する場合',
+    'zh-Hans': '连接 Google Drive 时',
+    es: 'Al conectar Google Drive',
+  },
+  permission: {
+    en: 'Opening the connection screen loads Google sign-in components. Your email identifies the connected account on screen. The drive.file permission lets Dangalpi find folders and files it created and save or restore selected patterns and display preferences. The token and email stay only in this tab’s memory.',
+    ja: '接続画面で Google ログインの部品を読み込みます。メールアドレスは接続中のアカウント表示に、drive.file 権限はアプリが作成したフォルダとファイルの確認、選んだパターンと表示設定の保存・復元に使用します。トークンとメールアドレスはこのタブのメモリ内だけに保持します。',
+    'zh-Hans':
+      '打开连接页面时会加载 Google 登录组件。电子邮件地址仅用于显示已连接的账号。drive.file 权限用于查找应用创建的文件夹和文件，保存和恢复所选图解及显示设置。令牌和邮箱仅保留在当前标签页内存中。',
+    es: 'Al abrir la pantalla de conexión se cargan los componentes de inicio de sesión de Google. El correo identifica en pantalla la cuenta conectada. El permiso drive.file permite localizar las carpetas y archivos creados por la aplicación y guardar o restaurar patrones y ajustes de pantalla. El token y el correo solo permanecen en la memoria de esta pestaña.',
+  },
+  autosave: {
+    en: '[Autosave and display sync are off by default.] Manual saving or enabling autosave sends the original and project details (notes, annotations, row counts and log) directly from your browser to Google Drive. Autosave updates that pattern’s automatic copy from this browser and leaves manual copies intact.',
+    ja: '[自動保存と表示設定の同期は初期状態ではオフです。] 手動で保存するか自動保存を有効にすると、原本とメモ、書き込み、段数、作業ログなどをブラウザから Google Drive に直接送信します。自動保存はこのブラウザの自動保存分を更新し、手動保存したコピーは残します。',
+    'zh-Hans':
+      '[自动保存与显示设置同步默认关闭。] 手动保存或开启自动保存时，浏览器会将原件和笔记、批注、行数、日志等直接发送至 Google Drive。自动保存仅更新此浏览器中该图解的自动副本，保留手动副本。',
+    es: '[El guardado automático y la sincronización de pantalla están desactivados por defecto.] Al guardar o activar el guardado automático, el navegador envía el original y los datos del proyecto (notas, anotaciones, vueltas y diario) directamente a Google Drive. Solo se actualiza la copia automática del patrón de este navegador. Las copias manuales se conservan.',
+  },
+  sync: {
+    en: 'Display sync stores the font, panel side and row confirmation setting in app-specific properties on the selected Drive folder and retrieves them on other devices. The browser saves the last folder ID, choices per folder, pattern IDs, change hashes and pending settings. Enabled features resume when you reconnect the same folder. Turn off their switches to stop automatic transfers.',
+    ja: '表示設定の同期では、フォント、パネルの位置、段完了の確認方法を選択した Drive フォルダのアプリ専用プロパティに保存し、他の端末で取得します。ブラウザには直近のフォルダ ID、フォルダごとの選択、作品 ID、変更検出用ハッシュ、送信待ちの設定を保存します。同じフォルダに再接続すると有効な機能が再開します。止めるには各スイッチをオフにします。',
+    'zh-Hans':
+      '显示同步将字体、面板位置和行完成确认方式存入所选 Drive 文件夹的应用专用属性，供其他设备读取。浏览器保存最近的文件夹 ID、各文件夹选择、图解 ID、检测变更的哈希值与待发送设置。重新连接同一文件夹后会恢复已启用的功能。关闭对应开关即可停止自动传输。',
+    es: 'La sincronización guarda la fuente, la posición del panel y la confirmación de vuelta en propiedades de la aplicación en la carpeta elegida de Drive y las recupera en otros dispositivos. El navegador almacena el ID de la última carpeta, las opciones por carpeta, los ID de patrones, los hashes de cambios y los ajustes pendientes. Al reconectar la misma carpeta se reanudan las funciones activadas. Desactívalas para detener los envíos automáticos.',
+  },
+  use: {
+    en: 'Restored copies stay on your device. Dangalpi does not collect them on an operator server or use Google user data for advertising, sale or AI training, or share it with other services.',
+    ja: '復元したコピーは端末に保存します。運営サーバーで別途収集せず、Google ユーザーデータを広告、販売、AI 学習に利用したり、他のサービスに提供したりしません。',
+    'zh-Hans':
+      '恢复的副本保存在设备上。运营方不会另行在服务器收集副本，也不会将 Google 用户数据用于广告、销售、AI 训练或提供给其他服务。',
+    es: 'Las copias restauradas se guardan en el dispositivo. Dangalpi no las recopila en un servidor propio ni utiliza datos de usuarios de Google para publicidad, venta o entrenamiento de IA, ni los comparte con otros servicios.',
+  },
+  remove: {
+    en: 'Disconnecting and deleting',
+    ja: '接続解除と削除',
+    'zh-Hans': '断开连接与删除',
+    es: 'Desconexión y eliminación',
+  },
+  removeInfo: {
+    en: 'Disconnect in the connection screen or revoke access in [Google Account connections]. Saved files remain. Delete Drive copies in My Drive and local copies in Manage pattern. Several records can share one original.',
+    ja: '接続画面で解除するか、[Google アカウントの接続管理]から権限を取り消せます。ファイルは残ります。Drive のコピーはマイドライブ、端末のコピーはパターン管理で削除してください。複数の記録が同じ原本を使用する場合があります。',
+    'zh-Hans':
+      '可在连接页面断开或在 [Google 账号关联管理] 中撤销权限。文件仍会保留。请在云端硬盘中删除云端副本，在图解管理中删除本机副本。多个记录可能共用一份原件。',
+    es: 'Desconecta en la pantalla de conexión o revoca el acceso en las [conexiones de tu cuenta de Google]. Los archivos permanecen. Elimina las copias de Drive en Mi unidad y las locales en Gestionar patrón. Varios registros pueden compartir un original.',
+  },
+  services: {
+    en: 'External services and contact',
+    ja: '外部サービスとお問い合わせ',
+    'zh-Hans': '外部服务和联系方式',
+    es: 'Servicios externos y contacto',
+  },
+  policies: {
+    en: 'Hosted by [GitHub Pages]. [Google’s privacy policy] applies when connecting Google. Information obtained through Google APIs is subject to the Limited Use requirements of the [Google API Services User Data Policy].',
+    ja: '当サイトは [GitHub Pages] を利用し、Google 連携時は [Google のプライバシーポリシー] が適用されます。Google API で得た情報には [Google API サービスのユーザーデータポリシー] の限定使用要件が適用されます。',
+    'zh-Hans':
+      '本站由 [GitHub Pages] 托管。连接 Google 时适用 [Google 隐私政策]。通过 Google API 获得的信息遵循 [Google API 服务用户数据政策] 的有限使用要求。',
+    es: 'Sitio alojado en [GitHub Pages]. Al conectar Google se aplica la [política de privacidad de Google]. Los datos obtenidos mediante las API de Google cumplen los requisitos de uso limitado de la [política de datos de usuario de los servicios de las API de Google].',
+  },
+  contact: {
+    en: 'Use the [Dangalpi issue tracker] for questions. Never post personal details or pattern files on this public forum.',
+    ja: 'お問い合わせは [Dangalpi の掲示板] へ。公開されるため、個人情報やパターンのファイルは投稿しないでください。',
+    'zh-Hans': '请通过 [Dangalpi 问题区] 联系我们。请勿在公开页面发布个人信息或图解文件。',
+    es: 'Escríbenos en el [foro de Dangalpi]. Evita publicar datos personales o archivos de patrones en este espacio público.',
+  },
+}
+const lang = language()
+if (lang !== 'ko') {
+  document.documentElement.lang = lang
+  document.querySelectorAll<HTMLElement>('[data-copy]').forEach((el) => {
+    const id = el.dataset.copy!
+    const value = copy[id]?.[lang] ?? tr(id)
+    const inline = Array.from(el.querySelectorAll('a,strong'))
+    const chunks = value.split(/\[([^\]]+)\]/)
+    if (chunks.length !== inline.length * 2 + 1) return
+    el.replaceChildren(
+      ...chunks.map((chunk, i) => {
+        if (i % 2 === 0) return chunk
+        const item = inline[(i - 1) / 2]
+        item.textContent = chunk
+        return item
+      }),
+    )
+  })
+  document.title = document.querySelector('h1')!.textContent + ' · ' + tr('단갈피')
+}

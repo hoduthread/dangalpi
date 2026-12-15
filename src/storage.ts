@@ -1,3 +1,4 @@
+import { tr, language } from './i18n.ts'
 import { openDB, type DBSchema } from 'idb'
 import {
   counterUnits,
@@ -104,11 +105,11 @@ export async function bookshelf(change?: FolderChange) {
   if (change) {
     const name = change.kind === 'remove' ? '' : change.name.trim()
     if (name.length > 60 || (!name && (change.kind === 'create' || change.kind === 'rename')))
-      throw Error('폴더 이름을 1~60자로 입력하세요.')
+      throw Error(tr('폴더 이름을 1~60자로 입력하세요.'))
     if ((change.kind === 'create' || change.kind === 'rename') && folders.has(name))
-      throw Error('이미 있는 폴더 이름이에요.')
+      throw Error(tr('이미 있는 폴더 이름이에요.'))
     if ('from' in change && !folders.delete(change.from))
-      throw Error('폴더가 이미 변경됐어요. 내 도안을 다시 열어 주세요.')
+      throw Error(tr('폴더가 이미 변경됐어요. 내 도안을 다시 열어 주세요.'))
     if (name) folders.add(name)
     const ids = change.kind === 'move' ? new Set(change.ids) : undefined
     for (const book of books) {
@@ -124,7 +125,7 @@ export async function bookshelf(change?: FolderChange) {
       tx.done,
     ])
   }
-  return { books, folders: [...folders].sort((a, b) => a.localeCompare(b, 'ko')), changed, sort }
+  return { books, folders: [...folders].sort((a, b) => a.localeCompare(b, language())), changed, sort }
 }
 export async function saveLibrarySort(order: string) {
   await (await database).put('settings', order, 'librarySort')
@@ -136,7 +137,7 @@ export async function markBooks(ids: string[], mark: ShelfMark) {
   const tx = (await database).transaction('books', 'readwrite')
   const books = await Promise.all(ids.map((id) => tx.store.get(id)))
   const updated = books.map((book) => {
-    if (!book) throw Error('도안 목록이 바뀌었어요. 내 도안을 다시 열어 주세요.')
+    if (!book) throw Error(tr('도안 목록이 바뀌었어요. 내 도안을 다시 열어 주세요.'))
     return { ...book, ...mark }
   })
   await Promise.all([...updated.map((book) => tx.store.put(book, book.id)), tx.done])
@@ -216,7 +217,7 @@ const validBox = (x: Box) =>
 export function checkBook(b: Book) {
   const page = (n: number) => Number.isInteger(n) && n >= 0 && n < b.pages
   const wrong = () => {
-    throw Error('도안 백업의 내용이나 버전을 확인하세요.')
+    throw Error(tr('도안 백업의 내용이나 버전을 확인하세요.'))
   }
   if (
     !['pdf', 'image', 'demo', 'text'].includes(b.kind) ||
@@ -316,8 +317,8 @@ export async function backup(b: Book) {
   const file = await fileFor(b.id)
   const book = snapshot(b)
   if ((b.kind === 'pdf' || b.kind === 'image') && !file)
-    throw Error('원본을 찾을 수 없어 백업을 만들지 못했어요.')
-  if (file && file.size > 300 * 1024 * 1024) throw Error('파일 백업은 원본 300MB까지 지원해요.')
+    throw Error(tr('원본을 찾을 수 없어 백업을 만들지 못했어요.'))
+  if (file && file.size > 300 * 1024 * 1024) throw Error(tr('파일 백업은 원본 300MB까지 지원해요.'))
   const data: Record<string, Uint8Array> = { 'book.json': strToU8(JSON.stringify({ version: 1, book })) }
   if (file) data.original = new Uint8Array(await file.arrayBuffer())
   const a = document.createElement('a')
@@ -334,10 +335,10 @@ export async function restore(file: File) {
     filter: (f) => ['book.json', 'original'].includes(f.name) && f.originalSize <= 300 * 1024 * 1024,
   })
   const { version, book: b } = JSON.parse(strFromU8(data['book.json'])) as { version: number; book: Book }
-  if (version !== 1) throw Error('지원하지 않는 백업 버전입니다.')
+  if (version !== 1) throw Error(tr('지원하지 않는 백업 버전입니다.'))
   checkBook(b)
   const blob = data.original ? new Blob([new Uint8Array(data.original)]) : undefined
-  if (['pdf', 'image'].includes(b.kind) && !blob) throw Error('원본이 없는 백업입니다.')
+  if (['pdf', 'image'].includes(b.kind) && !blob) throw Error(tr('원본이 없는 백업입니다.'))
   b.id = crypto.randomUUID()
   b.updated = Date.now()
   return { book: b, blob }

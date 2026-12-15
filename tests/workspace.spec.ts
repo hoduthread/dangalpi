@@ -484,6 +484,7 @@ test('tablet switches the active counter and respects pattern lock and project b
   browser,
 }) => {
   const context = await browser.newContext({
+    locale: 'ko-KR',
     hasTouch: true,
     isMobile: true,
     viewport: { width: 820, height: 1024 },
@@ -577,6 +578,7 @@ test('locked header fits narrow screens with a running timer', async ({ page: p 
 })
 test('tablet lock blocks touch pan and pinch, then releases them', async ({ browser }) => {
   const context = await browser.newContext({
+    locale: 'ko-KR',
     hasTouch: true,
     isMobile: true,
     viewport: { width: 820, height: 1000 },
@@ -1394,6 +1396,7 @@ test('horizontal highlighter: height, row alignment, undo, zoom and reload', asy
 })
 test('phone: a single tap on a stitch and a touch swipe in focus mode', async ({ browser }) => {
   const touch = await browser.newContext({
+    locale: 'ko-KR',
     hasTouch: true,
     isMobile: true,
     viewport: { width: 390, height: 844 },
@@ -1611,6 +1614,7 @@ test('desktop photo migration preserves row and ink, rejects wrong original', as
 })
 test('touch layout: row button stays under thumb and toggles panel', async ({ browser }) => {
   const touch = await browser.newContext({
+    locale: 'ko-KR',
     hasTouch: true,
     isMobile: true,
     viewport: { width: 390, height: 844 },

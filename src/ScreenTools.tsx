@@ -1,3 +1,4 @@
+import { tr } from './i18n.ts'
 import { Lightbulb, LightbulbOff, LockKeyhole, LockKeyholeOpen } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
@@ -29,7 +30,7 @@ export function ScreenTools({ locked, editing, toggleLock, notice }: Props) {
       setLit(false)
       if (!document.hidden) {
         setWanted(false)
-        notice('기기에서 화면 켜짐 유지를 해제했어요. 전구를 눌러 다시 켜세요.')
+        notice(tr('기기에서 화면 켜짐 유지를 해제했어요. 전구를 눌러 다시 켜세요.'))
       }
     }
     async function acquire() {
@@ -58,12 +59,12 @@ export function ScreenTools({ locked, editing, toggleLock, notice }: Props) {
           { once: true },
         )
         setLit(true)
-        notice('화면 켜짐 유지를 켰어요.')
+        notice(tr('화면 켜짐 유지를 켰어요.'))
       } catch {
         if (id === requestId && !document.hidden) {
           setWanted(false)
           setLit(false)
-          notice('화면을 계속 켜둘 수 없어요. 절전 모드와 브라우저 설정을 확인하세요.')
+          notice(tr('화면을 계속 켜둘 수 없어요. 절전 모드와 브라우저 설정을 확인하세요.'))
         }
       } finally {
         if (id === requestId) pending = false
@@ -92,21 +93,25 @@ export function ScreenTools({ locked, editing, toggleLock, notice }: Props) {
   const Bulb = supported ? Lightbulb : LightbulbOff
   const Lock = locked ? LockKeyhole : LockKeyholeOpen
   return (
-    <div className="screenTools" role="group" aria-label="화면 켜짐과 도안 잠금">
+    <div className="screenTools" role="group" aria-label={tr('화면 켜짐과 도안 잠금')}>
       <button
         className="lightSwitch"
-        aria-label="화면 켜짐 유지"
-        title={!supported ? '화면 켜짐 유지 미지원' : lit ? '화면 켜짐 유지 끄기' : '화면 켜짐 유지'}
+        aria-label={tr('화면 켜짐 유지')}
+        title={
+          !supported ? tr('화면 켜짐 유지 미지원') : lit ? tr('화면 켜짐 유지 끄기') : tr('화면 켜짐 유지')
+        }
         aria-pressed={lit}
         aria-busy={wanted && !lit}
         onClick={() => {
           if (!supported) {
-            notice('이 브라우저는 화면 켜짐 유지를 지원하지 않아요. 기기의 자동 잠금 시간을 조절해 주세요.')
+            notice(
+              tr('이 브라우저는 화면 켜짐 유지를 지원하지 않아요. 기기의 자동 잠금 시간을 조절해 주세요.'),
+            )
             return
           }
           if (wanted) {
             setLit(false)
-            notice('화면 켜짐 유지를 껐어요.')
+            notice(tr('화면 켜짐 유지를 껐어요.'))
           }
           setWanted(!wanted)
         }}
@@ -116,13 +121,13 @@ export function ScreenTools({ locked, editing, toggleLock, notice }: Props) {
       <button
         className="patternLock"
         disabled={editing}
-        title={locked ? '도안 잠금 해제' : '도안 잠금'}
-        aria-label={locked ? '도안 잠금 해제' : '도안 잠금'}
+        title={locked ? tr('도안 잠금 해제') : tr('도안 잠금')}
+        aria-label={locked ? tr('도안 잠금 해제') : tr('도안 잠금')}
         aria-pressed={locked}
         onClick={toggleLock}
       >
         <Lock />
-        {locked && <span>잠금 해제</span>}
+        {locked && <span>{tr('잠금 해제')}</span>}
       </button>
     </div>
   )
