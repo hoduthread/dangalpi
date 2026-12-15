@@ -1,6 +1,8 @@
 import { tr, logLabel } from './i18n.ts'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import {
+  CalendarDays,
+  List,
   Check,
   ChevronRight,
   Copy,
@@ -40,16 +42,10 @@ import {
 } from './workTime'
 import type { Book } from './model'
 import { Icon, Modal, type Edit } from './ui'
+import { WorkCalendar } from './WorkCalendar'
+import { LogCopy } from './LogCopy'
+import { useNow } from './useNow'
 import './log.css'
-
-function useNow(running: boolean) {
-  const [, tick] = useState(0)
-  useEffect(() => {
-    const interval = window.setInterval(() => tick((n) => n + 1), running ? 1000 : 30000)
-    return () => window.clearInterval(interval)
-  }, [running])
-  return Date.now()
-}
 
 function Clock({ b }: { b: Book }) {
   const running = b.workTime?.since !== undefined
@@ -139,7 +135,7 @@ function Today({ b, edit, summary }: { b: Book; edit: Edit; summary: () => void 
   )
 }
 
-type View = 'list' | 'write' | 'copy' | 'restore' | 'delete' | 'summary'
+type View = 'list' | 'calendar' | 'write' | 'copy' | 'restore' | 'delete' | 'summary'
 type Props = { b: Book; edit: Edit; close: () => void; restored: () => void }
 export function WorkLog({ b, edit, close, restored }: Props) {
   const [view, setView] = useState<View>('list')
@@ -148,18 +144,32 @@ export function WorkLog({ b, edit, close, restored }: Props) {
   const [limit, setLimit] = useState(50)
   const [selected, select] = useState(-1)
   const [draft, setDraft] = useState('')
-  const [feedback, say] = useState('')
-  const preview = useRef<HTMLTextAreaElement>(null)
   const entries = b.log ?? []
   const entry = entries[selected]
-  const days = [...new Set(entries.map((e) => logDay(e.at)))].reverse()
+  const back = () => setView('list')
+  const tabs = (
+    <div className="manageNav logTabs">
+      <button aria-pressed={view === 'list'} onClick={back}>
+        <List size={16} />
+        {tr('목록')}
+      </button>
+      <button aria-pressed={view === 'calendar'} onClick={() => setView('calendar')}>
+        <CalendarDays size={16} />
+        {tr('달력')}
+      </button>
+    </div>
+  )
+  if (view === 'calendar') return <WorkCalendar b={b} tabs={tabs} close={close} />
+  // A long-running project can have thousands of entries on just a handful of days.
+  const labels = new Map<number, string>()
   const matches = entries
-    .map((e, i) => ({ e, i }))
-    .filter(({ e }) => (!date || logDay(e.at) === date) && (!mine || e.text))
-  const back = () => {
-    setView('list')
-    say('')
-  }
+    .map((e, i) => {
+      const start = dayStart(e.at)
+      if (!labels.has(start)) labels.set(start, logDay(e.at))
+      return { e, i, day: labels.get(start)! }
+    })
+    .filter(({ e, day }) => (!date || day === date) && (!mine || e.text))
+  const days = [...labels.values()].reverse()
   function write(index = -1) {
     select(index)
     setDraft(entries[index]?.text ?? '')
@@ -173,17 +183,6 @@ export function WorkLog({ b, edit, close, restored }: Props) {
     })
     if (selected < 0) setDate('')
     back()
-  }
-  async function copy() {
-    const field = preview.current!
-    field.focus()
-    field.select()
-    try {
-      await navigator.clipboard.writeText(field.value)
-      say(tr('복사했어요. 원하는 곳에 붙여넣으세요.'))
-    } catch {
-      say(tr('선택된 글을 직접 복사하세요.'))
-    }
   }
   if (view === 'write')
     return (
@@ -226,38 +225,19 @@ export function WorkLog({ b, edit, close, restored }: Props) {
     )
   if (view === 'copy' || view === 'summary')
     return (
-      <Modal
-        key={view}
+      <LogCopy
         title={view === 'summary' ? tr('오늘의 요약') : tr('텍스트 복사')}
         close={back}
-        wide
-      >
-        <label>
-          {tr('복사할 내용')}
-          <textarea
-            ref={preview}
-            rows={10}
-            defaultValue={
-              view === 'summary'
-                ? draft
-                : logText(
-                    b.title,
-                    matches.map(({ e }) => e),
-                  )
-            }
-          />
-        </label>
-        <small role="status">
-          {feedback || tr('필요한 부분만 편집해서 복사하세요. 원래 기록은 바뀌지 않아요.')}
-        </small>
-        <footer>
-          <button onClick={back}>{tr('목록으로')}</button>
-          <button className="primary" onClick={copy}>
-            <Copy />
-            {tr('복사하기')}
-          </button>
-        </footer>
-      </Modal>
+        back={tr('목록으로')}
+        text={
+          view === 'summary'
+            ? draft
+            : logText(
+                b.title,
+                matches.map(({ e }) => e),
+              )
+        }
+      />
     )
   if (view === 'delete')
     return (
@@ -320,7 +300,7 @@ export function WorkLog({ b, edit, close, restored }: Props) {
   }
   const shown = matches.slice(-limit).reverse()
   return (
-    <Modal key={view} title={tr('작업 로그')} close={close} wide>
+    <Modal key={view} title={tr('작업 로그')} close={close} actions={tabs} wide>
       <div className="logTop spread">
         <b>{b.title}</b>
         <button className="primary" onClick={() => write()}>
@@ -366,12 +346,11 @@ export function WorkLog({ b, edit, close, restored }: Props) {
             <p>{tr('단을 완료하거나 되돌리면 여기에 자동으로 기록돼요.')}</p>
           </div>
         )}
-        {shown.map(({ e, i }, j) => {
-          const day = logDay(e.at)
+        {shown.map(({ e, i, day }, j) => {
           const available = canRestore(b, e)
           return (
             <div key={i}>
-              {(!j || logDay(shown[j - 1].e.at) !== day) && <h3>{day}</h3>}
+              {(!j || shown[j - 1].day !== day) && <h3>{day}</h3>}
               <div className="logRow">
                 <button
                   className="logEntry"

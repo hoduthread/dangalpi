@@ -87,6 +87,20 @@ export async function library() {
   return (await db.getAll('books')).sort((a, b) => b.updated - a.updated)
 }
 
+// Keep calendar filters local to this library. Do not mark the projects as edited.
+export function readCalendarExclusions(): string[] {
+  try {
+    const ids = JSON.parse(localStorage.getItem(dbName + ':calendarExcluded') ?? '[]')
+    if (Array.isArray(ids)) return ids.filter((id) => typeof id === 'string')
+  } catch {
+    /* Preferences may be disabled. */
+  }
+  return []
+}
+export function saveCalendarExclusions(ids: string[]) {
+  localStorage.setItem(dbName + ':calendarExcluded', JSON.stringify(ids))
+}
+
 export type FolderChange =
   | { kind: 'create'; name: string }
   | { kind: 'rename'; from: string; name: string }

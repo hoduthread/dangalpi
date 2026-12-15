@@ -1,0 +1,370 @@
+.logTabs {
+  margin-left: auto;
+  gap: 2px;
+  padding: 3px;
+}
+.logTabs button {
+  flex: auto;
+  min-height: 34px;
+  padding: 4px 12px;
+  gap: 5px;
+}
+.modalHead:has(.logTabs) {
+  flex-wrap: wrap;
+}
+dialog.wide:has(.workCalendar) {
+  width: min(920px, calc(100% - 28px));
+}
+.workCalendar {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.calMonth,
+.calDetail {
+  min-width: 0;
+}
+.calMonth {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px 12px;
+  align-items: center;
+  align-content: start;
+}
+.calNav,
+.calScope {
+  display: flex;
+  align-items: center;
+}
+.calNav h3 {
+  font-size: 18px;
+  justify-content: center;
+  min-width: 105px;
+  text-align: center;
+}
+.calNav button:last-child,
+.calScope .ico {
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  height: 36px;
+  font-size: 13px;
+  padding-inline: 10px;
+}
+.calScope {
+  gap: 5px;
+  min-width: 0;
+  justify-content: flex-end;
+}
+.modal .calScope select {
+  min-height: 36px;
+  font-size: 14px;
+  padding: 5px 8px;
+  max-width: 200px;
+  text-overflow: ellipsis;
+}
+.calScope .ico[aria-expanded='true'] {
+  color: var(--accent);
+  background: var(--pale);
+}
+.calFilters,
+.calStats,
+.calGrid,
+.calMonth > p {
+  grid-column: 1/-1;
+}
+.calFilters {
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  padding: 10px 14px;
+  font-size: 14px;
+}
+.calFilters p {
+  font-size: 13px;
+  margin: 5px 0;
+}
+.calFilters > div:last-child {
+  max-height: 170px;
+  overflow: auto;
+}
+.modal .calFilters label {
+  flex-direction: row;
+  align-items: center;
+  padding: 5px 0;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.modal .calFilters input {
+  min-height: 0;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  accent-color: var(--green);
+}
+.calFilters small {
+  display: block;
+  font-size: 12px;
+}
+.calStats {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.3fr;
+  padding: 12px 0;
+  border-radius: 14px;
+  background: var(--tint);
+}
+.calStats > div {
+  display: grid;
+  gap: 2px;
+  align-content: center;
+  text-align: center;
+  padding: 0 4px;
+  overflow-wrap: anywhere;
+}
+.calStats b {
+  font-size: 17px;
+}
+.calStats div + div {
+  border-left: 1px solid var(--edge);
+}
+.calGrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.calGrid > small {
+  text-align: center;
+  padding-bottom: 3px;
+  font-weight: 650;
+}
+.calGrid > small:first-child {
+  color: #b76246;
+}
+.calGrid button {
+  min-width: 0;
+  height: clamp(56px, 7.8dvh, 72px);
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 1px;
+  border-radius: 10px;
+  padding: 5px 3px;
+  font-size: 14px;
+  line-height: 1.25;
+  color: #625e55;
+}
+.calGrid button.calActive {
+  background: var(--mint);
+  color: #335e45;
+}
+.calGrid button:hover:not(:disabled):not([aria-pressed='true']) {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.calGrid button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+  background: var(--pale);
+  color: #a53e23;
+}
+.calGrid button > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.calGrid button[aria-current='date'] > span:first-child {
+  color: #b54124;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.calGrid em {
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  font-style: normal;
+}
+.calName {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+}
+.calGrid strong {
+  margin-top: auto;
+  font-size: 13px;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.calGrid svg {
+  width: 14px;
+  height: 14px;
+  vertical-align: middle;
+}
+.calDetail {
+  background: var(--tint);
+  border-radius: 16px;
+  padding: 16px;
+  overflow-wrap: anywhere;
+  max-height: min(65dvh, 600px);
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.calDetail .link,
+.calFilters .link {
+  min-height: 32px;
+  font-size: 13px;
+  gap: 4px;
+}
+.calDetail > .spread {
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.calDetail > p {
+  font-size: 13px;
+}
+.calEmpty {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  margin: 56px auto;
+  color: var(--muted);
+}
+.calProject {
+  background: white;
+  border-radius: 12px;
+  margin-top: 10px;
+  padding: 12px 14px;
+  font-size: 15px;
+}
+.calProject button {
+  text-align: left;
+  width: 100%;
+  justify-content: space-between;
+  min-height: 40px;
+}
+.calProject button[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+.calProject small {
+  display: block;
+  margin-top: 3px;
+}
+.calProject p {
+  white-space: pre-wrap;
+  color: #59574c;
+  margin-top: 7px;
+}
+.calProject ol {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.calProject li {
+  display: flex;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--edge);
+  font-size: 14px;
+}
+.calProject time {
+  font-size: 12px;
+  color: var(--muted);
+  padding-top: 2px;
+}
+@media (max-width: 900px) {
+  dialog.wide:has(.workCalendar) {
+    width: min(600px, calc(100% - 22px));
+  }
+  .workCalendar {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .calDetail {
+    max-height: none;
+    overflow: visible;
+  }
+  .calEmpty {
+    margin: 15px auto;
+  }
+}
+@media (max-width: 550px) {
+  .modal:has(.workCalendar) {
+    padding: 12px;
+    gap: 9px;
+  }
+  .calMonth {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .calNav {
+    justify-content: center;
+  }
+  .calNav h3 {
+    flex: 1;
+    font-size: 17px;
+  }
+  .calNav button:last-child {
+    margin-left: 6px;
+  }
+  .modal .calScope select {
+    max-width: none;
+    font-size: 16px;
+  }
+  .calStats {
+    padding: 9px 0;
+  }
+  .calStats b {
+    font-size: 15px;
+  }
+  .calStats small {
+    font-size: 12px;
+  }
+  .calGrid {
+    gap: 3px;
+  }
+  .calName {
+    display: none;
+  }
+  .calGrid button {
+    height: 46px;
+    font-size: 13px;
+    padding: 5px 1px;
+  }
+  .calGrid strong {
+    font-size: 11px;
+  }
+  .calGrid em {
+    font-size: 9px;
+  }
+  html:is([lang='en'], [lang='es']) .calGrid strong span {
+    display: none;
+  }
+  .calDetail {
+    padding: 12px;
+  }
+  .logTabs button {
+    padding-inline: 9px;
+    font-size: 13px;
+  }
+  .modalHead:has(.logTabs) {
+    gap: 5px;
+  }
+  .modalHead:has(.logTabs) h2 {
+    font-size: 18px;
+  }
+}
+@media (max-width: 400px) {
+  html[lang='es'] .calNav h3 {
+    font-size: 14px;
+    letter-spacing: -0.04em;
+  }
+  .logTabs button svg {
+    display: none;
+  }
+  .calGrid button > span:first-child {
+    gap: 1px;
+  }
+}
