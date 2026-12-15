@@ -1,62 +1,73 @@
-.patternSizes {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(63px, 1fr));
-  gap: 7px;
+.modal label.sizeToggle {
+  flex-direction: row;
+  align-items: center;
+  gap: 9px;
+  min-height: 36px;
+  cursor: pointer;
 }
-.patternSizes button {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  border: 1px solid var(--edge);
-  border-radius: 10px;
-  padding: 10px 4px;
-  overflow-wrap: anywhere;
+.sizeToggle span {
+  background: linear-gradient(transparent 60%, #b3efcd 60%);
 }
-.patternSizes b {
-  max-width: 100%;
-}
-.modal .patternSizes button[aria-pressed='true'] {
-  background: #31563f;
-  color: white;
-  border-color: var(--green);
-}
-.patternSizes button[aria-pressed='true'] small {
-  color: white;
+.modal .sizeToggle input {
+  margin: 0;
+  width: 18px;
+  min-height: 18px;
+  accent-color: #315d48;
+  cursor: pointer;
 }
 .sizeMark {
   position: absolute;
   pointer-events: none;
-  background: rgba(255, 199, 49, 0.44);
+  background: #65e79880;
   mix-blend-mode: multiply;
-  box-shadow: 0 0 0 1px #eaa9279e;
   border-radius: 2px;
+  box-shadow: 0 0 0 0.65px #2eab6577;
 }
-.first .sizePick {
-  margin-top: 8px;
-  min-height: 38px;
-  color: var(--green);
-}
-.sizeHint {
-  padding: 10px 12px;
-  background: #fff5d7;
-  border-radius: 10px;
+.sizeForm .sizeHeading {
+  margin-top: 2px;
+  padding-top: 12px;
+  border-top: 1px solid var(--edge);
   font-size: 14px;
-  line-height: 1.55;
 }
-.sizeHint small {
-  display: block;
-  color: #624d21;
+.sizeHeading .link {
+  min-height: 32px;
+  font-size: 13px;
 }
-@media (max-width: 885px) {
-  .first .sizePick {
-    margin: 0;
-    padding: 4px 8px;
-  }
-  .first:has(.sizePick) h2 {
-    display: none;
-  }
-  .meter:has(.first) .first:has(.sizePick) {
-    justify-content: flex-start;
-    flex-wrap: wrap;
-  }
+.sizeOptions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
+  gap: 7px;
+  margin-block: -6px;
+}
+.sizeOptions button {
+  flex-direction: column;
+  padding: 9px 4px 7px;
+  border-radius: 11px;
+  border: 1px solid var(--edge);
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.sizeOptions b {
+  max-width: 100%;
+}
+.sizeOptions small {
+  font-size: 12px;
+}
+.sizeOptions button:hover {
+  border-color: var(--green);
+  background: var(--mint);
+}
+.sizeOptions button[aria-pressed='true'] {
+  border-color: #315d48;
+  background: #315d48;
+  color: white;
+}
+.sizeOptions button[aria-pressed='true'] small {
+  color: white;
+}
+.sizeForm footer {
+  position: sticky;
+  bottom: 0;
+  padding-top: 9px;
+  background: white;
 }

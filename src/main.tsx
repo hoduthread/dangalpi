@@ -32,8 +32,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { RegionEditor, TextEditor } from './Editors'
-import { PatternSizeDialog } from './PatternSizeDialog'
-import { sizeName } from './patternSize'
+import { PatternSizeDialog, SizeLabel } from './PatternSizeDialog'
 import { FontPicker } from './FontPicker'
 import { fontLabel, getFont, fontStyle } from './fonts'
 import './fonts.css'
@@ -65,7 +64,7 @@ import { SettingsDialog } from './SettingsDialog'
 import { Support } from './Support'
 import { useDriveSync, type Connection } from './useDriveSync'
 import { ScreenTools } from './ScreenTools'
-import { inspect } from './render'
+import { inspect, inspectFile } from './render'
 import { demo } from './sample'
 import {
   backup,
@@ -296,7 +295,7 @@ function App({ initial }: { initial: Book }) {
         notice(tr('저장된 도안을 이어서 열었어요.'))
         return
       }
-      const pages = await inspect(f, pdf).catch(() => {
+      const { pages, sizes } = await inspectFile(f, pdf, !old).catch(() => {
         throw Error(tr('파일을 열 수 없어요. 형식이나 암호 보호 여부를 확인하세요.'))
       })
       const next = old
@@ -310,6 +309,10 @@ function App({ initial }: { initial: Book }) {
           )
       if (!old && dialog?.name === 'add' && dialog.folder) next.folder = dialog.folder
       if (next.pages !== pages) throw Error(tr('원본 쪽 수가 기록과 달라요.'))
+      if (pdf && !old) {
+        open({ name: 'pdfSetup', draft: next, file: f, sizes })
+        return
+      }
       await activate(next, f)
     })
   }
@@ -670,8 +673,44 @@ function App({ initial }: { initial: Book }) {
             </a>
           </SettingsDialog>
         )
+      case 'pdfSetup':
+        return (
+          <PatternSizeDialog
+            key={d.draft.id}
+            book={d.draft}
+            importing
+            sizes={d.sizes}
+            busy={!!busy}
+            close={() => {
+              if (!busy) close()
+            }}
+            save={(title, sizeChoice) =>
+              run(tr('도안을 여는 중…'), async () => {
+                const prior = await find(d.draft.id)
+                if (prior) {
+                  await activate(prior)
+                  notice(tr('저장된 도안을 이어서 열었어요.'))
+                  return
+                }
+                await activate({ ...d.draft, title, sizeChoice }, d.file)
+              })
+            }
+          />
+        )
       case 'size':
-        return <PatternSizeDialog b={b} edit={edit} close={close} />
+        return (
+          <PatternSizeDialog
+            book={b}
+            close={close}
+            save={(_, size) => {
+              edit((v) => {
+                if (size) v.sizeChoice = size
+                else delete v.sizeChoice
+              })
+              close()
+            }}
+          />
+        )
       case 'pattern':
         return popup(
           tr('도안 관리'),
@@ -683,7 +722,7 @@ function App({ initial }: { initial: Book }) {
               <button className="menuItem" onClick={() => open({ name: 'size' })}>
                 <Text />
                 {tr('내 사이즈')}
-                {b.sizeChoice && ' · ' + sizeName(b.sizeChoice)}
+                {b.sizeChoice && <SizeLabel choice={b.sizeChoice} />}
                 <ChevronRight />
               </button>
             )}
@@ -1090,11 +1129,6 @@ function App({ initial }: { initial: Book }) {
                 '글 도안의 단 연결에서 한 번에 뜰 단수를 입력하세요. 1단과 5단이 같다면 1, 5를 적고 두 단이 함께 쓸 지시문을 드래그하세요. 세로로 그으면 전체 폭을, 사각형으로 그리면 원하는 부분만 선택해요.',
               )}
             </p>
-            <p>
-              {tr(
-                '텍스트가 있는 PDF에서 1단부터 시작하는 구간을 고르면 단 번호를 찾아요. 자동 연결 검토에서 공통 단과 반복 범위를 확인하고 연결 적용을 누르세요. 빈 단은 직접 지정할 수 있어요.',
-              )}
-            </p>
             <h3>{tr('화면 켜짐 유지와 도안 잠금')}</h3>
             <p>
               {tr(
@@ -1169,7 +1203,7 @@ function App({ initial }: { initial: Book }) {
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault()
-        if (locked || editing) return
+        if (locked || editing || dialog?.name === 'pdfSetup') return
         const f = e.dataTransfer.files[0]
         if (f) upload(f)
       }}
@@ -1215,18 +1249,30 @@ function App({ initial }: { initial: Book }) {
             <span>{tr('내 도안')}</span>
           </button>
           <ChevronRight className="crumb" />
-          <button
-            className="bookName"
-            disabled={!!editing}
-            aria-label={tr('도안 관리')}
-            aria-haspopup="dialog"
-            onClick={() => open({ name: 'pattern' })}
-          >
-            <b>{b.title}</b>
-            {b.sizeChoice && <small>{sizeName(b.sizeChoice)}</small>}
-            {b.kind === 'demo' && <small>{tr('예시')}</small>}
-            <ChevronDown />
-          </button>
+          <div className="bookIdentity">
+            <button
+              className="bookName"
+              disabled={!!editing}
+              aria-label={tr('도안 관리')}
+              aria-haspopup="dialog"
+              onClick={() => open({ name: 'pattern' })}
+            >
+              <b>{b.title}</b>
+              {b.kind === 'demo' && <small>{tr('예시')}</small>}
+              <ChevronDown />
+            </button>
+            {b.sizeChoice && (
+              <button
+                className="sizeBadge"
+                disabled={!!editing}
+                title={tr('내 사이즈')}
+                aria-haspopup="dialog"
+                onClick={() => open({ name: 'size' })}
+              >
+                <SizeLabel choice={b.sizeChoice} />
+              </button>
+            )}
+          </div>
           <div className="grow" />
           {editing ? (
             <span className="editingStatus">{tr('구간 편집 중')}</span>

@@ -1768,6 +1768,7 @@ for (const [name, pages] of [
       if (/^https?:/.test(r.url()) && !r.url().startsWith('http://127.0.0.1:4173/')) external.push(r.url())
     })
     await p.getByLabel('도안 파일').setInputFiles(file!)
+    if (pages > 1) await p.getByRole('dialog').getByRole('button', { name: '도안 열기' }).click()
     await expect(p.locator('.first')).toBeVisible({ timeout: 18000 })
     await ready(p)
     expect((await read(p)).pages).toBe(pages)
@@ -2052,6 +2053,7 @@ test('quick repeats on the actual two shoulder instructions, restore the 9th pai
   const file = process.env.LULU
   test.skip(!file || !existsSync(file), 'optional local PDF')
   await p.getByLabel('도안 파일').setInputFiles(file!)
+  await p.getByRole('dialog').getByRole('button', { name: '도안 열기' }).click()
   await expect(p.locator('.first')).toBeVisible()
   await p.getByLabel('쪽 선택').selectOption('2')
   await ready(p)

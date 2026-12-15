@@ -478,16 +478,6 @@ export function Progress(props: Props) {
               <Scan />
               {tr('구간 지정')}
             </button>
-            {b.kind === 'pdf' && (
-              <button
-                className="sizePick"
-                aria-label={tr('내 사이즈')}
-                onClick={() => open({ name: 'size' })}
-              >
-                {tr('내 사이즈')}
-                {b.sizeChoice && ' · ' + b.sizeChoice.labels[b.sizeChoice.index]}
-              </button>
-            )}
           </div>
         )}
         {!hasSections && manageButton}

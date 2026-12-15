@@ -145,12 +145,19 @@ function Marks({ items, ratio }: { items: Stroke[]; ratio: number }) {
     </svg>
   )
 }
-function Surface({ image }: { image: HTMLCanvasElement }) {
+function Surface({ image, sizeMarks }: { image: HTMLCanvasElement; sizeMarks?: Box[] }) {
   const host = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     host.current?.replaceChildren(image)
   }, [image])
-  return <div className="image" ref={host} />
+  return (
+    <>
+      <div className="image" ref={host} />
+      {sizeMarks?.map((area, i) => (
+        <span className="sizeMark" key={i} aria-hidden="true" style={rect(area)} />
+      ))}
+    </>
+  )
 }
 function Reference({ b, edit, linked }: Base & { linked?: { page: number; rect: Box } }) {
   const ref = linked ?? b.reference!
@@ -183,10 +190,7 @@ function Reference({ b, edit, linked }: Base & { linked?: { page: number; rect: 
             }}
           >
             <div style={{ position: 'absolute', ...rect([-x / w, -y / h, 1 / w, 1 / h]) }}>
-              <Surface image={canvas} />
-              {sizeMarks?.map((area, i) => (
-                <div key={i} className="sizeMark" style={rect(area)} />
-              ))}
+              <Surface image={canvas} sizeMarks={sizeMarks} />
               <Marks items={b.ink[ref.page] || []} ratio={canvas.height / canvas.width} />
             </div>
           </div>
@@ -801,10 +805,7 @@ export function Reader(props: Props) {
                     clearDrag()
                   }}
                 >
-                  <Surface image={canvas} />
-                  {sizeMarks?.map((area, i) => (
-                    <div key={i} className="sizeMark" style={rect(area)} />
-                  ))}
+                  <Surface image={canvas} sizeMarks={sizeMarks} />
                   <Marks ratio={ratio} items={preview || inks} />
                   {editing && editing.page === b.page && (
                     <div className="editingBand" style={rect(editing.rect)} />

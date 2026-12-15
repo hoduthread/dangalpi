@@ -3,8 +3,7 @@ import { Hand, Minus, Plus, Undo2, X } from 'lucide-react'
 import { tr } from './i18n'
 import { box, clamp, type Book, type Box, type Point, type Region } from './model'
 import { parseRows, type Links } from './links'
-import { useCanvas, detect, useSuggestion } from './render'
-import type { Suggestion } from './suggest'
+import { useCanvas, detect } from './render'
 import { Icon, NumberField } from './ui'
 import './links.css'
 
@@ -145,18 +144,20 @@ function PassageView({
             }}
           >
             <canvas ref={host} />
-            {sizeMarks?.map(([sx, sy, sw, sh], i) => {
-              const left = Math.max(sx, x),
-                top = Math.max(sy, y)
-              const width = Math.min(sx + sw, x + w) - left,
-                height = Math.min(sy + sh, y + h) - top
-              return width > 0 && height > 0 ? (
+            {sizeMarks?.map(([a, b, c, d], i) => {
+              const left = Math.max(a, x),
+                top = Math.max(b, y)
+              const width = Math.min(a + c, x + w) - left,
+                height = Math.min(b + d, y + h) - top
+              if (width <= 0 || height <= 0) return null
+              return (
                 <span
                   key={i}
                   className="sizeMark"
+                  aria-hidden="true"
                   style={style([(left - x) / w, (top - y) / h, width / w, height / h])}
                 />
-              ) : null
+              )
             })}
             {[...unique].map(([key, a]) => (
               <i key={key} className={chosen.has(key) ? 'chosen' : ''} style={style(a)} />
@@ -175,32 +176,22 @@ function PassageView({
 export function RowLinks({
   book,
   r,
-  proposal,
-  allowSize,
   cancel,
   apply,
 }: {
   book: Book
   r: Region
-  proposal?: Suggestion
-  allowSize: boolean
   cancel: () => void
-  apply: (links: Links, useSize: boolean) => void
+  apply: (links: Links) => void
 }) {
-  const [count, setCount] = useState(proposal?.rows.length ?? r.rows)
-  const [useSize, chooseSize] = useState(true)
-  const sizeInfo = proposal?.rows.length === count ? proposal?.size : undefined
-  const [primary, setPrimary] = useState<Draft>(r.links?.rows ?? proposal?.rows ?? [])
+  const [count, setCount] = useState(r.rows)
+  const [primary, setPrimary] = useState<Draft>(r.links?.rows ?? [])
   const [secondary, setSecondary] = useState<Draft>(r.links?.partner?.rows ?? [])
   const [paired, pair] = useState(!!r.links?.partner)
   const [second, showSecond] = useState(false)
-  const firstGap = proposal?.rows.findIndex((v) => !v) ?? -1
-  const [target, setTarget] = useState(String(firstGap + 1 || 1))
+  const [target, setTarget] = useState('1')
   const [undo, remember] = useState<{ areas: Draft; target: string }>()
   const partner = r.links?.partner ?? book.reference
-  const partnerResult = useSuggestion(book, paired && !r.links?.partner ? partner : undefined)
-  const [partnerDraft, setPartnerDraft] = useState<Suggestion>()
-  const draft = second ? partnerDraft : proposal
   const source = second && partner ? partner : r
   const size = Number.isInteger(count) && count > 0 && count <= 99999 ? count : 0
   const areas = second ? secondary : primary
@@ -209,7 +200,7 @@ export function RowLinks({
   const chosen = new Set(selected)
   const linked = (list: Draft) => list.slice(0, size).filter(Boolean).length
   const complete = size > 0 && linked(primary) === size && (!paired || linked(secondary) === size)
-  const [offset, setOffset] = useState(Math.floor(Math.max(0, firstGap) / 48))
+  const [offset, setOffset] = useState(0)
   const page = Math.min(offset, Math.max(0, Math.ceil(size / 48) - 1))
   function select(n: number) {
     setTarget(String(n))
@@ -242,19 +233,6 @@ export function RowLinks({
     )
   }
   const missing = size - linked(areas)
-  const current = selected[0]
-  const origin =
-    selected.length === 1 && draft && areas[current - 1] === draft.rows[current - 1]
-      ? draft.sources[current - 1]
-      : undefined
-  function usePartner() {
-    const other = partnerResult.suggestion
-    if (!other || size !== other.rows.length) return
-    setPartnerDraft(other)
-    setSecondary(other.rows.map((box, i) => secondary[i] ?? box))
-    remember(undefined)
-    select(1)
-  }
   return (
     <>
       <PassageView
@@ -267,7 +245,7 @@ export function RowLinks({
       />
       <aside className="regionEditor modal linkEditor" aria-label={tr('단 연결')}>
         <div className="editorHeading">
-          <h2>{draft ? tr('자동 연결 검토') : tr('단 연결')}</h2>
+          <h2>{tr('단 연결')}</h2>
           <div className="grow" />
           <Icon
             label={tr('연결 되돌리기')}
@@ -292,64 +270,6 @@ export function RowLinks({
               <button aria-pressed={second} onClick={() => switchSide(true)}>
                 B · {tr('{0}쪽', partner!.page + 1)} ({linked(secondary)}/{size})
               </button>
-            </div>
-          )}
-          {second && !partnerDraft && missing > 0 && partnerResult.checking && (
-            <small>{tr('단 번호를 찾는 중…')}</small>
-          )}
-          {second &&
-            !partnerDraft &&
-            missing > 0 &&
-            partnerResult.suggestion &&
-            (partnerResult.suggestion.rows.length === size ? (
-              <button className="soft" onClick={usePartner}>
-                {tr('참고 창의 빈 단 자동 연결')}
-              </button>
-            ) : (
-              <small className="danger">{tr('참고 창의 단수가 달라요. 직접 연결해 주세요.')}</small>
-            ))}
-          {sizeInfo && book.sizeChoice && !second && (
-            <div className="sizeHint">
-              <b>
-                {book.sizeChoice.labels[book.sizeChoice.index]} · {tr('반복 {0}회', sizeInfo.times)}
-                {sizeInfo.target && ' · ' + tr('원문 목표 {0}코', sizeInfo.target)}
-              </b>
-              {sizeInfo.initial && sizeInfo.delta && (
-                <small>
-                  {tr(
-                    '시작 {0}코 · {1}단마다 {2}코',
-                    sizeInfo.initial,
-                    count,
-                    (sizeInfo.delta > 0 ? '+' : '') + sizeInfo.delta,
-                  )}
-                </small>
-              )}
-              {sizeInfo.times === 0 ? (
-                <small>{tr('이 사이즈는 0회예요. 이 구간은 건너뛰세요.')}</small>
-              ) : (
-                allowSize && (
-                  <label className="linkPartner">
-                    <input
-                      type="checkbox"
-                      checked={useSize}
-                      onChange={(e) => chooseSize(e.target.checked)}
-                    />
-                    {tr('이 값으로 시작')}
-                  </label>
-                )
-              )}
-            </div>
-          )}
-          {draft && (
-            <div className="autoSummary" aria-live="polite">
-              <b>{tr('번호를 눌러 확인하고, 틀린 곳만 다시 그리세요.')}</b>
-              {draft.inferred && size === draft.rows.length && (
-                <span>{tr('공통 지시를 보고 마지막 {0}단을 추가했어요. 단수를 확인하세요.', size)}</span>
-              )}
-              {draft.last && <span>{tr('마지막 반복은 {0}단까지라는 안내가 있어요.', draft.last)}</span>}
-              {!!origin && origin !== current && (
-                <strong>{tr('{0}단 → 원문 {1}단', current, origin)}</strong>
-              )}
             </div>
           )}
           <div className="fields">
@@ -424,16 +344,12 @@ export function RowLinks({
               return (
                 <button
                   key={n}
-                  className={areas[n - 1] ? 'mapped' : draft ? 'unlinked' : ''}
+                  className={areas[n - 1] ? 'mapped' : ''}
                   aria-pressed={chosen.has(n)}
                   aria-label={tr('{0}단', n)}
                   onClick={() => select(n)}
                 >
                   {n}
-                  {draft &&
-                    draft.sources[n - 1] !== n &&
-                    !!draft.sources[n - 1] &&
-                    areas[n - 1] === draft.rows[n - 1] && <small>↳{draft.sources[n - 1]}</small>}
                 </button>
               )
             })}
@@ -459,19 +375,16 @@ export function RowLinks({
           <button onClick={cancel}>{tr('취소')}</button>
           <button
             className="primary"
-            disabled={!complete || !selected.length || (allowSize && sizeInfo?.times === 0)}
+            disabled={!complete || !selected.length}
             onClick={() =>
-              apply(
-                {
-                  rows: primary.slice(0, size) as Box[],
-                  last: r.links?.last && r.links.last < size ? r.links.last : undefined,
-                  partner:
-                    paired && partner
-                      ? { page: partner.page, rect: partner.rect, rows: secondary.slice(0, size) as Box[] }
-                      : undefined,
-                },
-                allowSize && useSize && !!sizeInfo?.times,
-              )
+              apply({
+                rows: primary.slice(0, size) as Box[],
+                last: r.links?.last && r.links.last < size ? r.links.last : undefined,
+                partner:
+                  paired && partner
+                    ? { page: partner.page, rect: partner.rect, rows: secondary.slice(0, size) as Box[] }
+                    : undefined,
+              })
             }
           >
             {tr('연결 적용')}

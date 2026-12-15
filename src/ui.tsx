@@ -2,6 +2,7 @@ import { tr } from './i18n.ts'
 import { X, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import type { Book, Point, Region } from './model'
+import type { SizeList } from './pdfSizes'
 export type Edit = (change: (b: Book) => void) => void
 export type SettingsSection = 'screen' | 'backup' | 'drive'
 export type Dialog =
@@ -27,6 +28,7 @@ export type Dialog =
         | 'log'
     }
   | { name: 'add' | 'text'; folder?: string }
+  | { name: 'pdfSetup'; draft: Book; file: File; sizes?: SizeList }
   | { name: 'region'; index: number; draft: Region; bands?: Point[]; preview?: string }
   | { name: 'completed'; index: number }
   | { name: 'advance'; keyboard: boolean }

@@ -1,7 +1,5 @@
 import { ChartOptions } from './ChartTools'
 import { RowLinks } from './RowLinks'
-import { useSuggestion } from './render'
-import type { Suggestion } from './suggest'
 import { tr } from './i18n.ts'
 import { ArrowRight, ChevronDown, Minus, Plus, Scan, Trash2, X } from 'lucide-react'
 import { useRef, useState, useEffect } from 'react'
@@ -170,19 +168,14 @@ function RepeatSetup({
   perRow,
   mode,
   connect,
-  analysis,
-  lastHint,
 }: {
-  connect: (suggestion?: Suggestion) => void
-  analysis: ReturnType<typeof useSuggestion>
-  lastHint?: number
+  connect: () => void
   r: Region
   change: EditRegion
   perRow: boolean
   mode: (v: number) => void
 }) {
   const chart = r.mode === 5
-  const { suggestion, checking } = analysis
   const rowsLabel = chart ? tr('단수') : tr('줄 수')
   return (
     <>
@@ -195,45 +188,19 @@ function RepeatSetup({
             {tr('차트 ↑')}
           </button>
         </div>
-        <small>
-          {chart
-            ? tr('아래 단부터 위로')
-            : r.links
-              ? tr('단 연결')
-              : suggestion
-                ? ''
-                : tr('한 줄에 한 단씩')}
-        </small>
+        <small>{chart ? tr('아래 단부터 위로') : r.links ? tr('단 연결') : tr('한 줄에 한 단씩')}</small>
       </div>
       {!chart && (
-        <div className={suggestion && !r.links ? 'linkEntry autoEntry' : 'linkEntry'}>
-          <button
-            aria-label={r.links ? tr('단 연결 수정') : suggestion ? tr('자동 연결 검토') : tr('단 연결')}
-            onClick={() => connect(suggestion)}
-          >
-            <b>{r.links ? tr('단 연결 수정') : suggestion ? tr('자동 연결 검토') : tr('단 연결')}</b>
+        <div className="linkEntry">
+          <button aria-label={r.links ? tr('단 연결 수정') : tr('단 연결')} onClick={connect}>
+            <b>{r.links ? tr('단 연결 수정') : tr('단 연결')}</b>
             <small>
               {r.links
                 ? tr('연결한 단 {0}개', r.rows) + (r.links.partner ? ' · A + B' : '')
-                : suggestion
-                  ? tr(
-                      '{0}단 중 {1}단을 찾았어요',
-                      suggestion.rows.length,
-                      suggestion.rows.filter(Boolean).length,
-                    )
-                  : checking
-                    ? tr('단 번호를 찾는 중…')
-                    : analysis.unavailable
-                      ? tr('단 번호를 찾지 못했어요. 직접 연결할 수 있어요.')
-                      : tr('여러 줄을 묶거나 같은 지시를 다시 뜰 때')}
+                : tr('여러 줄을 묶거나 같은 지시를 다시 뜰 때')}
             </small>
             <ArrowRight size={16} />
           </button>
-          {suggestion && !r.links && (
-            <button className="link" onClick={() => connect()}>
-              {tr('직접 연결')}
-            </button>
-          )}
           {r.links && (
             <button className="link" onClick={() => change({ links: undefined, bands: [] })}>
               {tr('연결 해제')}
@@ -278,16 +245,6 @@ function RepeatSetup({
               value={r.links.last ?? r.rows}
               change={(n) => change({ links: { ...r.links!, last: n === r.rows ? undefined : n } })}
             />
-          </div>
-        )}
-        {r.links && lastHint && lastHint < r.rows && r.links.last !== lastHint && (
-          <div className="spread endHint">
-            <small>{tr('마지막 반복은 {0}단까지라는 안내가 있어요.', lastHint)}</small>
-            {r.times > 1 && (
-              <button className="link" onClick={() => change({ links: { ...r.links!, last: lastHint } })}>
-                {tr('{0}단 적용', lastHint)}
-              </button>
-            )}
           </div>
         )}
         <div className="spread repeatTotal" aria-live="polite">
@@ -480,13 +437,7 @@ export function RegionEditor({
   preview?: string
 }) {
   const [r, set] = useState(initial)
-  const [linking, connect] = useState<{ proposal?: Suggestion }>()
-  const [lastHint, setLastHint] = useState<number>()
-  const [sizeHint, setSizeHint] = useState<Suggestion['size']>()
-  const analysis = useSuggestion(
-    book,
-    !tasks && !redrawing && [0, 2].includes(r.mode) && !r.links ? r : undefined,
-  )
+  const [linking, connect] = useState(false)
   const [compact, fold] = useState(false)
   const title = tasks ? tr('단별 작업 · 코 수') : index < 0 ? tr('새 구간') : tr('구간 수정')
   const titleRef = useRef<HTMLHeadingElement>(null)
@@ -504,8 +455,6 @@ export function RegionEditor({
   useEffect(() => {
     if (initial.rect === r.rect) return
     layouts.current.clear()
-    setLastHint(undefined)
-    setSizeHint(undefined)
     set((prev) => ({
       ...prev,
       page: initial.page,
@@ -586,41 +535,16 @@ export function RegionEditor({
       <RowLinks
         book={book}
         r={r}
-        proposal={linking.proposal}
-        allowSize={index < 0 && r.times === 1 && !r.links && !r.counters.length && !r.initial}
-        cancel={() => connect(undefined)}
-        apply={(links, useSize) => {
-          const choice = useSize ? linking.proposal?.size : undefined
-          const defaults: Partial<Region> = {}
-          if (choice && choice.times > 0 && links.rows.length === linking.proposal?.rows.length) {
-            defaults.times = choice.times
-            defaults.mode = choice.times > 1 ? 2 : 0
-            if (choice.initial && choice.delta) {
-              if (!r.face) defaults.face = 1
-              defaults.initial = choice.initial
-              defaults.counters = [
-                {
-                  label: tr(choice.delta > 0 ? '코늘림' : '코줄임'),
-                  start: r.first,
-                  interval: links.rows.length,
-                  delta: choice.delta,
-                  times: 0,
-                },
-              ]
-              setStitchIndex(0)
-            }
-            setSizeHint(choice)
-          }
+        cancel={() => connect(false)}
+        apply={(links) => {
           change({
             links,
             rows: links.rows.length,
             bands: [],
             cursor: 0,
             ...(simple && everyRow(r) ? { counters: [{ ...r.counters[0], times: 0 }] } : {}),
-            ...defaults,
           })
-          if (!r.links) setLastHint(linking.proposal?.last)
-          connect(undefined)
+          connect(false)
         }}
       />
     )
@@ -720,18 +644,8 @@ export function RegionEditor({
                 change={change}
                 perRow={simple && everyRow(r)}
                 mode={mode}
-                analysis={analysis}
-                lastHint={lastHint}
-                connect={(proposal) => connect({ proposal })}
+                connect={() => connect(true)}
               />
-            )}
-            {r.links && sizeHint?.target && book.sizeChoice && (
-              <p className="sizeHint">
-                {book.sizeChoice.labels[book.sizeChoice.index]} · {tr('원문 목표 {0}코', sizeHint.target)}
-                {final !== null && final !== sizeHint.target && (
-                  <small role="alert">{tr('예상 코 수가 원문과 달라요. 확인해 주세요.')}</small>
-                )}
-              </p>
             )}
             {r.mode === 5 && <ChartOptions r={r} change={change} />}
             {gridChanged && initial.across && initial.cursor > 0 && (
