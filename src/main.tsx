@@ -56,11 +56,13 @@ import {
   library,
   migrate,
   readAdvanceCheck,
+  readAppFont,
   readPanelLeft,
   remove,
   restore,
   save,
   saveAdvanceCheck,
+  saveAppFont,
   savePanelLeft,
   start,
   type AdvanceCheck,
@@ -85,6 +87,7 @@ function App({ initial }: { initial: Book }) {
   const [editorLeft, setEditorLeft] = useState(true)
   const [editView, setEditView] = useState({ page: 0, zoom: 100, contrast: false })
   const [advanceCheck, setAdvanceCheck] = useState(readAdvanceCheck)
+  const [font, setFont] = useState(readAppFont)
   const [panelLeft, setPanelLeft] = useState(readPanelLeft)
   const [locked, setLocked] = useState(false)
   const workspace = useRef<HTMLElement>(null)
@@ -523,7 +526,30 @@ function App({ initial }: { initial: Book }) {
                 <option value="off">확인 없이 바로 완료</option>
               </select>
             </label>
-            <small>이 브라우저의 모든 도안에 적용돼요.</small>
+            <fieldset className="fontPicker">
+              <legend>화면 글꼴</legend>
+              <div>
+                {(['pretendard', 'oksooni'] as const).map((value) => (
+                  <button
+                    key={value}
+                    data-font={value}
+                    aria-pressed={font === value}
+                    onClick={() => {
+                      setFont(value)
+                      try {
+                        saveAppFont(value)
+                      } catch {
+                        notice('저장 공간을 사용할 수 없어 이번에만 적용돼요.')
+                      }
+                    }}
+                  >
+                    <Check size={16} aria-hidden="true" />
+                    {value === 'pretendard' ? '기본 · Pretendard' : '그리운 옥수니 손글씨'}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            <small>이 브라우저의 모든 도안에 적용돼요. PDF와 사진 속 글자는 그대로예요.</small>
             {p &&
               b.pieces.map((part, i) => (
                 <button
@@ -980,6 +1006,7 @@ function App({ initial }: { initial: Book }) {
   return (
     <div
       className={locked ? 'app locked' : 'app'}
+      data-font={font}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault()

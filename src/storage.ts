@@ -44,6 +44,17 @@ export function readPanelLeft() {
 export function savePanelLeft(left: boolean) {
   localStorage.setItem(dbName + ':panelSide', left ? 'left' : 'right')
 }
+export type AppFont = 'pretendard' | 'oksooni'
+export function readAppFont(): AppFont {
+  try {
+    return localStorage.getItem(dbName + ':font') === 'oksooni' ? 'oksooni' : 'pretendard'
+  } catch {
+    return 'pretendard'
+  }
+}
+export function saveAppFont(font: AppFont) {
+  localStorage.setItem(dbName + ':font', font)
+}
 const database = openDB<Library>(dbName, 1, {
   upgrade(db) {
     db.createObjectStore('books')

@@ -819,6 +819,49 @@ test('advance confirmation preference applies to clicks, survives reload, and ca
   await expect(button(p, '13단 완료')).toBeVisible()
   await expect(prompt).toHaveCount(0)
 })
+test('font choice works offline, follows the browser across patterns and can be reset', async ({
+  page: p,
+  context,
+}) => {
+  await p.setViewportSize({ width: 320, height: 740 })
+  const normal = button(p, '기본 · Pretendard')
+  const handwriting = button(p, '그리운 옥수니 손글씨')
+  const row = button(p, '12단 완료')
+  await expect(row).toHaveCSS('font-family', /^Pretendard/)
+  await p.evaluate(async () => {
+    await navigator.serviceWorker.ready
+  })
+  await context.setOffline(true)
+  await p.reload()
+  await ready(p)
+  await button(p, '도안 관리').click()
+  await expect(normal).toHaveAttribute('aria-pressed', 'true')
+  await handwriting.click()
+  await expect(handwriting).toHaveAttribute('aria-pressed', 'true')
+  await expect(p.locator('dialog')).toHaveCSS('font-family', /Griun Oksooni/)
+  expect(await p.locator('dialog').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+  await button(p, '닫기').click()
+  await p.reload()
+  await ready(p)
+  await expect(row).toHaveCSS('font-family', /Griun Oksooni/)
+  expect(
+    await p.evaluate(async () => {
+      const faces = await document.fonts.load('16px "Griun Oksooni"', '뜨개 12단')
+      return faces[0]?.status
+    }),
+  ).toBe('loaded')
+  await button(p, '도안 추가').click()
+  await button(p, '글 도안 입력').click()
+  await button(p, '예시 불러오기').click()
+  await button(p, '해석 결과 검토').click()
+  await button(p, '확정하고 시작').click()
+  await expect(p.locator('.textDesk')).toHaveCSS('font-family', /Griun Oksooni/)
+  await button(p, '도안 관리').click()
+  await normal.click()
+  await button(p, '닫기').click()
+  await p.reload()
+  await expect(p.locator('.textDesk')).toHaveCSS('font-family', /^Pretendard/)
+})
 test('original and focus keep independent zoom through toggles, reset, reload and Escape', async ({
   page: p,
 }) => {

@@ -4,6 +4,16 @@
   font-weight: 100 900;
   font-display: swap;
 }
+@font-face {
+  font-family: 'Griun Oksooni';
+  src: url('./Griun_Oksooni-Rg.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+[data-font='oksooni'] {
+  font-family: 'Griun Oksooni', Pretendard, 'Malgun Gothic', sans-serif;
+  letter-spacing: normal;
+}
 :root {
   font-family: Pretendard, 'Malgun Gothic', sans-serif;
   color: #302f2b;
@@ -1245,6 +1255,45 @@ form,
 }
 .modalHead .ico {
   margin-right: -6px;
+}
+.fontPicker {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.fontPicker legend {
+  font-size: 14px;
+  font-weight: 620;
+  padding: 0 0 7px;
+}
+.fontPicker > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.fontPicker button {
+  flex: 1 1 148px;
+  min-height: 44px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  color: var(--ink);
+}
+.fontPicker [data-font='pretendard'] {
+  font-family: Pretendard, 'Malgun Gothic', sans-serif;
+  letter-spacing: -0.02em;
+  font-size: 14px;
+}
+.fontPicker [data-font='oksooni'] {
+  font-size: 18px;
+}
+.fontPicker button[aria-pressed='true'] {
+  border-color: var(--green);
+  background: var(--mint);
+  color: var(--green);
+}
+.fontPicker button[aria-pressed='false'] svg {
+  display: none;
 }
 .advanceSummary {
   display: grid;
