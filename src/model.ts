@@ -1,3 +1,4 @@
+import { validAcross, setChartRow, undoChartRow, type Across } from './chart.ts'
 import { tr } from './i18n.ts'
 export type Box = [number, number, number, number]
 export type Point = [number, number]
@@ -17,6 +18,8 @@ export type Region = {
   done: number
   cursor: number
   face: number
+  reverseChart?: boolean
+  across?: Across
   bands: Point[]
   notes: Record<string, string>
   initial: number
@@ -255,10 +258,10 @@ export function move(b: Book, action: 1 | -1 | 0) {
         return
       }
     }
-    r.done--
+    undoChartRow(b, r)
   } else {
     if (!r || (!action && !openEnd(r))) return
-    if (action) r.done++
+    if (action) setChartRow(r, r.done + 1)
     if (!action || (!openEnd(r) && r.done === limit(r))) b.index++
   }
   const next = current(b)
@@ -315,6 +318,22 @@ export function validateRegion(r: Region, completed = false) {
     limit(r) > 999999
   )
     return tr('단수와 반복 횟수, 시작 단을 확인하세요.')
+  if (
+    r.mode === 5 &&
+    (![0, 1, 2, 3].includes(r.face) ||
+      (r.reverseChart !== undefined && typeof r.reverseChart !== 'boolean'))
+  )
+    return tr('차트의 첫 단과 방향을 확인하세요.')
+  if (
+    r.across !== undefined &&
+    (r.mode !== 5 ||
+      !r.face ||
+      !validAcross(r.across) ||
+      !Number.isInteger(r.cursor) ||
+      r.cursor < 0 ||
+      r.cursor > r.across.stitches * r.across.repeats)
+  )
+    return tr('무늬 코 수와 횟수는 양의 정수로, 합계는 99,999코 이하로 입력하세요.')
   if (r.counters.length > 1000) return tr('구간당 단별 작업은 최대 1,000개입니다.')
   if (!openEnd(r) && (completed ? r.done !== limit(r) : r.done >= limit(r)))
     return tr('이미 진행한 단수를 확인하세요.')

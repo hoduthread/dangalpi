@@ -1,3 +1,4 @@
+import { acrossProgress, setChartRow } from './chart'
 import {
   tr,
   language,
@@ -38,7 +39,7 @@ import { CounterEditor } from './Counters'
 import { WorkLog, LogButton } from './WorkLog'
 import { RegionPreview, RowFinder } from './RowFinder'
 import { pauseTimer } from './workTime'
-import { sectionChanged, track } from './log'
+import { clearChartOffsets, sectionChanged, track } from './log'
 import {
   countAt,
   current,
@@ -53,6 +54,7 @@ import {
   step,
   stitchesAfterStep,
   type Book,
+  type Region,
 } from './model'
 import { advanceLabel, Progress, TextReader, WorkManager } from './Progress'
 import { Reader, type Tool } from './Reader'
@@ -106,6 +108,7 @@ function App({ initial }: { initial: Book }) {
     latest = useRef(b)
   const [dialog, show] = useState<Dialog>(),
     [tool, setTool] = useState<Tool>('pan')
+  const [chartPreview, setChartPreview] = useState<Region>()
   const [editorLeft, setEditorLeft] = useState(true)
   const [editView, setEditView] = useState({ page: 0, zoom: 100, contrast: false })
   const [advanceCheck, setAdvanceCheck] = useState(readAdvanceCheck)
@@ -479,6 +482,7 @@ function App({ initial }: { initial: Book }) {
         )
       case 'advance': {
         const stitches = stitchesAfterStep(b)
+        const across = r && acrossProgress(r)
         return popup(
           tr('단 완료 확인'),
           <>
@@ -493,6 +497,7 @@ function App({ initial }: { initial: Book }) {
               ) : (
                 <span>{r && !r.initial ? tr('시작 코 수 미설정') : tr('코 수를 직접 확인하세요.')}</span>
               )}
+              {across && <span>{tr('가로 무늬 · {0}/{1}코 완료', across.done, across.total)}</span>}
               {d.keyboard && <span>{tr('8초 안에 스페이스바를 한 번 더 누르세요.')}</span>}
             </div>
             <footer className="advanceChoices">
@@ -821,6 +826,7 @@ function App({ initial }: { initial: Book }) {
         const draft = d.name === 'region' ? d.draft : r!
         return (
           <RegionEditor
+            showChart={setChartPreview}
             startNow={index < 0 && b.index === b.regions.length}
             initial={draft}
             preview={d.name === 'region' ? d.preview : undefined}
@@ -841,6 +847,11 @@ function App({ initial }: { initial: Book }) {
                     prev.times !== value.times
                   )
                     sectionChanged(v, index)
+                  else if (
+                    prev.across?.stitches !== value.across?.stitches ||
+                    prev.across?.repeats !== value.across?.repeats
+                  )
+                    clearChartOffsets(v, index)
                   v.regions[index] = value
                 }
                 if (v.index === (index < 0 ? v.regions.length - 1 : index)) v.page = value.page
@@ -932,7 +943,7 @@ function App({ initial }: { initial: Book }) {
                       count: x,
                     })
                   } else {
-                    current(v)!.done = x - r!.first
+                    setChartRow(current(v)!, x - r!.first)
                     v.page = r!.page
                   }
                 }),
@@ -1053,6 +1064,11 @@ function App({ initial }: { initial: Book }) {
             <p>
               {tr(
                 '구간 반복은 도안의 반복할 줄을 한 번만 선택하고 반복 횟수를 입력하세요. 두 줄을 총 9회 뜨면 18단입니다. ‘코 수가 달라져요’를 켜고 첫 작업 단과 간격, 한 번에 늘리거나 줄일 전체 코 수를 정하세요. 예를 들어 1단부터 4단마다 2코씩 늘리면 1단, 5단, 9단, 13단 순서로 표시됩니다. 차트는 숫자 칸을 빼고 아래에서 위로 읽습니다. 집중 모드에서는 1줄, 3줄, 5줄, 전체를 선택할 수 있습니다.',
+              )}
+            </p>
+            <p>
+              {tr(
+                '차트는 첫 단의 면에 따라 방향이 바뀌어요. 가로 무늬 반복을 켜면 초록 테두리는 지금 뜰 무늬, 진한 칸은 다음 코예요. 한 무늬만 그려진 도안은 ‘반복할 한 무늬만’을 선택하세요. 가로 카운트를 마친 뒤 단 완료를 눌러 다음 단으로 이동하세요.',
               )}
             </p>
             <h3>{tr('화면 켜짐 유지와 도안 잠금')}</h3>
@@ -1267,6 +1283,7 @@ function App({ initial }: { initial: Book }) {
             b={readerBook}
             edit={editing ? editReader : edit}
             editing={editing}
+            chartPreview={chartPreview}
             editingIndex={dialog?.name === 'region' ? dialog.index : b.index}
           />
         )}

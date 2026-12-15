@@ -1,3 +1,5 @@
+import { AcrossBand } from './ChartTools'
+import { acrossProgress, chartDirection } from './chart'
 import { tr } from './i18n.ts'
 import {
   BookmarkCheck,
@@ -62,6 +64,7 @@ type Props = Base & {
   follow: number
   pinJump: number
   editing?: Region
+  chartPreview?: Region
   editingIndex: number
 }
 const palette = ['#d04f35', '#2f6399', '#26846a', '#8359a5', '#252823']
@@ -220,6 +223,8 @@ export function Reader(props: Props) {
     inks = b.ink[b.page] || []
   const r = current(b),
     here = r?.page === b.page ? r : undefined
+  const visibleRow = editing ? (props.chartPreview?.page === b.page ? props.chartPreview : undefined) : here
+  const across = !editing && here ? acrossProgress(here) : null
   const guide = !editing && b.pin?.page === b.page ? b.pin : undefined
   const strip = b.focus ? crop(b) : undefined
   const focus = !!strip
@@ -311,6 +316,7 @@ export function Reader(props: Props) {
       r?.page,
       r?.done,
       r?.cursor,
+      across?.x,
       b.index,
       follow,
       focus,
@@ -352,6 +358,13 @@ export function Reader(props: Props) {
         else if (pos < 55 || pos > v.height - (mobile ? 88 : 55)) view.scrollTop += pos - v.height / 2
       } else if (guide && !here) center(guide.x, guide.rect[1])
       else view.scrollTo(0, 0)
+      if (here && across && !across.finished) {
+        // Follow the next stitch only when it would be hidden at the current zoom.
+        const [x, , w] = here.rect
+        const origin = page.current.getBoundingClientRect().x
+        const next = origin + (x + w * (across.x + across.cell / 2)) * p.width - v.x
+        if (next < (mobile ? 8 : 60) || next > v.width - 12) view.scrollLeft += next - v.width / 2
+      }
       lastFollow.current = follow
     }
   }, [
@@ -361,6 +374,7 @@ export function Reader(props: Props) {
     focus,
     r?.done,
     r?.cursor,
+    across?.x,
     b.window,
     b.index,
     b.page,
@@ -769,8 +783,15 @@ export function Reader(props: Props) {
                   {editing && editing.page === b.page && (
                     <div className="editingBand" style={rect(editing.rect)} />
                   )}
-                  {!editing && here && (
-                    <div className="rowBand" style={rect(readingBand(here))} data-testid="active-row" />
+                  {visibleRow && (
+                    <div
+                      className="rowBand"
+                      data-direction={chartDirection(visibleRow) ?? undefined}
+                      style={rect(readingBand(visibleRow))}
+                      data-testid="active-row"
+                    >
+                      {visibleRow.across && <AcrossBand r={visibleRow} />}
+                    </div>
                   )}
                   {guide && (
                     <>
@@ -913,8 +934,8 @@ export function Reader(props: Props) {
         {focus && !drawing && (
           <div className="windows row">
             {sizes.map((s, i) => (
-              <button key={tr(s)} aria-pressed={i === b.window} onClick={() => edit((d) => (d.window = i))}>
-                {s}
+              <button key={s} aria-pressed={i === b.window} onClick={() => edit((d) => (d.window = i))}>
+                {tr(s)}
               </button>
             ))}
           </div>

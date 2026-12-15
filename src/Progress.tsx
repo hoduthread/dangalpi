@@ -1,3 +1,4 @@
+import { ChartArrow, AcrossControls } from './ChartTools'
 import { tr, logLabel, language } from './i18n.ts'
 import {
   ArrowUp,
@@ -264,9 +265,10 @@ export function Progress(props: Props) {
                 onClick={p || complete ? () => open({ name: 'manage' }) : go}
                 title={p ? tr('부위 선택') : complete ? tr('구간 목록') : tr('현재 단으로 이동')}
               >
-                {p ? p.name : complete ? tr('모두 완료') : r?.title}
+                <span>{p ? p.name : complete ? tr('모두 완료') : r?.title}</span>
                 {p ? <ChevronDown size={17} /> : r && <Target size={16} />}
               </button>
+              {r && <ChartArrow r={r} />}
               {side && !complete && <em className="tinySide">{side.split(' ')[0]}</em>}
               {r && (
                 <button
@@ -390,6 +392,7 @@ export function Progress(props: Props) {
                 <span>{tr('누적 {0}단 완료', overall.done)}</span>
               </div>
             </div>
+            {r?.across && <AcrossControls r={r} edit={edit} locked={locked} />}
             <div className="actions">
               <Icon
                 icon={RotateCcw}

@@ -1,3 +1,4 @@
+import { ChartOptions } from './ChartTools'
 import { tr } from './i18n.ts'
 import { ArrowRight, ChevronDown, Minus, Plus, Scan, Trash2, X } from 'lucide-react'
 import { useRef, useState, useEffect } from 'react'
@@ -381,7 +382,9 @@ export function RegionEditor({
   redrawing,
   preview,
   startNow,
+  showChart,
 }: {
+  showChart: (chart?: Region) => void
   initial: Region
   bands?: Point[]
   index: number
@@ -411,7 +414,13 @@ export function RegionEditor({
   useEffect(() => {
     if (initial.rect === r.rect) return
     layouts.current.clear()
-    set((prev) => ({ ...prev, page: initial.page, rect: initial.rect, bands: [], cursor: 0 }))
+    set((prev) => ({
+      ...prev,
+      page: initial.page,
+      rect: initial.rect,
+      bands: [],
+      cursor: prev.mode === 5 ? prev.cursor : 0,
+    }))
     fold(false)
   }, [initial.rect, initial.page, r.rect])
   const [stitchIndex, setStitchIndex] = useState(() => shapingIndex(initial))
@@ -423,12 +432,25 @@ export function RegionEditor({
   const shaping = simple && stitchIndex !== null ? r.counters[stitchIndex] : undefined
   const otherTasks = r.counters.length - Number(!!shaping)
   const cm = length.trim().replace(',', '.')
+  const across = r.mode === 5 ? r.across : undefined
+  const gridChanged =
+    across?.stitches !== initial.across?.stitches || across?.repeats !== initial.across?.repeats
   const draft = {
     ...r,
+    across,
+    reverseChart: r.mode === 5 ? r.reverseChart : undefined,
+    cursor: r.mode === 5 ? (gridChanged || initial.mode !== 5 ? 0 : initial.cursor) : r.cursor,
     targetCm: r.mode === 3 && cm ? (/^(?:\d+\.?\d*|\.\d+)$/.test(cm) ? Number(cm) : NaN) : undefined,
   }
   const issue =
     shaping && !shaping.delta ? tr('한 번에 바뀌는 코 수를 입력하세요.') : validateRegion(draft, completed)
+  // Only preview the draft on the reader. Saving and cancelling stay independent.
+  useEffect(() => {
+    if (r.mode === 5 && r.rows > 0 && Number.isInteger(r.rows) && !tasks && !completed) {
+      showChart({ ...r, cursor: draft.cursor })
+    } else showChart()
+    return () => showChart()
+  }, [r, draft.cursor, tasks, completed, showChart])
   const final = finalStitches(r)
   const toggleAdvanced = () => {
     if (advanced) setStitchIndex(shapingIndex(r))
@@ -449,6 +471,7 @@ export function RegionEditor({
     const times = repeatable && [0, 5].includes(v) ? r.times : 1
     const lines = [0, 4].includes(v)
     const layout = {
+      ...(v === 5 && !r.face ? { face: 1 } : {}),
       mode: v === 0 && times > 1 ? 2 : v,
       times,
       cursor: 0,
@@ -555,6 +578,10 @@ export function RegionEditor({
             )}
             {goal === 1 && <FirstFace r={r} change={change} />}
             {repeatable && <RepeatSetup r={r} change={change} perRow={simple && everyRow(r)} mode={mode} />}
+            {r.mode === 5 && <ChartOptions r={r} change={change} />}
+            {gridChanged && initial.across && initial.cursor > 0 && (
+              <small>{tr('저장하면 이 단의 가로 카운트가 초기화돼요.')}</small>
+            )}
             {simple && stitchIndex !== null && (
               <StitchSetup
                 r={r}
@@ -594,7 +621,11 @@ export function RegionEditor({
         {!tasks && goal !== 4 && (
           <button className="advancedToggle" aria-expanded={advanced} onClick={toggleAdvanced}>
             <span>{tr('고급 설정')}</span>
-            <small>{repeatable ? tr('시작 단 · 겉면/안면 · 단별 작업') : tr('시작 단 · 단별 작업')}</small>
+            <small>
+              {repeatable && r.mode !== 5
+                ? tr('시작 단 · 겉면/안면 · 단별 작업')
+                : tr('시작 단 · 단별 작업')}
+            </small>
             <ChevronDown size={16} />
           </button>
         )}
@@ -616,7 +647,7 @@ export function RegionEditor({
                       )}
                     </select>
                   </label>
-                  {goal !== 1 && goal !== 3 && <FirstFace r={r} change={change} />}
+                  {goal !== 1 && goal !== 3 && r.mode !== 5 && <FirstFace r={r} change={change} />}
                 </div>
                 {goal !== 3 && (
                   <p className="info">

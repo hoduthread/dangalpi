@@ -1,3 +1,4 @@
+import { setChartRow } from './chart.ts'
 import { tr, language, logLabel } from './i18n.ts'
 import {
   countAt,
@@ -133,6 +134,14 @@ export function track(b: Book, action: string, change: () => void, completing = 
   })
 }
 
+// Changing the horizontal grid invalidates stitch offsets, but the row history still applies.
+export function clearChartOffsets(b: Book, index: number) {
+  for (const e of b.log ?? []) {
+    const p = e.point
+    if (p && 'rows' in p && p.rows[index]) p.rows[index][1] = 0
+  }
+}
+
 export function sectionChanged(b: Book, index: number, removed = false) {
   // Updating a future section doesn't invalidate earlier progress.
   for (const entry of b.log ?? []) {
@@ -207,7 +216,10 @@ export function matchingCheckpoint(b: Book, index: number, done: number) {
       if (!p || !('rows' in p) || p.index !== next || !p.rows[index]) return false
       return b.regions.every((other, i) => {
         const [n, cursor] = p.rows[i] ?? [0, 0]
-        return n === (i === index ? done : other.done) && cursor === other.cursor
+        return (
+          n === (i === index ? done : other.done) &&
+          (i === index && other.across && done !== other.done ? cursor === 0 : cursor === other.cursor)
+        )
       })
     }) ?? -1
   )
@@ -219,7 +231,7 @@ export function applyMatch(b: Book, index: number, done: number) {
   else
     track(b, '단수 변경', () => {
       const r = b.regions[index]
-      r.done = done
+      setChartRow(r, done)
       b.index = index + Number(!openEnd(r) && done === limit(r))
       b.page = (current(b) ?? r).page
       if (!current(b)) b.focus = false
@@ -273,6 +285,8 @@ export function validLog(b: Book) {
             Array.isArray(pair) &&
             pair.length === 2 &&
             pair.every(natural) &&
+            (!b.regions[i].across ||
+              pair[1] <= b.regions[i].across!.stitches * b.regions[i].across!.repeats) &&
             (openEnd(b.regions[i]) ||
               (i < t.index ? pair[0] === limit(b.regions[i]) : pair[0] < limit(b.regions[i]))),
         )
