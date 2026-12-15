@@ -7,7 +7,6 @@ import {
   ChevronRight,
   CircleHelp,
   Cloud,
-  FileText,
   FolderOpen,
   HardDrive,
   ImagePlus,
@@ -48,6 +47,7 @@ import {
 } from './model'
 import { advanceLabel, Progress, TextReader, WorkManager } from './Progress'
 import { Reader, type Tool } from './Reader'
+import { LibraryDialog } from './LibraryDialog'
 import { SettingsDialog } from './SettingsDialog'
 import { useDriveSync, type Connection } from './useDriveSync'
 import { ScreenTools } from './ScreenTools'
@@ -103,13 +103,7 @@ function App({ initial }: { initial: Book }) {
     [error, fail] = useState(''),
     [saving, pending] = useState(false)
   const [connection, connectDrive] = useState<Connection>()
-  const [search, setSearch] = useState('')
-  const [folder, setFolder] = useState('')
-  const [books, list] = useState<Book[]>([]),
-    [legacy, loadLegacy] = useState<Legacy>()
-  const folders = Array.from(
-    new Set(books.map((book) => book.folder).filter((name): name is string => !!name)),
-  ).sort()
+  const [legacy, loadLegacy] = useState<Legacy>()
 
   const [follow, scroll] = useState(0),
     [pinJump, jumpPin] = useState(0)
@@ -209,14 +203,6 @@ function App({ initial }: { initial: Book }) {
       setTool('pan')
     }
     if (d.name === 'text') expandedText.current = dialog?.name !== 'add'
-    if (d.name === 'library') {
-      setSearch('')
-      setFolder('')
-    }
-    if (d.name === 'library' || d.name === 'folder')
-      library()
-        .then(list)
-        .catch(() => notice('도안 목록을 열지 못했습니다.'))
     show(d)
   }
   function replace(next: Book) {
@@ -294,6 +280,7 @@ function App({ initial }: { initial: Book }) {
       const next = old
         ? migrate(old)
         : makeBook(id, f.name.replace(/\.[^.]+$/, '') || '새 도안', pdf ? 'pdf' : 'image', f.name, pages)
+      if (!old && dialog?.name === 'add' && dialog.folder) next.folder = dialog.folder
       if (next.pages !== pages) throw Error('원본 쪽 수가 기록과 달라요.')
       await activate(next, f)
     })
@@ -503,13 +490,14 @@ function App({ initial }: { initial: Book }) {
         return popup(
           '도안 추가',
           <>
+            {d.folder && <small>저장할 폴더 · {d.folder}</small>}
             <button className="fileDrop" onClick={() => fileInput.current?.click()}>
               <ImagePlus size={34} />
               <b>PDF 또는 사진 열기</b>
               <span>파일을 선택하거나 여기에 끌어다 놓으세요.</span>
               <small>PDF · JPG · PNG</small>
             </button>
-            <button className="menuItem" onClick={() => open({ name: 'text' })}>
+            <button className="menuItem" onClick={() => open({ name: 'text', folder: d.folder })}>
               <Text />
               <b>글 도안 입력</b>
               <ChevronRight />
@@ -520,94 +508,21 @@ function App({ initial }: { initial: Book }) {
           </>,
         )
       case 'folder':
-        return popup(
-          '폴더 이동',
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              const name = String(new FormData(e.currentTarget).get('folder') || '').trim()
-              edit((v) => {
-                if (name) v.folder = name
-                else delete v.folder
-              })
-              close()
-            }}
-          >
-            <label>
-              폴더 이름
-              <input
-                name="folder"
-                maxLength={60}
-                list="folderNames"
-                defaultValue={b.folder ?? ''}
-                placeholder="예: 스웨터"
-              />
-            </label>
-            <datalist id="folderNames">
-              {folders.map((name) => (
-                <option key={name} value={name} />
-              ))}
-            </datalist>
-            <small>
-              기존 이름을 고르거나 새로 입력하세요. 비우면 폴더에서 꺼내요. 이 분류는 도안과 함께 백업돼요.
-            </small>
-            <button className="primary">저장</button>
-          </form>,
-        )
       case 'library':
-        return popup(
-          '내 도안',
-          <>
-            <button className="primary" onClick={add}>
-              <Plus />
-              도안 추가
-            </button>
-            <div className="librarySearch">
-              <input
-                type="search"
-                aria-label="도안 검색"
-                placeholder="도안 이름 검색"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-              {!!folders.length && (
-                <select aria-label="폴더 선택" value={folder} onChange={(e) => setFolder(e.target.value)}>
-                  <option value="">전체 폴더</option>
-                  {folders.map((name) => (
-                    <option key={name}>{name}</option>
-                  ))}
-                </select>
-              )}
-            </div>
-            <div className="localList">
-              {books
-                .filter(
-                  (v) =>
-                    (!folder || v.folder === folder) &&
-                    v.title.toLowerCase().includes(search.trim().toLowerCase()),
-                )
-                .map((v) => (
-                  <button
-                    key={v.id}
-                    className={'libraryItem ' + (v.id === b.id ? 'selected' : '')}
-                    onClick={() => run('도안을 여는 중…', () => activate(v))}
-                  >
-                    {v.kind === 'image' ? <ImagePlus /> : v.kind === 'text' ? <Text /> : <FileText />}
-                    <span>
-                      <b>{v.title}</b>
-                      <small>
-                        {v.folder && v.folder + ' · '}
-                        {format[v.kind]} ·{' '}
-                        {v.kind === 'text' ? v.pieces[v.active].name : v.page + 1 + ' / ' + v.pages + '쪽'}{' '}
-                        · 누적 {rowProgress(v).done}단 완료
-                      </small>
-                    </span>
-                    {v.id === b.id ? <Check /> : <ChevronRight />}
-                  </button>
-                ))}
-              <small>일치하는 도안이 없어요.</small>
-            </div>
-          </>,
+        return (
+          <LibraryDialog
+            current={b}
+            single={d.name === 'folder'}
+            close={close}
+            add={(folder) => open({ name: 'add', folder })}
+            choose={(item) => run('도안을 여는 중…', () => activate(item))}
+            changed={(items) => {
+              for (const item of items) {
+                if (item.id === latest.current.id) replace({ ...latest.current, folder: item.folder })
+                sync?.edited(item)
+              }
+            }}
+          />
         )
       case 'fonts':
         return (
@@ -831,7 +746,11 @@ function App({ initial }: { initial: Book }) {
                 close()
               } else
                 run('도안 저장 중…', () =>
-                  activate({ ...makeBook(crypto.randomUUID(), title.trim(), 'text'), pieces: [piece] }),
+                  activate({
+                    ...makeBook(crypto.randomUUID(), title.trim(), 'text'),
+                    folder: d.folder,
+                    pieces: [piece],
+                  }),
                 )
             }}
           />
@@ -1039,8 +958,9 @@ function App({ initial }: { initial: Book }) {
           <>
             <h3>도안 열기</h3>
             <p>
-              내 도안에서 작업을 이어가거나 PDF·사진·글을 추가하세요. 사진은 햇빛 아이콘으로 대비를 높일 수
-              있습니다.
+              내 도안에서 표지를 눌러 이어 뜨세요. 새 폴더를 만들고 선택 → 폴더 이동으로 여러 도안을
+              한꺼번에 정리할 수 있어요. 폴더를 삭제하면 도안은 미분류로 이동해요. 사진은 햇빛 아이콘으로
+              대비를 높일 수 있습니다.
             </p>
             <h3>화면 설정</h3>
             <p>

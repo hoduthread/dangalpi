@@ -2472,8 +2472,6 @@ main.editing {
     display: none;
   }
 }
-.librarySearch,
-.localList,
 .transfer,
 .remoteList,
 .transferHero {
@@ -2481,18 +2479,10 @@ main.editing {
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
-.librarySearch:has(select) {
-  grid-template-columns: minmax(0, 1fr) 40%;
-  gap: 6px;
-}
-.localList,
 .remoteList {
   gap: 3px;
   max-height: 42dvh;
   overflow: auto;
-}
-.localList .libraryItem ~ small {
-  display: none;
 }
 .transferHero {
   padding: 16px;

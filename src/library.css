@@ -1,0 +1,325 @@
+dialog:has(.shelf) {
+  width: min(950px, calc(100% - 36px));
+  max-width: none;
+  background: #fffefa;
+}
+.modal:has(> .shelf) {
+  height: min(720px, 89dvh);
+  padding: 0;
+  gap: 0;
+}
+.modal:has(> .shelf) .modalHead {
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--edge);
+  margin: 0;
+}
+.shelfActions,
+.shelfFolderTools,
+.shelfSearch,
+.shelfSelection {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.shelfActions {
+  margin-left: auto;
+}
+.shelfActions button,
+.shelfSelection button {
+  font-size: 14px;
+  min-height: 39px;
+  padding: 8px 14px;
+  white-space: nowrap;
+}
+.shelf {
+  display: grid;
+  grid-template-columns: 205px minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+.shelfRail,
+.shelfMain {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.shelfRail {
+  background: #f7f6f0;
+  border-right: 1px solid var(--edge);
+  padding: 16px 12px;
+}
+.shelfFolderTools {
+  gap: 1px;
+  min-height: 42px;
+}
+.shelfFolderTools b {
+  font-size: 14px;
+  margin: 0 auto 0 10px;
+  color: #6f6d62;
+}
+.shelfFolderTools select {
+  display: none;
+}
+.shelfFolders {
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 4px;
+  margin: 8px -4px 0;
+}
+.shelfFolders button {
+  width: 100%;
+  gap: 9px;
+  min-height: 44px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  color: #58554f;
+  margin-bottom: 3px;
+}
+.shelfFolders button[aria-pressed='true'] {
+  background: #fff;
+  color: #ad4023;
+  font-weight: 700;
+  box-shadow: 0 1px 4px #38342115;
+}
+.shelfFolders button:nth-child(2) {
+  margin-bottom: 16px;
+}
+.shelfFolders span,
+.shelfCard.libraryItem small {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  text-align: left;
+}
+.shelfFolders small {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.shelfSearch {
+  margin: 16px 20px 12px;
+}
+.shelfSearch div {
+  min-width: 0;
+  position: relative;
+  flex: 1;
+}
+.shelfSearch svg {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  transform: translateY(-50%);
+  color: var(--muted);
+}
+.shelfSearch input[type='search'] {
+  padding-left: 36px;
+}
+.modal .shelfSearch select {
+  width: auto;
+  font-size: 14px;
+  font-weight: 550;
+  cursor: pointer;
+}
+.shelfSelection {
+  margin: 0 20px 10px;
+  padding: 5px;
+  border-radius: 12px;
+  background: var(--pale);
+  font-size: 14px;
+}
+.shelfSelection b {
+  margin-right: auto;
+}
+.shelfSelection .link {
+  color: #a13f26;
+}
+.shelfNotice {
+  margin: 0 20px 10px;
+  color: var(--green);
+  overflow-wrap: anywhere;
+}
+.shelfGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
+  gap: 14px;
+  padding: 5px 20px 22px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  align-content: start;
+  flex: 1;
+}
+.shelfCard.libraryItem {
+  min-width: 0;
+  display: block;
+  position: relative;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 2px 5px #433b2710;
+  border: 1px solid var(--edge);
+  padding: 0 0 11px;
+  align-self: start;
+}
+.shelfCard.libraryItem:hover {
+  background: white;
+  border-color: #d3b096;
+}
+.shelfCard.libraryItem[aria-pressed='true'],
+.shelfCard.libraryItem[aria-current='true']:not([aria-pressed]) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.shelfCard.libraryItem b,
+.shelfCard.libraryItem small {
+  margin: 0 12px;
+}
+.shelfCard.libraryItem b {
+  margin-top: 12px;
+  line-height: 1.35;
+}
+.shelfCard.libraryItem small:last-child {
+  color: var(--green);
+}
+.shelfCover {
+  height: 165px;
+  display: grid;
+  place-items: center;
+  grid-template-rows: minmax(0, 1fr);
+  background: linear-gradient(140deg, #efeee7, #e6e4d9);
+  padding: 13px;
+  border-radius: 13px 13px 0 0;
+  overflow: hidden;
+  color: #979480;
+}
+.shelfCover img,
+.paperText {
+  max-height: 100%;
+  max-width: 100%;
+  box-shadow: 0 3px 9px #48381924;
+  border-radius: 2px;
+}
+.paperText {
+  background: #fffef9;
+  padding: 12px;
+  color: #66765d;
+  font-size: 10px;
+  line-height: 1.6;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  width: 108px;
+  height: 100%;
+  white-space: pre-line;
+}
+.paperText strong {
+  display: block;
+  font-size: 14px;
+  margin: 4px 0;
+  border-bottom: 1px solid var(--edge);
+}
+.shelfCurrent,
+.shelfCheck {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  padding: 4px 8px;
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 650;
+  background: var(--accent);
+  color: white;
+  border-radius: 7px;
+}
+.shelfCheck {
+  width: 23px;
+  height: 23px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  box-shadow: 0 1px 4px #30201833;
+}
+[aria-pressed='false'] .shelfCheck {
+  background: white;
+  border: 1px solid #c2bdb0;
+}
+.shelfEmpty {
+  text-align: center;
+  grid-column: 1/-1;
+  padding: 40px 12px;
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  color: var(--muted);
+}
+@media (max-width: 740px) {
+  dialog:has(.shelf) {
+    width: calc(100% - 16px);
+  }
+  .modal:has(> .shelf) .modalHead {
+    padding: 11px 14px;
+    gap: 6px;
+  }
+  .modal:has(> .shelf) h2 {
+    font-size: 18px;
+  }
+  .shelfActions {
+    gap: 5px;
+  }
+  .shelfActions button,
+  .shelfSelection button {
+    font-size: 13px;
+    padding: 8px 10px;
+    gap: 4px;
+  }
+  .shelf {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .shelfRail {
+    padding: 8px 12px;
+    border: 0;
+  }
+  .shelfFolderTools select {
+    display: block;
+    flex: 1;
+  }
+  .shelfFolderTools b,
+  .shelfFolders {
+    display: none;
+  }
+  .shelfSearch,
+  .shelfSelection {
+    margin: 10px 12px 6px;
+  }
+  .shelfSelection {
+    margin-top: 4px;
+    gap: 4px;
+  }
+  .modal .shelfSearch select {
+    font-size: 13px;
+    padding-inline: 6px;
+  }
+  .shelfGrid {
+    grid-template-columns: repeat(auto-fill, minmax(min(125px, 45%), 1fr));
+    gap: 10px;
+    padding: 6px 12px 14px;
+  }
+  .shelfCover {
+    height: 135px;
+  }
+  .shelfCard.libraryItem b,
+  .shelfCard.libraryItem small {
+    margin-inline: 8px;
+  }
+  .shelfCard.libraryItem small {
+    font-size: 12px;
+  }
+}
+@media (max-height: 510px) {
+  .modal:has(> .shelf) {
+    overflow: auto;
+  }
+  .shelf {
+    min-height: 390px;
+  }
+}

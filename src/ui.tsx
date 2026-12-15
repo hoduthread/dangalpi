@@ -7,13 +7,11 @@ export type Dialog =
   | { name: 'settings'; section?: SettingsSection }
   | {
       name:
-        | 'add'
         | 'library'
         | 'folder'
         | 'help'
         | 'note'
         | 'tasks'
-        | 'text'
         | 'rename'
         | 'measure'
         | 'pattern'
@@ -26,6 +24,7 @@ export type Dialog =
         | 'guide'
         | 'log'
     }
+  | { name: 'add' | 'text'; folder?: string }
   | { name: 'region'; index: number; draft: Region; bands?: Point[]; preview?: string }
   | { name: 'completed'; index: number }
   | { name: 'advance'; keyboard: boolean }
@@ -48,11 +47,13 @@ export function Modal({
   title,
   close,
   children,
+  actions,
   wide = false,
 }: {
   title: string
   close: () => void
   children: ReactNode
+  actions?: ReactNode
   wide?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -87,6 +88,7 @@ export function Modal({
       <div className="modal">
         <div className="spread modalHead">
           <h2>{title}</h2>
+          {actions}
           <Icon icon={X} label="닫기" onClick={close} />
         </div>
         {children}

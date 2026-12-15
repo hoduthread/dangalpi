@@ -77,6 +77,56 @@ export async function library() {
   const db = await database
   return (await db.getAll('books')).sort((a, b) => b.updated - a.updated)
 }
+
+export type FolderChange =
+  | { kind: 'create'; name: string }
+  | { kind: 'rename'; from: string; name: string }
+  | { kind: 'remove'; from: string }
+  | { kind: 'move'; ids: string[]; name: string }
+
+// Older libraries and imported backups only have Book.folder. Keep a separate
+// list for empty folders, and never change the last open book or its timestamp.
+export async function bookshelf(change?: FolderChange) {
+  const db = await database
+  const tx = db.transaction(['books', 'settings'], 'readwrite')
+  const items = tx.objectStore('books')
+  const prefs = tx.objectStore('settings')
+  const [books, saved, sort] = await Promise.all([
+    items.getAll(),
+    prefs.get('folders'),
+    prefs.get('librarySort'),
+  ])
+  const folders = new Set<string>(saved ? JSON.parse(saved) : [])
+  for (const book of books) if (book.folder) folders.add(book.folder)
+  const changed: Book[] = []
+  if (change) {
+    const name = change.kind === 'remove' ? '' : change.name.trim()
+    if (name.length > 60 || (!name && (change.kind === 'create' || change.kind === 'rename')))
+      throw Error('폴더 이름을 1~60자로 입력하세요.')
+    if ((change.kind === 'create' || change.kind === 'rename') && folders.has(name))
+      throw Error('이미 있는 폴더 이름이에요.')
+    if ('from' in change && !folders.delete(change.from))
+      throw Error('폴더가 이미 변경됐어요. 내 도안을 다시 열어 주세요.')
+    if (name) folders.add(name)
+    const ids = change.kind === 'move' ? new Set(change.ids) : undefined
+    for (const book of books) {
+      const match = 'from' in change ? book.folder === change.from : ids?.has(book.id)
+      if (!match || (book.folder ?? '') === name) continue
+      if (name) book.folder = name
+      else delete book.folder
+      changed.push(book)
+    }
+    await Promise.all([
+      prefs.put(JSON.stringify([...folders]), 'folders'),
+      ...changed.map((book) => items.put(book, book.id)),
+      tx.done,
+    ])
+  }
+  return { books, folders: [...folders].sort((a, b) => a.localeCompare(b, 'ko')), changed, sort }
+}
+export async function saveLibrarySort(order: string) {
+  await (await database).put('settings', order, 'librarySort')
+}
 export async function start() {
   const db = await database
   // A browser can abort in-flight IndexedDB transactions on reload. Recover

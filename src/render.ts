@@ -39,59 +39,81 @@ export async function inspect(file: Blob, isPDF: boolean) {
     await task.destroy()
   }
 }
+async function renderPage(b: Book, page: number, signal: AbortSignal, cover = false) {
+  let task: PDFDocumentLoadingTask | undefined
+  try {
+    const blob = b.kind === 'demo' ? sheet(page) : await fileFor(b.id)
+    if (signal.aborted) return
+    if (!blob) throw Error('원본을 찾지 못했습니다.')
+    const canvas = document.createElement('canvas'),
+      ctx = canvas.getContext('2d', { willReadFrequently: !cover })!
+    if (b.kind === 'pdf') {
+      task = await pdf(blob)
+      const doc = await task.promise
+      if (signal.aborted) return
+      const p = await doc.getPage(page + 1)
+      const base = p.getViewport({ scale: 1 })
+      const viewport = p.getViewport({
+        scale: Math.min((cover ? 320 : 2100) / base.width, (cover ? 400 : 3400) / base.height),
+      })
+      canvas.width = Math.ceil(viewport.width)
+      canvas.height = Math.ceil(viewport.height)
+      await p.render({ canvas, canvasContext: ctx, viewport }).promise
+    } else {
+      const url = URL.createObjectURL(blob)
+      try {
+        const im = new Image()
+        im.src = url
+        await im.decode()
+        if (signal.aborted) return
+        const ratio = Math.min(1, (cover ? 400 : 4096) / Math.max(im.width, im.height))
+        canvas.width = Math.max(1, Math.round(im.width * ratio))
+        canvas.height = Math.max(1, Math.round(im.height * ratio))
+        ctx.fillStyle = 'white'
+        ctx.fillRect(0, 0, canvas.width, canvas.height)
+        ctx.drawImage(im, 0, 0, canvas.width, canvas.height)
+        if (!cover && b.contrast) enhance(canvas)
+      } finally {
+        URL.revokeObjectURL(url)
+      }
+    }
+    if (!signal.aborted) return canvas
+  } finally {
+    await task?.destroy()
+  }
+}
+
+// Serialize thumbnail decoding so opening a large library never loads every PDF at once.
+let coverQueue = Promise.resolve()
+export function renderCover(book: Book, signal: AbortSignal) {
+  const result = coverQueue.then(async () => {
+    if (signal.aborted) return
+    const canvas = await renderPage(book, 0, signal, true)
+    if (!canvas) return
+    return new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.83))
+  })
+  coverQueue = result.then(
+    () => {},
+    () => {},
+  )
+  return result
+}
+
 export function useCanvas(b: Book, page: number) {
   const key = [b.id, page, b.contrast].join(':')
   const [state, set] = useState<{ key: string; canvas?: HTMLCanvasElement; error?: string }>({ key: '' })
   useEffect(() => {
     if (page < 0 || b.kind === 'text') return
-    let cancelled = false,
-      task: PDFDocumentLoadingTask | undefined
-    async function draw() {
-      const blob = b.kind === 'demo' ? sheet(page) : await fileFor(b.id)
-      if (!blob) throw Error('원본을 찾지 못했습니다.')
-      const canvas = document.createElement('canvas'),
-        ctx = canvas.getContext('2d', { willReadFrequently: true })!
-      if (b.kind === 'pdf') {
-        task = await pdf(blob)
-        const doc = await task.promise
-        if (cancelled) return
-        const p = await doc.getPage(page + 1)
-        const base = p.getViewport({ scale: 1 })
-        const viewport = p.getViewport({ scale: Math.min(2100 / base.width, 3400 / base.height) })
-        canvas.width = Math.ceil(viewport.width)
-        canvas.height = Math.ceil(viewport.height)
-        await p.render({ canvas, canvasContext: ctx, viewport }).promise
-      } else {
-        const url = URL.createObjectURL(blob)
-        try {
-          const im = new Image()
-          im.src = url
-          await im.decode()
-          if (cancelled) return
-          const ratio = Math.min(1, 4096 / Math.max(im.width, im.height))
-          canvas.width = Math.max(1, Math.round(im.width * ratio))
-          canvas.height = Math.max(1, Math.round(im.height * ratio))
-          ctx.fillStyle = 'white'
-          ctx.fillRect(0, 0, canvas.width, canvas.height)
-          ctx.drawImage(im, 0, 0, canvas.width, canvas.height)
-          if (b.contrast) enhance(canvas)
-        } finally {
-          URL.revokeObjectURL(url)
-        }
-      }
-      if (!cancelled) set({ canvas, key })
-    }
-    draw()
+    const controller = new AbortController()
+    const { signal } = controller
+    renderPage(b, page, signal)
+      .then((canvas) => {
+        if (canvas && !signal.aborted) set({ canvas, key })
+      })
       .catch(() => {
-        if (!cancelled) set({ key, error: '이 쪽을 표시할 수 없어요. 원본 파일을 확인하세요.' })
+        if (!signal.aborted) set({ key, error: '이 쪽을 표시할 수 없어요. 원본 파일을 확인하세요.' })
       })
-      .finally(() => {
-        void task?.destroy()
-        task = undefined
-      })
-    return () => {
-      cancelled = true
-    }
+    return () => controller.abort()
   }, [key])
   return state.key === key ? state : { key }
 }
