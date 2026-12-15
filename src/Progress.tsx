@@ -43,7 +43,7 @@ import {
 import { useId, useState, type ReactNode } from 'react'
 import { type Base, Icon, Modal } from './ui'
 import { Counters } from './Counters'
-import { Resume } from './RowFinder'
+import { Resume } from './RegionSummary'
 import { hasPartial, repeatStep } from './repeats'
 type Props = Base & {
   practiceStep?: number
@@ -653,7 +653,7 @@ export function WorkManager({
               </button>
             )}
           </div>
-          {!p && <Resume b={b} open={open} />}
+          {!p && <Resume b={b} />}
         </>
       )}
       {tab === 'tasks' && r && <Tasks r={r} open={open} />}

@@ -1,4 +1,3 @@
-import { setChartRow } from './chart.ts'
 import { tr, language, logLabel } from './i18n.ts'
 import {
   countAt,
@@ -215,38 +214,6 @@ export function restoreProgress(b: Book, index: number) {
   restored.restoredRows = Array.from(
     dailyRows(entries.slice(0, index + 1), restored.at).parts.get(part) ?? [],
   )
-}
-
-// Only reuse a checkpoint when the rest of the project would stay unchanged.
-export function matchingCheckpoint(b: Book, index: number, done: number) {
-  const r = b.regions[index]
-  const next = index + Number(!openEnd(r) && done === limit(r))
-  return (
-    b.log?.findLastIndex((e) => {
-      const p = e.point
-      if (!p || !('rows' in p) || p.index !== next || !p.rows[index]) return false
-      return b.regions.every((other, i) => {
-        const [n, cursor] = p.rows[i] ?? [0, 0]
-        return (
-          n === (i === index ? done : other.done) &&
-          (i === index && other.across && done !== other.done ? cursor === 0 : cursor === other.cursor)
-        )
-      })
-    }) ?? -1
-  )
-}
-
-export function applyMatch(b: Book, index: number, done: number) {
-  const checkpoint = matchingCheckpoint(b, index, done)
-  if (checkpoint >= 0) restoreProgress(b, checkpoint)
-  else
-    track(b, '단수 변경', () => {
-      const r = b.regions[index]
-      setChartRow(r, done)
-      b.index = index + Number(!openEnd(r) && done === limit(r))
-      b.page = (current(b) ?? r).page
-      if (!current(b)) b.focus = false
-    })
 }
 
 const natural = (n: number) => Number.isSafeInteger(n) && n >= 0

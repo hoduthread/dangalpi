@@ -9,10 +9,10 @@ const copy: Record<string, Record<Exclude<ReturnType<typeof language>, 'ko'>, st
     es: 'Abrir Dangalpi',
   },
   about: {
-    en: 'A free pattern reader that remembers your row',
-    ja: '編んでいた段を覚えてくれる無料の編み図ビューア',
-    'zh-Hans': '记住编织进度的免费图解阅读器',
-    es: 'Un lector de patrones gratuito que recuerda tu vuelta',
+    en: 'A free knitting pattern reader for following one row at a time',
+    ja: '一段ずつ読み進められる無料の編み図ビューア',
+    'zh-Hans': '逐行跟读的免费编织图解阅读器',
+    es: 'Un lector gratuito de patrones para tejer vuelta a vuelta',
   },
   intro: {
     en: 'Dangalpi highlights the line you’re knitting and tracks rows and stitches. Open a PDF, photo or written pattern, repeat sections, take notes and track your time.',

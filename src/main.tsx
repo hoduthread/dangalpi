@@ -41,7 +41,7 @@ import { fontLabel, getFont, fontStyle } from './fonts'
 import './fonts.css'
 import { CounterEditor } from './Counters'
 import { WorkLog, LogButton } from './WorkLog'
-import { RegionPreview, RowFinder } from './RowFinder'
+import { RegionPreview } from './RegionSummary'
 import { pauseTimer } from './workTime'
 import { clearChartOffsets, sectionChanged, track } from './log'
 import { partialRanges } from './repeats'
@@ -451,7 +451,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
               {tr('{0}쪽', region.page + 1)} · {region.done}
               {tr('단 완료')}
             </p>
-            <RegionPreview b={b} r={region} whole />
+            <RegionPreview b={b} r={region} />
             <small>{tr('원문을 누르면 확대할 수 있어요.')}</small>
           </Modal>
         )
@@ -468,17 +468,6 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
                 edit((v) => {
                   v.focus = false
                 })
-            }}
-          />
-        )
-      case 'finder':
-        return (
-          <RowFinder
-            {...props}
-            close={close}
-            follow={() => {
-              changeTool('pan')
-              scroll((n) => n + 1)
             }}
           />
         )
@@ -1108,11 +1097,6 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             <button className="primary" disabled={measure && !p.setup_done}>
               {tr('적용')}
             </button>
-            {!measure && r && (
-              <button type="button" className="soft" onClick={() => open({ name: 'finder' })}>
-                {tr('코 수로 단 찾기')}
-              </button>
-            )}
           </form>,
         )
       }
@@ -1260,12 +1244,6 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             <p>
               {tr(
                 '체크는 다시 누르면 지워져요. 코 마커로 멈춘 코를, 작업 관리의 참고 고정으로 범례를 표시하세요.',
-              )}
-            </p>
-            <h3>{tr('코 수로 단 찾기')}</h3>
-            <p>
-              {tr(
-                'PDF나 사진에서 시작 코 수와 늘림·줄임을 설정했다면 작업 관리에서 코 수로 단 찾기를 누르세요. 한 단을 마친 뒤 직접 센 코 수를 입력하면 맞는 위치와 다음에 뜰 원문을 볼 수 있어요. 편물과 비교한 다음 복원하거나 위치를 변경하세요.',
               )}
             </p>
             <h3>{tr('독립 카운터')}</h3>
