@@ -41,6 +41,7 @@ import { WorkLog, LogButton } from './WorkLog'
 import { RegionPreview, RowFinder } from './RowFinder'
 import { pauseTimer } from './workTime'
 import { clearChartOffsets, sectionChanged, track } from './log'
+import { partialRanges } from './repeats'
 import {
   countAt,
   current,
@@ -881,6 +882,7 @@ function App({ initial }: { initial: Book }) {
             showChart={setChartPreview}
             startNow={index < 0 && b.index === b.regions.length}
             initial={draft}
+            showRepeats={d.name==='region' && d.showRepeats}
             preview={d.name === 'region' ? d.preview : undefined}
             bands={d.name === 'region' ? d.bands : undefined}
             index={index}
@@ -897,6 +899,7 @@ function App({ initial }: { initial: Book }) {
                     prev.first !== value.first ||
                     prev.rows !== value.rows ||
                     prev.times !== value.times ||
+                    JSON.stringify(partialRanges(prev)) !== JSON.stringify(partialRanges(value)) ||
                     limit(prev) !== limit(value)
                   )
                     sectionChanged(v, index)

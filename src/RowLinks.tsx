@@ -5,6 +5,8 @@ import { box, clamp, type Book, type Box, type Point, type Region } from './mode
 import { parseRows, type Links } from './links'
 import { useCanvas, detect } from './render'
 import { Icon, Stepper } from './ui'
+import { RepeatPicker, RepeatToggle } from './RepeatControls'
+import { partialRanges, repeatPlan, validRepeat, type RepeatBlock } from './repeats'
 import './links.css'
 
 type Draft = (Box | undefined)[]
@@ -220,10 +222,14 @@ export function RowLinks({
   book: Book
   r: Region
   cancel: () => void
-  apply: (links: Links, times: number) => void
+  apply: (links: Links, times: number, ranges?: RepeatBlock[]) => void
 }) {
   const [count, setCount] = useState(r.rows)
   const [times, setTimes] = useState(r.times)
+  const [ranges, setRanges] = useState(() => partialRanges(r))
+  const [expanded, expand] = useState(false)
+  const [pendingRepeat, setPendingRepeat] = useState(false)
+  const partial = ranges.length > 0
   const [primary, setPrimary] = useState<Draft>(r.links?.rows ?? [])
   const [secondary, setSecondary] = useState<Draft>(r.links?.partner?.rows ?? [])
   const [paired, pair] = useState(!!r.links?.partner)
@@ -238,9 +244,18 @@ export function RowLinks({
   const areas = second ? secondary : primary
   const update = second ? setSecondary : setPrimary
   const groups = linkedGroups(areas, size)
-  const last = times > 1 && r.links?.last && r.links.last < size ? r.links.last : undefined
-  const total = size * (times - 1) + (last ?? size)
-  const valid = size > 0 && Number.isInteger(times) && times > 0 && times <= 99999 && total <= 999999
+  const last =
+    !partial && !r.repeatRange && times > 1 && r.links?.last && r.links.last < size
+      ? r.links.last
+      : undefined
+  const spec = {
+    rows: size,
+    times: partial ? 1 : times,
+    repeatRanges: partial ? ranges : undefined,
+    links: { last },
+  }
+  const { total } = repeatPlan(spec)
+  const valid = validRepeat(spec)
   const nextRow = nextUnlinked(areas, size)
   const input = target ?? String(nextRow ?? '')
   const selected = parseRows(input, size)
@@ -349,17 +364,32 @@ export function RowLinks({
                 }}
               />
             </div>
-            <span aria-hidden="true">×</span>
-            <div>
-              <span>{tr('반복 횟수')}</span>
-              <Stepper label={tr('반복 횟수')} value={times} change={setTimes} />
-            </div>
+            <span aria-hidden="true">{partial ? '' : '×'}</span>
+            {!partial && (
+              <div>
+                <span>{tr('반복 횟수')}</span>
+                <Stepper label={tr('반복 횟수')} value={times} change={setTimes} />
+              </div>
+            )}
           </div>
-          {last && (
-            <small>
-              {tr('마지막 반복 단수')} · {last}
-            </small>
+          {(size > 1 || partial) && (
+            <div className="linkRepeats">
+              <RepeatToggle open={expanded} count={ranges.length} toggle={() => expand(!expanded)} />
+              {expanded && (
+                <RepeatPicker
+                  key={size}
+                  spec={spec}
+                  pending={setPendingRepeat}
+                  linked
+                  change={(blocks) => {
+                    setRanges(blocks)
+                    setTimes(1)
+                  }}
+                />
+              )}
+            </div>
           )}
+          {!valid && partial && <small className="danger">{tr('반복할 단의 범위를 확인하세요.')}</small>}
           <div className="spread linkStatus">
             {nextRow ? (
               <button
@@ -455,7 +485,7 @@ export function RowLinks({
           <button onClick={cancel}>{tr('취소')}</button>
           <button
             className="primary"
-            disabled={!valid || !complete || invalid}
+            disabled={!valid || !complete || invalid || pendingRepeat}
             onClick={() =>
               apply(
                 {
@@ -466,7 +496,8 @@ export function RowLinks({
                       ? { page: partner.page, rect: partner.rect, rows: secondary.slice(0, size) as Box[] }
                       : undefined,
                 },
-                times,
+                spec.times,
+                spec.repeatRanges,
               )
             }
           >

@@ -8,6 +8,7 @@ import {
   ChevronRight,
   ChevronUp,
   Circle,
+  Copy,
   Ellipsis,
   Layers,
   NotebookPen,
@@ -24,6 +25,7 @@ import {
   type Region,
   countAt,
   current,
+  duplicateRegion,
   describe,
   face,
   hits,
@@ -40,11 +42,30 @@ import { useId, useState, type ReactNode } from 'react'
 import { type Base, Icon, Modal } from './ui'
 import { Counters } from './Counters'
 import { Resume } from './RowFinder'
+import { hasPartial, repeatStep } from './repeats'
 type Props = Base & {
   locked: boolean
   advance: (action: 1 | 0 | -1) => void
   select: () => void
   go: () => void
+}
+function SectionActions({ s, index, open }: { s: Region; index: number; open: Base['open'] }) {
+  return (
+    <>
+      <Icon
+        icon={Copy}
+        size={16}
+        label={s.title + ' ' + tr('구간 복제')}
+        onClick={() => open({ name: 'region', index: -1, draft: duplicateRegion(s) })}
+      />
+      <Icon
+        icon={Ellipsis}
+        size={16}
+        label={s.title + ' ' + tr('수정')}
+        onClick={() => open({ name: 'region', index, draft: s })}
+      />
+    </>
+  )
 }
 function SectionBar({ b, open, children }: Pick<Base, 'b' | 'open'> & { children?: ReactNode }) {
   const [expanded, setExpanded] = useState(false)
@@ -81,12 +102,7 @@ function SectionBar({ b, open, children }: Pick<Base, 'b' | 'open'> & { children
                     {tr('단')}
                   </small>
                 </button>
-                <Icon
-                  icon={Ellipsis}
-                  size={16}
-                  label={s.title + ' ' + tr('수정')}
-                  onClick={() => open({ name: 'region', index: i, draft: s })}
-                />
+                <SectionActions s={s} index={i} open={open} />
               </div>
             ))}
         </div>
@@ -119,12 +135,7 @@ export function Sections({ b, open, select, go }: Props) {
                 {tr('단')}
               </small>
             </button>
-            <Icon
-              size={16}
-              icon={Ellipsis}
-              label={s.title + ' ' + tr('수정')}
-              onClick={() => open({ name: 'region', index: i, draft: s })}
-            />
+            <SectionActions s={s} index={i} open={open} />
           </div>
         )
       })}
@@ -216,6 +227,7 @@ export function Progress(props: Props) {
   const section = state === 'row' ? p.sections.find((s) => s.from <= n && n <= s.to) : null
   const offset = r && r.first !== 1
   const info = r ? status(r) : null
+  const part = r && hasPartial(r) ? repeatStep(r, r.done) : undefined
   const taskNames = info?.due
     .map((t) => t.label + (t.delta ? ' ' + (t.delta > 0 ? '+' : '') + t.delta + tr('코') : ''))
     .join(', ')
@@ -255,6 +267,15 @@ export function Progress(props: Props) {
               <Plus size={16} />
               {tr('구간 추가')}
             </button>
+            {r && [0, 2, 5].includes(r.mode) && (r.rows > 1 || part) && (
+              <button
+                className="quickRepeat"
+                onClick={() => open({ name: 'region', index: b.index, draft: r, showRepeats: true })}
+              >
+                <Repeat2 size={16} />
+                {tr('부분 반복')}
+              </button>
+            )}
             {manageButton}
           </SectionBar>
         )}
@@ -276,7 +297,17 @@ export function Progress(props: Props) {
                   title={tr('구간 목표와 진행 방식 수정')}
                   onClick={() => open({ name: 'region', index: b.index, draft: r })}
                 >
-                  {r.mode === 5 ? (
+                  {part ? (
+                    part.phase === 'before' ? (
+                      tr('반복 전')
+                    ) : part.phase === 'after' ? (
+                      tr('반복 후')
+                    ) : part.phase === 'between' ? (
+                      tr('반복 사이')
+                    ) : (
+                      tr('반복') + ' ' + part.pass + ' / ' + part.times + tr('회')
+                    )
+                  ) : r.mode === 5 ? (
                     <>
                       <ArrowUp size={14} />
                       {tr('차트')}
@@ -342,7 +373,7 @@ export function Progress(props: Props) {
             )}
             <div className="rowDetails">
               {!complete && (
-                <div className={'spread fine' + (offset || section ? ' hasLocalRow' : '')}>
+                <div className={'spread fine' + (offset || section || part ? ' hasLocalRow' : '')}>
                   <span>
                     {offset ? (
                       <>
@@ -359,7 +390,9 @@ export function Progress(props: Props) {
                       done + tr('단 완료')
                     )}
                   </span>
-                  {r && r.times > 1 ? (
+                  {part ? (
+                    <span>{tr('원문 {0}단', part.source)}</span>
+                  ) : r && r.times > 1 ? (
                     <span>
                       {r.links
                         ? tr('{0}단', (done % r.rows) + 1) +

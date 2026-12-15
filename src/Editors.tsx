@@ -1,7 +1,9 @@
 import { ChartOptions } from './ChartTools'
 import { RowLinks } from './RowLinks'
+import { OrderPreview, RepeatPicker, RepeatToggle } from './RepeatControls'
+import { hasPartial, repeatPlan, validRepeat } from './repeats'
 import { tr } from './i18n.ts'
-import { ArrowRight, ChevronDown, Plus, Scan, Trash2, X } from 'lucide-react'
+import { ArrowRight, ChevronDown, Link2, Plus, Scan, Trash2, X } from 'lucide-react'
 import { useRef, useState, useEffect } from 'react'
 import {
   band,
@@ -135,23 +137,34 @@ function TaskFields({ r, change, tasks }: { r: Region; change: EditRegion; tasks
 }
 
 function RepeatSetup({
+  showRepeats,
   r,
   change,
   perRow,
   mode,
   connect,
+  pending,
+  at,
+  seek,
 }: {
+  pending: (v: boolean) => void
+  showRepeats?: boolean
   connect: () => void
+  at?: number
+  seek: (n?: number) => void
   r: Region
   change: EditRegion
   perRow: boolean
   mode: (v: number) => void
 }) {
   const chart = r.mode === 5
+  const [expanded, expand] = useState(!!showRepeats)
+  const plan = repeatPlan(r)
+  const partial = hasPartial(r)
   const rowsLabel = chart ? tr('단수') : tr('줄 수')
   return (
     <>
-      <div className="spread">
+      <div className="spread repeatType">
         <div className="typeChoice">
           <button aria-pressed={!chart} onClick={() => mode(0)}>
             {tr('글 도안 ↓')}
@@ -162,22 +175,30 @@ function RepeatSetup({
         </div>
         <small>{chart ? tr('아래 단부터 위로') : r.links ? tr('단 연결') : tr('한 줄에 한 단씩')}</small>
       </div>
-      {!chart && (
-        <div className="linkEntry">
-          <button aria-label={r.links ? tr('단 연결 수정') : tr('단 연결')} onClick={connect}>
-            <b>{r.links ? tr('단 연결 수정') : tr('단 연결')}</b>
-            <small>
-              {r.links
+      <div className="repeatTools">
+        {!chart && (
+          <button
+            className="linkEntry"
+            onClick={connect}
+            title={
+              r.links
                 ? tr('연결한 단 {0}개', r.rows) + (r.links.partner ? ' · A + B' : '')
-                : tr('여러 줄을 묶거나 같은 지시를 다시 뜰 때')}
-            </small>
+                : tr('여러 줄을 묶거나 같은 지시를 다시 뜰 때')
+            }
+          >
+            <Link2 size={16} />
+            {r.links ? tr('단 연결 수정') : tr('단 연결')}
             <ArrowRight size={16} />
           </button>
-          {r.links && (
-            <button className="link" onClick={() => change({ links: undefined, bands: [] })}>
-              {tr('연결 해제')}
-            </button>
-          )}
+        )}
+        <RepeatToggle open={expanded} count={plan.blocks.length} toggle={() => expand(!expanded)} />
+      </div>
+      {!chart && r.links && (
+        <div className="spread linkSummary">
+          <small>{tr('연결한 단 {0}개', r.rows) + (r.links.partner ? ' · A + B' : '')}</small>
+          <button className="link" onClick={() => change({ links: undefined, bands: [] })}>
+            {tr('연결 해제')}
+          </button>
         </div>
       )}
       <div className="repeatBox">
@@ -198,37 +219,65 @@ function RepeatSetup({
             />
           </div>
         )}
-        <div className="spread">
-          <span>
-            {tr('반복 횟수')}
-            <small>{tr('첫 번째 포함')}</small>
-          </span>
-          <Stepper
-            label={tr('반복 횟수')}
-            value={r.times}
-            change={(times) => change(setRepeats(r, times, perRow))}
+        {!partial && (!expanded || r.rows < 2) && (
+          <div className="spread">
+            <span>
+              {tr('반복 횟수')}
+              <small>{tr('첫 번째 포함')}</small>
+            </span>
+            <Stepper
+              label={tr('반복 횟수')}
+              value={r.times}
+              change={(times) => change(setRepeats(r, times, perRow))}
+            />
+          </div>
+        )}
+        {expanded && (
+          <RepeatPicker
+            key={r.rows}
+            spec={r}
+            pending={pending}
+            linked={!!r.links}
+            change={(blocks) =>
+              change({
+                ...setRepeats(r, 1, perRow),
+                mode: chart ? 5 : blocks.length ? 2 : 0,
+                repeatRange: undefined,
+                repeatRanges: blocks.length ? blocks : undefined,
+              })
+            }
           />
-        </div>
-        {r.links && r.times > 1 && (
+        )}
+        {!expanded && !partial && r.links && r.times > 1 && (
           <div className="spread">
             <span>{tr('마지막 반복은 몇 단까지?')}</span>
             <Stepper
               label={tr('마지막 반복 단수')}
               value={r.links.last ?? r.rows}
+              max={r.rows}
               change={(n) => change({ links: { ...r.links!, last: n === r.rows ? undefined : n } })}
             />
           </div>
         )}
         <div className="spread repeatTotal" aria-live="polite">
-          <span>
-            {r.rows || '–'}
-            {chart || r.links ? tr('단') : tr('줄')} ×{' '}
-            {(r.links?.last !== undefined ? r.times - 1 : r.times) || '–'}
-            {tr('회')}
-            {r.links?.last !== undefined && ' + ' + tr('{0}단', r.links.last)}
-          </span>
-          <strong>{limit(r) > 0 ? tr('총') + ' ' + limit(r) + tr('단') : tr('단수 확인')}</strong>
+          {partial ? (
+            <span>
+              {plan.blocks
+                .map((b) => tr('{0}단', b.from === b.to ? b.from : b.from + '~' + b.to) + ' × ' + b.times)
+                .join(' · ')}
+            </span>
+          ) : (
+            <span>
+              {r.rows || '–'}
+              {chart || r.links ? tr('단') : tr('줄')} ×{' '}
+              {(r.links?.last !== undefined ? r.times - 1 : r.times) || '–'}
+              {tr('회')}
+              {r.links?.last !== undefined && ' + ' + tr('{0}단', r.links.last)}
+            </span>
+          )}
+          <strong>{validRepeat(r) ? tr('총') + ' ' + plan.total + tr('단') : tr('단수 확인')}</strong>
         </div>
+        <OrderPreview spec={r} at={at} select={seek} />
       </div>
     </>
   )
@@ -378,6 +427,7 @@ function StitchSetup({
 }
 
 export function RegionEditor({
+  showRepeats,
   book,
   initial,
   bands = [],
@@ -395,6 +445,7 @@ export function RegionEditor({
 }: {
   book: Book
   showChart: (chart?: Region) => void
+  showRepeats?: boolean
   initial: Region
   bands?: Point[]
   index: number
@@ -409,7 +460,9 @@ export function RegionEditor({
   preview?: string
 }) {
   const [r, set] = useState(initial)
+  const [pendingRepeat, setPendingRepeat] = useState(false)
   const [linking, connect] = useState(false)
+  const [at, seek] = useState<number>()
   const [compact, fold] = useState(false)
   const title = tasks ? tr('단별 작업 · 코 수') : index < 0 ? tr('새 구간') : tr('구간 수정')
   const titleRef = useRef<HTMLHeadingElement>(null)
@@ -421,12 +474,19 @@ export function RegionEditor({
   const [length, setLength] = useState(initial.targetCm?.toString() ?? '')
   // Keep each choice's layout while trying different goals in the same editor.
   const layouts = useRef(
-    new Map<number, Pick<Region, 'rows' | 'times' | 'bands' | 'cursor' | 'mode' | 'links'>>(),
+    new Map<
+      number,
+      Pick<
+        Region,
+        'rows' | 'times' | 'bands' | 'cursor' | 'mode' | 'links' | 'repeatRange' | 'repeatRanges'
+      >
+    >(),
   )
   // Resizing the selection only replaces its geometry. Keep the unsaved form intact.
   useEffect(() => {
     if (initial.rect === r.rect) return
     layouts.current.clear()
+    seek(undefined)
     set((prev) => ({
       ...prev,
       page: initial.page,
@@ -457,13 +517,27 @@ export function RegionEditor({
   }
   const issue =
     shaping && !shaping.delta ? tr('한 번에 바뀌는 코 수를 입력하세요.') : validateRegion(draft, completed)
+  const previewDone =
+    at !== undefined && repeatable && (hasPartial(r) || r.times > 1) && validRepeat(r)
+      ? Math.min(at, limit(r) - 1)
+      : undefined
   // Only preview the draft on the reader. Saving and cancelling stay independent.
   useEffect(() => {
-    if ((r.mode === 5 || r.links) && r.rows > 0 && Number.isInteger(r.rows) && !tasks && !completed) {
-      showChart({ ...r, across, cursor: draft.cursor })
+    if (
+      (r.mode === 5 || r.links || hasPartial(r) || previewDone !== undefined) &&
+      validRepeat(r) &&
+      !tasks &&
+      (!completed || previewDone !== undefined)
+    ) {
+      showChart({
+        ...r,
+        across,
+        cursor: previewDone === undefined ? draft.cursor : 0,
+        done: previewDone ?? r.done,
+      })
     } else showChart()
     return () => showChart()
-  }, [r, draft.cursor, tasks, completed, showChart])
+  }, [r, draft.cursor, tasks, completed, showChart, previewDone])
   const final = finalStitches(r)
   const toggleAdvanced = () => {
     if (advanced) setStitchIndex(shapingIndex(r))
@@ -471,18 +545,28 @@ export function RegionEditor({
   }
   const mode = (v: number) => {
     if (v === r.mode || (v === 0 && r.mode === 2)) return
+    seek(undefined)
     const nextGoal = v
     const oldGoal = r.mode === 5 ? 5 : goal
     if (oldGoal !== nextGoal) {
-      const { rows, times, bands, cursor, links } = r
-      layouts.current.set(oldGoal, { rows, times, bands, cursor, mode: r.mode, links })
+      const { rows, times, bands, cursor, links, repeatRange, repeatRanges } = r
+      layouts.current.set(oldGoal, {
+        rows,
+        times,
+        bands,
+        cursor,
+        mode: r.mode,
+        links,
+        repeatRange,
+        repeatRanges,
+      })
       const cached = layouts.current.get(nextGoal)
       if (cached) {
         change(cached)
         return
       }
     }
-    const times = repeatable && [0, 5].includes(v) ? r.times : 1
+    const times = repeatable && !hasPartial(r) && [0, 5].includes(v) ? r.times : 1
     const lines = [0, 4].includes(v)
     const layout = {
       ...(v === 5 && !r.face ? { face: 1 } : {}),
@@ -499,6 +583,8 @@ export function RegionEditor({
               : r.rows,
       bands: lines ? detected : [],
       links: undefined,
+      repeatRange: undefined,
+      repeatRanges: undefined,
     }
     change(layout)
   }
@@ -508,10 +594,13 @@ export function RegionEditor({
         book={book}
         r={r}
         cancel={() => connect(false)}
-        apply={(links, times) => {
+        apply={(links, times, repeatRanges) => {
           change({
             ...setRepeats(r, times, simple && everyRow(r)),
             links,
+            mode: repeatRanges || times > 1 ? 2 : 0,
+            repeatRange: undefined,
+            repeatRanges,
             rows: links.rows.length,
             bands: [],
             cursor: 0,
@@ -553,14 +642,14 @@ export function RegionEditor({
                 {tr('구간 이름')}
                 <input value={r.title} onChange={(e) => change({ title: e.target.value })} />
               </label>
-              {(index >= 0 || preview) && (
-                <button className="link" onClick={redraw} disabled={redrawing}>
-                  <Scan />
-                  {tr('범위 다시 지정')}
-                </button>
-              )}
+              <button className="link" onClick={redraw} disabled={redrawing}>
+                <Scan />
+                {tr('범위 다시 지정')}
+              </button>
             </div>
-            {preview && !r.links && <Preview src={preview} r={r} />}
+            {preview && !r.links && (
+              <Preview src={preview} r={previewDone === undefined ? r : { ...r, done: previewDone }} />
+            )}
             <div className="manageNav" role="group" aria-label={tr('구간 목표')}>
               <button aria-pressed={goal === 1} onClick={() => mode(1)}>
                 {tr('단수 지정')}
@@ -612,11 +701,18 @@ export function RegionEditor({
             {goal === 1 && <FirstFace r={r} change={change} />}
             {repeatable && (
               <RepeatSetup
+                showRepeats={showRepeats}
+                pending={setPendingRepeat}
                 r={r}
                 change={change}
                 perRow={simple && everyRow(r)}
                 mode={mode}
-                connect={() => connect(true)}
+                connect={() => {
+                  seek(undefined)
+                  connect(true)
+                }}
+                at={previewDone}
+                seek={seek}
               />
             )}
             {r.mode === 5 && <ChartOptions r={r} change={change} />}
@@ -690,7 +786,7 @@ export function RegionEditor({
                   </label>
                   {goal !== 1 && goal !== 3 && r.mode !== 5 && <FirstFace r={r} change={change} />}
                 </div>
-                {goal !== 3 && !r.links && (
+                {goal !== 3 && !r.links && !hasPartial(r) && (
                   <p className="info">
                     {
                       [
@@ -762,7 +858,11 @@ export function RegionEditor({
       )}
       <footer className="regionFooter">
         <button onClick={close}>{tr('취소')}</button>
-        <button className="primary" disabled={!!issue || redrawing} onClick={() => save(draft)}>
+        <button
+          className="primary"
+          disabled={!!issue || redrawing || pendingRepeat}
+          onClick={() => save(draft)}
+        >
           {startNow ? tr('뜨기 시작') : index < 0 ? tr('구간 추가') : tr('저장')}
         </button>
       </footer>

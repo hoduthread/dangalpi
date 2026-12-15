@@ -1,6 +1,14 @@
 import { validAcross, setChartRow, undoChartRow, type Across } from './chart.ts'
 import { tr } from './i18n.ts'
 import { inPassage, validLinks, type Links } from './links.ts'
+import {
+  hasPartial,
+  repeatPlan,
+  repeatStep,
+  validRepeat,
+  type RepeatRange,
+  type RepeatBlock,
+} from './repeats.ts'
 export type Box = [number, number, number, number]
 export type Point = [number, number]
 export type Task = { label: string; start: number; interval: number; times: number; delta: number }
@@ -16,6 +24,8 @@ export type Region = {
   rows: number
   first: number
   times: number
+  repeatRange?: RepeatRange
+  repeatRanges?: RepeatBlock[]
   done: number
   cursor: number
   face: number
@@ -127,13 +137,20 @@ export function region(page: number, rect: Box, title: string, rows = 1, mode = 
   }
 }
 export const current = (b: Book): Region | undefined => b.regions[b.index]
+export function duplicateRegion(r: Region): Region {
+  const copy = structuredClone(r)
+  copy.title = tr('{0} 사본', r.title)
+  copy.done = 0
+  copy.cursor = 0
+  return copy
+}
 export function removeBookmark(b: Book) {
   delete b.pin
   b.stitch = false
   if (current(b)?.page !== b.page) b.focus = false
 }
 export const openEnd = (r: Region) => [3, 4].includes(r.mode)
-export const limit = (r: Region) => r.rows * (r.times - 1) + (r.links?.last ?? r.rows)
+export const limit = (r: Region) => repeatPlan(r).total
 // Earlier versions could encode "every row" as a finite task covering exactly
 // the original section. Only that legacy rule should grow when we add repeats.
 export function everyRow(r: Region) {
@@ -170,8 +187,11 @@ export function shapingPreview(r: Region, t: Task) {
   const rows = Array.from({ length: Math.min(count, 4) }, (_, i) => t.start + i * t.interval)
   return { rows, more: count > rows.length, total: Number.isFinite(count) ? count : null }
 }
-export const line = (r: Region) =>
-  r.mode === 4 ? r.cursor : r.mode === 5 ? r.rows - 1 - (r.done % r.rows) : r.done % r.rows
+export function line(r: Region) {
+  if (r.mode === 4) return r.cursor
+  const i = hasPartial(r) ? repeatStep(r, r.done).source - 1 : r.done % r.rows
+  return r.mode === 5 ? r.rows - 1 - i : i
+}
 export const face = (r: Region) =>
   !r.face ? '' : r.face === 3 ? tr('원통') : (r.done + r.face) % 2 ? tr('겉면 RS') : tr('안면 WS')
 export const inside = ([x, y]: Point, [a, b, w, h]: Box) => x >= a && x <= a + w && y >= b && y <= b + h
@@ -337,6 +357,11 @@ export function upcoming(r: Region) {
 }
 export function validateRegion(r: Region, completed = false) {
   if (!r.title.trim()) return tr('구간 이름을 입력하세요.')
+  if (
+    (r.repeatRange !== undefined || r.repeatRanges !== undefined) &&
+    (![0, 2, 5].includes(r.mode) || !validRepeat(r))
+  )
+    return tr('반복할 단의 범위를 확인하세요.')
   if (!validLinks(r)) return tr('연결한 단과 마지막 반복 단수를 확인하세요.')
   if (r.targetCm !== undefined && (!Number.isFinite(r.targetCm) || r.targetCm <= 0))
     return tr('목표 길이는 0보다 큰 숫자로 입력하거나 비워 두세요.')

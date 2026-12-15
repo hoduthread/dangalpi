@@ -16,6 +16,7 @@ import {
 } from './model'
 import { applyMatch, matchingCheckpoint, position, restoreProgress } from './log'
 import { useCanvas } from './render'
+import { hasPartial, repeatStep } from './repeats'
 import { Modal, type Base } from './ui'
 import './finder.css'
 
@@ -31,10 +32,12 @@ const atEnd = (r: Region) => !openEnd(r) && r.done === limit(r)
 function nextLabel(r: Region) {
   if (atEnd(r)) return tr('구간 끝')
   const { row, delta } = status(r)
+  const step = repeatStep(r, r.done)
   return [
     tr('다음') + ' ' + tr('{0}단', row),
     face(r).split(' ')[0],
-    r.times > 1 && !openEnd(r) && Math.floor(r.done / r.rows) + 1 + '/' + r.times + tr('회차'),
+    hasPartial(r) && tr('원문 {0}단', step.source),
+    step.times > 1 && !openEnd(r) && step.pass > 0 && step.pass + '/' + step.times + tr('회차'),
     delta !== 0 && Math.abs(delta) + tr('코') + ' ' + (delta > 0 ? tr('늘림') : tr('줄임')),
   ]
     .filter(Boolean)
@@ -47,7 +50,8 @@ export function Resume({ b, open }: Pick<Base, 'b' | 'open'>) {
   if (!r) return null
   const future = current(b) ? upcoming(r) : []
   const end = finalStitches(r)
-  const lastRepeat = r.times > 1 && r.done >= (r.times - 1) * r.rows
+  const step = repeatStep(r, r.done)
+  const lastRepeat = step.finalBlock && step.times > 1 && step.pass === step.times
   const count = r.initial && status(r).before
   return (
     <div className="resumeBox">

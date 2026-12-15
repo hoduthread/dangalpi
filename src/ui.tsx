@@ -29,7 +29,14 @@ export type Dialog =
     }
   | { name: 'add' | 'text'; folder?: string }
   | { name: 'pdfSetup'; draft: Book; file: File; sizes?: SizeList }
-  | { name: 'region'; index: number; draft: Region; bands?: Point[]; preview?: string }
+  | {
+      name: 'region'
+      index: number
+      draft: Region
+      bands?: Point[]
+      preview?: string
+      showRepeats?: boolean
+    }
   | { name: 'completed'; index: number }
   | { name: 'advance'; keyboard: boolean }
   | { name: 'counter'; id?: string }
@@ -105,25 +112,29 @@ export function Stepper({
   label,
   value,
   change,
+  min = 1,
+  max = 99999,
 }: {
   label: string
   value: number
   change: (n: number) => void
+  min?: number
+  max?: number
 }) {
   return (
     <div className="repeatStepper">
       <Icon
         label={label + ' ' + tr('줄이기')}
         icon={Minus}
-        disabled={value <= 1}
-        onClick={() => change(value - 1)}
+        disabled={value <= min}
+        onClick={() => change(Math.min(max, value - 1))}
       />
       <input
         aria-label={label}
         type="number"
         inputMode="numeric"
-        min={1}
-        max={99999}
+        min={min}
+        max={max}
         value={value || ''}
         onFocus={(e) => e.target.select()}
         onChange={(e) => change(+e.target.value)}
@@ -131,8 +142,8 @@ export function Stepper({
       <Icon
         label={label + ' ' + tr('늘리기')}
         icon={Plus}
-        disabled={value >= 99999}
-        onClick={() => change(Math.max(1, value + 1))}
+        disabled={value >= max}
+        onClick={() => change(Math.max(min, value + 1))}
       />
     </div>
   )

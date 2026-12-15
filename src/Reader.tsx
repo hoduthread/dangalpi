@@ -32,6 +32,7 @@ import {
   crop,
   current,
   inside,
+  line,
   locate,
   markedRow,
   markerPoints,
@@ -335,6 +336,7 @@ export function Reader(props: Props) {
       focus,
       b.window,
       editing ? editing.rect.join(',') : '',
+      editing ? visibleRow?.done : '',
       editing ? space.w : '',
       editing ? space.h : '',
       locateEdit,
@@ -354,7 +356,7 @@ export function Reader(props: Props) {
       const isFirst = !last.current
       last.current = key
       if (editing && editing.page === b.page) {
-        const [x, y, w, h] = editing.rect
+        const [x, y, w, h] = visibleRow ? band(visibleRow) : editing.rect
         center(x + w / 2, y + Math.min(h / 2, (v.height * 0.38) / p.height))
       } else if (focus) {
         const [x, y, w, h] = here ? band(here) : strip
@@ -400,6 +402,7 @@ export function Reader(props: Props) {
     follow,
     props.pinJump,
     editing,
+    visibleRow?.done,
     space.w,
     space.h,
     locateEdit,
@@ -974,7 +977,7 @@ export function Reader(props: Props) {
           {...props}
           linked={{
             page: partner.page,
-            rect: inPassage(partner.rect, partner.rows[here.done % here.rows]),
+            rect: inPassage(partner.rect, partner.rows[line(here)]),
           }}
         />
       )}
