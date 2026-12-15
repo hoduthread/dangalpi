@@ -1,0 +1,347 @@
+import { Cloud, CloudUpload, CloudDownload, FolderPlus, RefreshCw } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { connect, disconnected, driveEnabled, prepareGoogle, type Drive } from './drive'
+import { type Book, rowProgress } from './model'
+import { Modal } from './ui'
+
+type Connection = { drive: Drive; folder?: string }
+type Entries = Awaited<ReturnType<Drive['records']>>
+type Props = {
+  book: Book
+  connection?: Connection
+  change: (value?: Connection) => void
+  close: () => void
+  backup: () => void
+  activate: (book: Book, file?: Blob) => Promise<void>
+}
+export function DrivePanel({ book, connection, change, close, backup, activate }: Props) {
+  const [ready, setReady] = useState(false)
+  const closed = useRef(false)
+  const [waiting, setWaiting] = useState('')
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+  const [folders, setFolders] = useState<Entries>([])
+  const [records, setRecords] = useState<Entries>([])
+  const [creating, create] = useState(false)
+  const [name, setName] = useState('단갈피')
+  const [selected, select] = useState<string>()
+  const [retry, setRetry] = useState(0)
+  const drive = connection?.drive
+  const folder = connection?.folder
+  const choice = records.find((r) => r.id === selected)
+  const fail = (e: unknown) => {
+    if (e instanceof Error && e.message === disconnected) change()
+    setError(
+      e instanceof Error && !(e instanceof TypeError) && !(e instanceof SyntaxError)
+        ? e.message
+        : '연결과 파일을 확인한 뒤 다시 시도하세요.',
+    )
+  }
+  async function run(label: string, task: () => Promise<void>) {
+    if (waiting) return
+    setWaiting(label)
+    setError('')
+    setMessage('')
+    try {
+      await task()
+    } catch (e) {
+      fail(e)
+    } finally {
+      setWaiting('')
+    }
+  }
+  useEffect(() => {
+    if (!driveEnabled || drive) return
+    let active = true
+    prepareGoogle()
+      .then(() => {
+        if (active) setReady(true)
+      })
+      .catch((e) => {
+        if (active) fail(e)
+      })
+    return () => {
+      active = false
+    }
+  }, [drive, retry])
+  useEffect(() => {
+    if (!drive) {
+      setFolders([])
+      setRecords([])
+      setWaiting('')
+      create(false)
+      setName('단갈피')
+      return
+    }
+    let active = true
+    setWaiting('저장한 기록 확인 중…')
+    select(undefined)
+    setRecords([])
+    ;(async () => {
+      const list = await drive.folders()
+      if (!active) return
+      setFolders(list)
+      const id = list.find((f) => f.id === folder)?.id ?? list[0]?.id
+      if (!id) {
+        create(true)
+        return
+      }
+      if (folder !== id) {
+        change({ drive, folder: id })
+        return
+      }
+      const entries = await drive.records(id)
+      if (active) setRecords(entries)
+    })()
+      .catch((e) => {
+        if (active) fail(e)
+      })
+      .finally(() => {
+        if (active) setWaiting('')
+      })
+    return () => {
+      active = false
+    }
+  }, [drive, folder, retry])
+  return (
+    <Modal
+      title="다른 기기에서 이어 뜨기"
+      close={() => {
+        if (!waiting || !drive) {
+          closed.current = true
+          close()
+        }
+      }}
+    >
+      <div className="transfer">
+        {!drive ? (
+          <>
+            <div className="transferHero">
+              <Cloud size={25} />
+              <b>내 Google Drive</b>
+              <p>
+                로그인 없이도 단갈피의 모든 뜨개 기능은 무료예요. 기기를 옮길 때만 개인 Drive를 연결하세요.
+              </p>
+            </div>
+            {driveEnabled ? (
+              <>
+                <p>선택한 도안의 원본과 작업 기록만 내 Drive에 저장해요. 연결만으로는 업로드되지 않아요.</p>
+                <button
+                  className="primary"
+                  disabled={!ready || !!waiting}
+                  onClick={() =>
+                    run('Google 연결 중…', async () => {
+                      const next = await connect()
+                      if (!closed.current) change({ drive: next })
+                    })
+                  }
+                >
+                  Google 계정으로 연결
+                </button>
+                <a className="link" href="./privacy.html" target="_blank" rel="noopener">
+                  개인정보와 연결 해제 안내
+                </a>
+                {!ready && error && (
+                  <button
+                    className="soft"
+                    onClick={() => {
+                      setError('')
+                      setRetry((n) => n + 1)
+                    }}
+                  >
+                    다시 시도
+                  </button>
+                )}
+              </>
+            ) : (
+              <p>Google 연결은 준비 중이에요. 지금은 백업 파일을 옮겨 다른 기기에서 열 수 있어요.</p>
+            )}
+            <button className="soft" disabled={!!waiting} onClick={backup}>
+              로그인 없이 파일로 옮기기
+            </button>
+          </>
+        ) : (
+          <>
+            <div className="spread">
+              <b>{drive.email}</b>
+              <button
+                className="link"
+                disabled={!!waiting}
+                onClick={() => {
+                  drive.disconnect()
+                  change()
+                  setMessage('이 기기의 도안과 Drive 파일은 남아 있어요.')
+                  setError('')
+                }}
+              >
+                연결 해제
+              </button>
+            </div>
+            {folders.length > 0 && (
+              <div className="row">
+                <select
+                  aria-label="Drive 저장 폴더"
+                  disabled={!!waiting}
+                  value={folder ?? ''}
+                  onChange={(e) => {
+                    create(false)
+                    setMessage('')
+                    setError('')
+                    change({ drive, folder: e.target.value })
+                  }}
+                >
+                  {folders.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      내 드라이브 / {f.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  className="ico"
+                  aria-label="저장 폴더 만들기"
+                  disabled={!!waiting}
+                  onClick={() => {
+                    setName('')
+                    create(!creating)
+                  }}
+                >
+                  <FolderPlus size={20} />
+                </button>
+              </div>
+            )}
+            {creating ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  run('폴더 만드는 중…', async () => {
+                    if (folders.some((f) => f.name === name.trim()))
+                      throw Error('이미 있는 폴더 이름이에요.')
+                    const f = await drive.createFolder(name)
+                    setFolders([f, ...folders])
+                    change({ drive, folder: f.id })
+                    create(false)
+                  })
+                }}
+              >
+                <label>
+                  내 드라이브에 새 폴더 만들기
+                  <input value={name} onChange={(e) => setName(e.target.value)} required maxLength={60} />
+                </label>
+                <small>단갈피에서 만든 비공개 폴더만 사용해요.</small>
+                <button className="primary" disabled={!!waiting || !name.trim()}>
+                  폴더 만들기
+                </button>
+                {!!folders.length && (
+                  <button type="button" className="link" onClick={() => create(false)}>
+                    취소
+                  </button>
+                )}
+              </form>
+            ) : (
+              <>
+                {folder && folders.some((f) => f.id === folder) && (
+                  <div className="transferHero">
+                    <b>
+                      {book.title} · {rowProgress(book).done}단 완료
+                    </b>
+                    <p>
+                      현재 도안의 원본, 필기, 메모와 작업 기록을 저장해요. 다른 기기에서 같은 계정으로
+                      연결해 불러오세요.
+                    </p>
+                    <button
+                      className="primary"
+                      disabled={!!waiting}
+                      onClick={() =>
+                        run('Drive에 저장 중…', async () => {
+                          const entry = await drive.send(folder, book)
+                          setRecords([entry, ...records])
+                          select(undefined)
+                          setMessage('저장했어요. 다음에 옮길 때 다시 저장해 주세요.')
+                        })
+                      }
+                    >
+                      <CloudUpload size={18} />
+                      현재 도안 Drive에 저장
+                    </button>
+                  </div>
+                )}
+                <div className="spread">
+                  <b>저장한 기록</b>
+                  <button
+                    className="ico"
+                    aria-label="Drive 새로고침"
+                    disabled={!!waiting}
+                    onClick={() => {
+                      setError('')
+                      setMessage('')
+                      setRetry((n) => n + 1)
+                    }}
+                  >
+                    <RefreshCw size={17} />
+                  </button>
+                </div>
+                {choice && folder ? (
+                  <div className="transferHero">
+                    <b>{choice.name.replace(/\.dangalpi\.json$/, '')}</b>
+                    <small>
+                      {new Date(choice.modifiedTime).toLocaleString('ko-KR')} · {choice.appProperties.done}
+                      단 완료
+                    </small>
+                    기존 도안을 유지하고 이 기기에 사본을 추가해요.
+                    <button
+                      className="primary"
+                      disabled={!!waiting}
+                      onClick={() =>
+                        run('도안 확인 중…', async () => {
+                          const result = await drive.receive(folder, choice.id)
+                          await activate(result.book, result.blob)
+                        })
+                      }
+                    >
+                      사본으로 열기
+                    </button>
+                    <button className="link" disabled={!!waiting} onClick={() => select(undefined)}>
+                      취소
+                    </button>
+                  </div>
+                ) : (
+                  <div className="remoteList">
+                    {!waiting && !error && !records.length && <small>아직 저장한 기록이 없어요.</small>}
+                    {records.map((r) => (
+                      <button
+                        key={r.id}
+                        className="libraryItem"
+                        disabled={!!waiting}
+                        onClick={() => {
+                          setMessage('')
+                          setError('')
+                          select(r.id)
+                        }}
+                      >
+                        <CloudDownload size={18} />
+                        <span>
+                          <b>{r.name.replace(/\.dangalpi\.json$/, '')}</b>
+                          <small>
+                            {new Date(r.modifiedTime).toLocaleString('ko-KR')} · {r.appProperties.done}단
+                            완료
+                          </small>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </>
+        )}
+        {waiting && <small role="status">{waiting}</small>}
+        {message && <p role="status">{message}</p>}
+        {error && (
+          <p className="danger" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+    </Modal>
+  )
+}

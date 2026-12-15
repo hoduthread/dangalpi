@@ -7,6 +7,8 @@ export type Dialog =
       name:
         | 'add'
         | 'library'
+        | 'drive'
+        | 'folder'
         | 'help'
         | 'backup'
         | 'note'

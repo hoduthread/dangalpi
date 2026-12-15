@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronRight,
   CircleHelp,
+  Cloud,
   Download,
   FileText,
   FolderOpen,
@@ -49,6 +50,8 @@ import {
 } from './model'
 import { advanceLabel, Progress, TextReader, WorkManager } from './Progress'
 import { Reader, type Tool } from './Reader'
+import { DrivePanel } from './DrivePanel'
+import type { Drive } from './drive'
 import { ScreenTools } from './ScreenTools'
 import { inspect } from './render'
 import { demo } from './sample'
@@ -101,8 +104,22 @@ function App({ initial }: { initial: Book }) {
     [toast, say] = useState(''),
     [error, fail] = useState(''),
     [saving, pending] = useState(false)
+  const [connection, connectDrive] = useState<{ drive: Drive; folder?: string }>()
+  const [search, setSearch] = useState('')
+  const [folder, setFolder] = useState('')
   const [books, list] = useState<Book[]>([]),
     [legacy, loadLegacy] = useState<Legacy>()
+  const folders = Array.from(
+    new Set(books.map((book) => book.folder).filter((name): name is string => !!name)),
+  ).sort()
+  useEffect(() => {
+    if (!connection) return
+    const timer = window.setTimeout(
+      () => connectDrive(undefined),
+      Math.max(0, connection.drive.expires - Date.now()),
+    )
+    return () => window.clearTimeout(timer)
+  }, [connection])
   const [follow, scroll] = useState(0),
     [pinJump, jumpPin] = useState(0)
   const timer = useRef(0),
@@ -169,7 +186,11 @@ function App({ initial }: { initial: Book }) {
       setTool('pan')
     }
     if (d.name === 'text') expandedText.current = dialog?.name !== 'add'
-    if (d.name === 'library')
+    if (d.name === 'library') {
+      setSearch('')
+      setFolder('')
+    }
+    if (d.name === 'library' || d.name === 'folder')
       library()
         .then(list)
         .catch(() => notice('도안 목록을 열지 못했습니다.'))
@@ -474,9 +495,55 @@ function App({ initial }: { initial: Book }) {
               <ChevronRight />
             </button>
             <p>
-              <HardDrive /> 도안과 기록은 이 브라우저에만 저장됩니다.
+              <HardDrive /> 도안과 기록은 기본적으로 이 브라우저에 저장됩니다.
             </p>
           </>,
+        )
+      case 'drive':
+        return (
+          <DrivePanel
+            book={b}
+            connection={connection}
+            change={connectDrive}
+            activate={activate}
+            close={close}
+            backup={() => open({ name: 'backup' })}
+          />
+        )
+      case 'folder':
+        return popup(
+          '폴더 이동',
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              const name = String(new FormData(e.currentTarget).get('folder') || '').trim()
+              edit((v) => {
+                if (name) v.folder = name
+                else delete v.folder
+              })
+              close()
+            }}
+          >
+            <label>
+              폴더 이름
+              <input
+                name="folder"
+                maxLength={60}
+                list="folderNames"
+                defaultValue={b.folder ?? ''}
+                placeholder="예: 스웨터"
+              />
+            </label>
+            <datalist id="folderNames">
+              {folders.map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
+            <small>
+              기존 이름을 고르거나 새로 입력하세요. 비우면 폴더에서 꺼내요. 이 분류는 도안과 함께 백업돼요.
+            </small>
+            <button className="primary">저장</button>
+          </form>,
         )
       case 'library':
         return popup(
@@ -486,24 +553,55 @@ function App({ initial }: { initial: Book }) {
               <Plus />
               도안 추가
             </button>
-            {books.map((v) => (
-              <button
-                key={v.id}
-                className={'libraryItem ' + (v.id === b.id ? 'selected' : '')}
-                onClick={() => run('도안을 여는 중…', () => activate(v))}
-              >
-                {v.kind === 'image' ? <ImagePlus /> : v.kind === 'text' ? <Text /> : <FileText />}
-                <span>
-                  <b>{v.title}</b>
-                  <small>
-                    {format[v.kind]} ·{' '}
-                    {v.kind === 'text' ? v.pieces[v.active].name : v.page + 1 + ' / ' + v.pages + '쪽'} ·{' '}
-                    누적 {rowProgress(v).done}단 완료
-                  </small>
-                </span>
-                {v.id === b.id ? <Check /> : <ChevronRight />}
-              </button>
-            ))}
+            <button className="soft" onClick={() => open({ name: 'drive' })}>
+              <Cloud size={18} />
+              다른 기기에서 이어 뜨기
+            </button>
+            <div className="librarySearch">
+              <input
+                type="search"
+                aria-label="도안 검색"
+                placeholder="도안 이름 검색"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              {!!folders.length && (
+                <select aria-label="폴더 선택" value={folder} onChange={(e) => setFolder(e.target.value)}>
+                  <option value="">전체 폴더</option>
+                  {folders.map((name) => (
+                    <option key={name}>{name}</option>
+                  ))}
+                </select>
+              )}
+            </div>
+            <div className="localList">
+              {books
+                .filter(
+                  (v) =>
+                    (!folder || v.folder === folder) &&
+                    v.title.toLowerCase().includes(search.trim().toLowerCase()),
+                )
+                .map((v) => (
+                  <button
+                    key={v.id}
+                    className={'libraryItem ' + (v.id === b.id ? 'selected' : '')}
+                    onClick={() => run('도안을 여는 중…', () => activate(v))}
+                  >
+                    {v.kind === 'image' ? <ImagePlus /> : v.kind === 'text' ? <Text /> : <FileText />}
+                    <span>
+                      <b>{v.title}</b>
+                      <small>
+                        {v.folder && v.folder + ' · '}
+                        {format[v.kind]} ·{' '}
+                        {v.kind === 'text' ? v.pieces[v.active].name : v.page + 1 + ' / ' + v.pages + '쪽'}{' '}
+                        · 누적 {rowProgress(v).done}단 완료
+                      </small>
+                    </span>
+                    {v.id === b.id ? <Check /> : <ChevronRight />}
+                  </button>
+                ))}
+              <small>일치하는 도안이 없어요.</small>
+            </div>
             <button className="soft" onClick={() => open({ name: 'backup' })}>
               백업 및 복원
             </button>
@@ -573,9 +671,19 @@ function App({ initial }: { initial: Book }) {
               </select>
             </label>
 
+            <button className="fontChoice spread" onClick={() => open({ name: 'drive' })}>
+              다른 기기에서 이어 뜨기
+              <span>
+                <Cloud size={17} />
+                {connection ? '연결됨' : '선택'} <ChevronRight size={16} />
+              </span>
+            </button>
             <button className="settingsHelp" onClick={() => open({ name: 'help' })}>
               <CircleHelp size={18} /> 단갈피 사용법 <ChevronRight size={16} />
             </button>
+            <a className="link" href="./privacy.html" target="_blank" rel="noopener">
+              개인정보 처리 안내
+            </a>
           </>,
         )
       case 'pattern':
@@ -605,6 +713,10 @@ function App({ initial }: { initial: Book }) {
                 부위 추가
               </button>
             )}
+            <button className="menuItem" onClick={() => open({ name: 'folder' })}>
+              <FolderOpen />
+              폴더 이동{b.folder && ' · ' + b.folder}
+            </button>
             <button className="menuItem" onClick={() => open({ name: 'rename' })}>
               <Pencil />
               이름 변경
@@ -669,8 +781,8 @@ function App({ initial }: { initial: Book }) {
           '백업 및 복원',
           <>
             <p>
-              현재 도안 한 개와 작업 로그, 진행 기록, 메모, 필기를 함께 저장합니다. 다른 기기에서는 이
-              파일을 불러오세요.
+              현재 도안 한 개와 작업 로그, 진행 기록, 메모, 필기를 로그인 없이 파일로 저장합니다. 다른
+              기기에서는 이 파일을 불러오세요.
             </p>
             <button className="primary" onClick={() => run('백업 만드는 중…', () => backup(b))}>
               <Download />

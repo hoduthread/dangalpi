@@ -46,6 +46,7 @@ export type IndependentCounter = {
   unit: (typeof counterUnits)[number]
 }
 export type Book = {
+  folder?: string
   independent?: IndependentCounter[]
   selectedCounter?: string
   hideCounter?: boolean

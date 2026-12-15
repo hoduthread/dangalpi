@@ -50,6 +50,36 @@ async function addCounter(p: Page, name: string, value = 0, unit = '단') {
   await button(p, '추가').click()
   await expect(button(p, name + ' 값 수정')).toHaveText(value + unit)
 }
+test('local folders, search and file transfers never require an account', async ({ page: p, context }) => {
+  const google: string[] = []
+  p.on('request', (r) => {
+    if (/google(apis)?\.com/.test(r.url())) google.push(r.url())
+  })
+  await button(p, '도안 관리').click()
+  await button(p, '폴더 이동').click()
+  await p.getByLabel('폴더 이름').fill('니트')
+  await button(p, '저장').click()
+  await expect(p.locator('.saveStatus')).toHaveText('기기에 저장됨')
+  await p.reload()
+  await ready(p)
+  await button(p, '내 도안').click()
+  await p.getByLabel('폴더 선택').selectOption('니트')
+  await expect(p.locator('.libraryItem')).toContainText('모스 스웨터')
+  await p.getByLabel('도안 검색').fill('없는 도안')
+  await expect(p.getByText('일치하는 도안이 없어요.')).toBeVisible()
+  await p.getByLabel('도안 검색').fill('스웨터')
+  await expect(p.locator('.libraryItem')).toHaveCount(1)
+  expect(google).toEqual([])
+  await p.evaluate(async () => {
+    await navigator.serviceWorker.ready
+  })
+  await context.setOffline(true)
+  await button(p, '다른 기기에서 이어 뜨기').click()
+  await button(p, '로그인 없이 파일로 옮기기').click()
+  await expect(button(p, '현재 도안 백업')).toBeVisible()
+  await p.goto('./privacy.html')
+  await expect(p.getByRole('heading', { name: '개인정보 처리 안내' })).toBeVisible()
+})
 test('only the current row and optional active counter stay visible on both sides', async ({ page: p }) => {
   const panel = p.getByRole('complementary', { name: '현재 작업' })
   for (let i = 0; i < 2; i++) {

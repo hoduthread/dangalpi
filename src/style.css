@@ -2416,3 +2416,52 @@ main.editing {
     display: none;
   }
 }
+.librarySearch,
+.localList,
+.transfer,
+.remoteList,
+.transferHero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.librarySearch:has(select) {
+  grid-template-columns: minmax(0, 1fr) 40%;
+  gap: 6px;
+}
+.localList,
+.remoteList {
+  gap: 3px;
+  max-height: 42dvh;
+  overflow: auto;
+}
+.localList .libraryItem ~ small {
+  display: none;
+}
+.transferHero {
+  padding: 16px;
+  background: var(--tint);
+  border-radius: 14px;
+}
+.transferHero p,
+.transfer p {
+  font-size: 14px;
+  line-height: 1.6;
+}
+.transfer .link {
+  min-height: 36px;
+  flex: none;
+}
+.transfer .row {
+  gap: 8px;
+}
+.transfer .row select {
+  flex: 1;
+}
+.transfer .spread b {
+  word-break: break-all;
+}
+.transfer .primary,
+.transfer .soft {
+  font-size: 15px;
+}

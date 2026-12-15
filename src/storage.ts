@@ -145,6 +145,7 @@ export function checkBook(b: Book) {
   }
   if (
     !['pdf', 'image', 'demo', 'text'].includes(b.kind) ||
+    (b.folder !== undefined && (typeof b.folder !== 'string' || b.folder.length > 60)) ||
     !b.title.trim() ||
     !Number.isInteger(b.pages) ||
     b.pages > 100000 ||
@@ -228,11 +229,18 @@ export function checkBook(b: Book) {
         wrong()
   }
 }
+export function snapshot(b: Book) {
+  const book = structuredClone(b)
+  pauseTimer(book)
+  return book
+}
 export async function backup(b: Book) {
   const { zipSync, strToU8 } = await import('fflate')
   const file = await fileFor(b.id)
-  const book = structuredClone(b)
-  pauseTimer(book)
+  const book = snapshot(b)
+  if ((b.kind === 'pdf' || b.kind === 'image') && !file)
+    throw Error('원본을 찾을 수 없어 백업을 만들지 못했어요.')
+  if (file && file.size > 300 * 1024 * 1024) throw Error('파일 백업은 원본 300MB까지 지원해요.')
   const data: Record<string, Uint8Array> = { 'book.json': strToU8(JSON.stringify({ version: 1, book })) }
   if (file) data.original = new Uint8Array(await file.arrayBuffer())
   const a = document.createElement('a')
