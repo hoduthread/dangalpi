@@ -1,5 +1,5 @@
 import { tr } from './i18n.ts'
-import { X, type LucideIcon } from 'lucide-react'
+import { Minus, Plus, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import type { Book, Point, Region } from './model'
 import type { SizeList } from './pdfSizes'
@@ -101,6 +101,43 @@ export function Modal({
     </dialog>
   )
 }
+export function Stepper({
+  label,
+  value,
+  change,
+}: {
+  label: string
+  value: number
+  change: (n: number) => void
+}) {
+  return (
+    <div className="repeatStepper">
+      <Icon
+        label={label + ' ' + tr('줄이기')}
+        icon={Minus}
+        disabled={value <= 1}
+        onClick={() => change(value - 1)}
+      />
+      <input
+        aria-label={label}
+        type="number"
+        inputMode="numeric"
+        min={1}
+        max={99999}
+        value={value || ''}
+        onFocus={(e) => e.target.select()}
+        onChange={(e) => change(+e.target.value)}
+      />
+      <Icon
+        label={label + ' ' + tr('늘리기')}
+        icon={Plus}
+        disabled={value >= 99999}
+        onClick={() => change(Math.max(1, value + 1))}
+      />
+    </div>
+  )
+}
+
 export function NumberField({
   label,
   n,

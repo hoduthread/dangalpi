@@ -152,7 +152,7 @@ test('a PDF with explicit sizes and row numbers only uses manual links and repea
   await p.locator('.linkPaper canvas').waitFor()
   await expect(p.locator('.linkRows .mapped, .sizeMark')).toHaveCount(0)
   await expect(btn(p, '연결 적용')).toBeDisabled()
-  await p.getByLabel('한 번에 뜰 단수').fill('2')
+  await p.getByLabel('한 번에 뜰 단수', { exact: true }).fill('2')
   const box = (await p.locator('.linkPaper').boundingBox())!
   for (const y of [0.3, 0.46]) {
     await p.mouse.click(box.x + box.width / 2, box.y + box.height * y)
@@ -170,6 +170,70 @@ test('a PDF with explicit sizes and row numbers only uses manual links and repea
   await p.locator('.mode').click()
   await expect(btn(p, '단 연결 수정')).toBeVisible()
   await expect(p.locator('.repeatTotal')).toContainText('총 18단')
+})
+
+test.describe('touch PDF groups', () => {
+  test.use({ hasTouch: true, viewport: { width: 820, height: 1080 } })
+  test('tap 1 and 5, then 2 to 4, knit 5 rows nine times and reopen', async ({ page: p }) => {
+    await p.goto('/')
+    await p.getByLabel('도안 파일').setInputFiles({
+      name: 'repeat.pdf',
+      mimeType: 'application/pdf',
+      buffer: pdf(['Rows 1 and 5: Knit across.', 'Rows 2 to 4: Purl across.']),
+    })
+    await btn(p, '도안 열기').tap()
+    await btn(p, '구간 지정').tap()
+    const a = (await p.locator('.page canvas').boundingBox())!
+    await p.mouse.move(a.x + a.width * 0.06, a.y + a.height * 0.15)
+    await p.mouse.down()
+    await p.mouse.move(a.x + a.width * 0.56, a.y + a.height * 0.27, { steps: 6 })
+    await p.mouse.up()
+    await btn(p, '단 연결').tap()
+    await p.locator('.linkPaper canvas').waitFor()
+    const increaseTo = async (label: string, n: number) => {
+      const input = p.getByLabel(label, { exact: true })
+      for (let i = Number(await input.inputValue()); i < n; i++) await btn(p, label + ' 늘리기').tap()
+      await expect(input).toHaveValue(String(n))
+    }
+    await increaseTo('한 번에 뜰 단수', 5)
+    await increaseTo('반복 횟수', 9)
+    await expect(p.locator('.linkTotal')).toContainText('총 45단')
+    const tapLine = async (y: number) => {
+      const box = (await p.locator('.linkPaper').boundingBox())!
+      await p.touchscreen.tap(box.x + box.width * 0.35, box.y + box.height * y)
+    }
+    for (const n of [1, 5]) await btn(p, n + '단').tap()
+    await expect(p.locator('.linkRows [aria-pressed=true]')).toHaveCount(2)
+    await tapLine(0.33)
+    await expect(btn(p, '연결 적용')).toBeDisabled()
+    for (const n of [2, 3, 4]) await btn(p, n + '단').tap()
+    await tapLine(0.67)
+    await expect(p.locator('.linkPaper i')).toHaveCount(2)
+    for (const n of [1, 2, 3, 4, 5])
+      await expect(btn(p, n + '단')).toHaveAttribute('data-tone', n === 1 || n === 5 ? '0' : '1')
+    await btn(p, '연결 적용').tap()
+    await expect(p.locator('.repeatTotal')).toContainText('총 45단')
+    await btn(p, '뜨기 시작').tap()
+    await p.reload()
+    const positions = []
+    for (let n = 1; n <= 6; n++) {
+      await btn(p, n + '단 완료').waitFor()
+      positions.push(await p.getByTestId('active-row').evaluate((el) => (el as HTMLElement).style.top))
+      await btn(p, n + '단 완료').tap()
+    }
+    const [first, second] = positions
+    expect(first).not.toBe(second)
+    expect(positions).toEqual([first, second, second, second, first, first])
+    await p.locator('.mode').tap()
+    await btn(p, '단 연결 수정').tap()
+    await expect(p.locator('.linkTotal')).toHaveText('총 45단')
+    await btn(p, '3단').tap()
+    await tapLine(0.33)
+    await expect(btn(p, '3단')).toHaveAttribute('data-tone', '0')
+    await expect(btn(p, '2단')).toHaveAttribute('data-tone', '1')
+    await btn(p, '연결 되돌리기').tap()
+    await expect(btn(p, '3단')).toHaveAttribute('data-tone', '1')
+  })
 })
 
 test('manual size and position stay readable alongside ordinary highlights, including after backup', async ({

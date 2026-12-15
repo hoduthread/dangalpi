@@ -1,14 +1,34 @@
 import { useRef, useState, useLayoutEffect, type PointerEvent } from 'react'
-import { Hand, Minus, Plus, Undo2, X } from 'lucide-react'
+import { Check, Hand, Minus, Plus, Undo2, X } from 'lucide-react'
 import { tr } from './i18n'
 import { box, clamp, type Book, type Box, type Point, type Region } from './model'
 import { parseRows, type Links } from './links'
 import { useCanvas, detect } from './render'
-import { Icon, NumberField } from './ui'
+import { Icon, Stepper } from './ui'
 import './links.css'
 
 type Draft = (Box | undefined)[]
 type Passage = { page: number; rect: Box }
+type Group = { box: Box; tone: number; rows: number[] }
+
+function groupName(rows: number[]) {
+  return rows.length <= 6 ? tr('{0}단', rows.join(', ')) : tr('선택한 단 {0}개', rows.length)
+}
+
+function linkedGroups(areas: Draft, size: number) {
+  const groups = new Map<string, Group>()
+  areas.slice(0, size).forEach((box, i) => {
+    if (!box) return
+    const key = box.join(',')
+    const group = groups.get(key) ?? { box, tone: groups.size % 6, rows: [] as number[] }
+    group.rows.push(i + 1)
+    groups.set(key, group)
+  })
+  return groups
+}
+function nextUnlinked(areas: Draft, size: number) {
+  for (let i = 0; i < size; i++) if (!areas[i]) return i + 1
+}
 const style = ([x, y, w, h]: Box) => ({
   left: x * 100 + '%',
   top: y * 100 + '%',
@@ -19,13 +39,17 @@ function PassageView({
   book,
   source,
   areas,
+  groups,
   selected,
+  hint,
   assign,
 }: {
   book: Book
   source: Passage
   areas: Draft
+  groups: Map<string, Group>
   selected: number[]
+  hint: string
   assign: (rect: Box) => void
 }) {
   const { canvas, error, sizeMarks } = useCanvas(book, source.page)
@@ -34,6 +58,7 @@ function PassageView({
   const [pan, setPan] = useState(false)
   const panOrigin = useRef<Point | null>(null)
   const [selection, draw] = useState<Box>()
+  const [missed, setMissed] = useState(false)
   const start = useRef<{ id: number; p: Point } | null>(null)
   const [x, y, w, h] = source.rect
   useLayoutEffect(() => {
@@ -89,10 +114,10 @@ function PassageView({
     if (tap && host.current) {
       const pair = detect(host.current, [0, 0, 1, 1]).find(([a, b]) => a <= my && b >= my)
       if (pair) assign([0, pair[0], 1, pair[1] - pair[0]])
+      else setMissed(true)
     } else if (area[3] * e.currentTarget.clientHeight >= 3) assign(area)
   }
   const chosen = new Set(selected.map((n) => areas[n - 1]?.join(',')))
-  const unique = new Map(areas.filter((a): a is Box => !!a).map((a) => [a.join(','), a]))
   return (
     <section className="workspace linkCanvas">
       <div className="readerBar spread">
@@ -132,6 +157,7 @@ function PassageView({
                 return
               }
               e.currentTarget.setPointerCapture(e.pointerId)
+              setMissed(false)
               start.current = { id: e.pointerId, p: point(e) }
             }}
             onPointerMove={(e) => {
@@ -159,8 +185,14 @@ function PassageView({
                 />
               )
             })}
-            {[...unique].map(([key, a]) => (
-              <i key={key} className={chosen.has(key) ? 'chosen' : ''} style={style(a)} />
+            {[...groups].map(([key, group]) => (
+              <i
+                key={key}
+                data-tone={group.tone}
+                title={groupName(group.rows)}
+                className={chosen.has(key) ? 'chosen' : ''}
+                style={style(group.box)}
+              />
             ))}
             {selection && <i className="chosen" style={style(selection)} />}
           </div>
@@ -168,7 +200,13 @@ function PassageView({
           error || tr('불러오는 중…')
         )}
       </div>
-      <small>{pan ? tr('이동') : tr('여러 줄은 한 번에 드래그하세요. 한 줄은 눌러도 돼요.')}</small>
+      <small aria-live="polite">
+        {pan
+          ? tr('이동')
+          : missed && selected.length
+            ? tr('줄을 찾지 못했어요. 지시문 위를 드래그해 주세요.')
+            : hint}
+      </small>
     </section>
   )
 }
@@ -182,48 +220,56 @@ export function RowLinks({
   book: Book
   r: Region
   cancel: () => void
-  apply: (links: Links) => void
+  apply: (links: Links, times: number) => void
 }) {
   const [count, setCount] = useState(r.rows)
+  const [times, setTimes] = useState(r.times)
   const [primary, setPrimary] = useState<Draft>(r.links?.rows ?? [])
   const [secondary, setSecondary] = useState<Draft>(r.links?.partner?.rows ?? [])
   const [paired, pair] = useState(!!r.links?.partner)
   const [second, showSecond] = useState(false)
-  const [target, setTarget] = useState('1')
-  const [undo, remember] = useState<{ areas: Draft; target: string }>()
+  // Undefined offers the next unlinked row for a direct tap on the PDF.
+  // It never becomes part of a group unless the knitter selects it.
+  const [target, setTarget] = useState<string>()
+  const [undo, remember] = useState<{ areas: Draft; target?: string; page: number }>()
   const partner = r.links?.partner ?? book.reference
   const source = second && partner ? partner : r
   const size = Number.isInteger(count) && count > 0 && count <= 99999 ? count : 0
   const areas = second ? secondary : primary
   const update = second ? setSecondary : setPrimary
-  const selected = parseRows(target, size)
-  const chosen = new Set(selected)
+  const groups = linkedGroups(areas, size)
+  const last = times > 1 && r.links?.last && r.links.last < size ? r.links.last : undefined
+  const total = size * (times - 1) + (last ?? size)
+  const valid = size > 0 && Number.isInteger(times) && times > 0 && times <= 99999 && total <= 999999
+  const nextRow = nextUnlinked(areas, size)
+  const input = target ?? String(nextRow ?? '')
+  const selected = parseRows(input, size)
+  const invalid = !!input.trim() && !selected.length
+  const chosen = new Set(target === undefined ? [] : selected)
   const linked = (list: Draft) => list.slice(0, size).filter(Boolean).length
   const complete = size > 0 && linked(primary) === size && (!paired || linked(secondary) === size)
   const [offset, setOffset] = useState(0)
   const page = Math.min(offset, Math.max(0, Math.ceil(size / 48) - 1))
-  function select(n: number) {
-    setTarget(String(n))
-    setOffset(Math.floor((n - 1) / 48))
+  function toggle(n: number) {
+    if (chosen.has(n)) chosen.delete(n)
+    else chosen.add(n)
+    setTarget([...chosen].sort((a, b) => a - b).join(', '))
   }
   function switchSide(value: boolean) {
     showSecond(value)
     remember(undefined)
-    select(1)
+    setTarget(undefined)
+    setOffset(0)
   }
   function assign(rect: Box) {
     if (!selected.length) return
     const next = areas.slice()
     for (const n of selected) next[n - 1] = rect
-    remember({ areas, target })
+    remember({ areas, target, page })
     update(next)
-    for (let i = 0; i < size; i++) {
-      const j = (selected[0] + i) % size
-      if (!next[j]) {
-        select(j + 1)
-        break
-      }
-    }
+    setTarget(undefined)
+    const nextNumber = nextUnlinked(next, size)
+    if (nextNumber) setOffset(Math.floor((nextNumber - 1) / 48))
   }
   function parity(odd: boolean) {
     setTarget(
@@ -233,19 +279,35 @@ export function RowLinks({
     )
   }
   const missing = size - linked(areas)
+  const hint = !valid
+    ? tr('단수 확인')
+    : invalid
+      ? tr('단 번호를 확인하세요.')
+      : chosen.size
+        ? tr('{0} · 원문을 누르거나 여러 줄을 드래그하세요.', groupName(selected))
+        : paired && !missing && !complete
+          ? tr('다른 창의 남은 단도 연결해 주세요.')
+          : complete && target === undefined
+            ? tr('연결이 끝났어요. 수정할 단을 누르거나 연결을 적용하세요.')
+            : tr('같은 지시를 쓰는 단 번호를 모두 누른 뒤 원문을 누르세요.')
   return (
     <>
       <PassageView
         key={Number(second)}
         book={book}
         source={source}
-        areas={areas.slice(0, size)}
+        areas={areas}
+        groups={groups}
+        hint={hint}
         selected={selected}
         assign={assign}
       />
       <aside className="regionEditor modal linkEditor" aria-label={tr('단 연결')}>
         <div className="editorHeading">
           <h2>{tr('단 연결')}</h2>
+          <b className="linkTotal" aria-live="polite">
+            {valid ? tr('총') + ' ' + total + tr('단') : tr('단수 확인')}
+          </b>
           <div className="grow" />
           <Icon
             label={tr('연결 되돌리기')}
@@ -255,6 +317,7 @@ export function RowLinks({
               if (undo) {
                 update(undo.areas)
                 setTarget(undo.target)
+                setOffset(undo.page)
                 remember(undefined)
               }
             }}
@@ -272,54 +335,38 @@ export function RowLinks({
               </button>
             </div>
           )}
-          <div className="fields">
-            <NumberField
-              label={tr('한 번에 뜰 단수')}
-              n={count}
-              change={(n) => {
-                setCount(n)
-                select(1)
-                remember(undefined)
-              }}
-            />
-            <label>
-              {tr('연결할 단')}
-              <input
-                value={target}
-                placeholder="1, 5"
-                aria-invalid={!selected.length}
-                onFocus={(e) => e.target.select()}
-                onChange={(e) => setTarget(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') e.currentTarget.blur()
+          <div className="linkCounts">
+            <div>
+              <span>{tr('한 번에 뜰 단수')}</span>
+              <Stepper
+                label={tr('한 번에 뜰 단수')}
+                value={count}
+                change={(n) => {
+                  setCount(n)
+                  setTarget(undefined)
+                  setOffset(0)
+                  remember(undefined)
                 }}
               />
-            </label>
+            </div>
+            <span aria-hidden="true">×</span>
+            <div>
+              <span>{tr('반복 횟수')}</span>
+              <Stepper label={tr('반복 횟수')} value={times} change={setTimes} />
+            </div>
           </div>
-          <div className="linkActions">
-            <button className="soft" disabled={!size} onClick={() => parity(true)}>
-              {tr('홀수 단')}
-            </button>
-            <button className="soft" disabled={size < 2} onClick={() => parity(false)}>
-              {tr('짝수 단')}
-            </button>
-            <button className="soft" disabled={!size} onClick={() => setTarget('1-' + size)}>
-              {tr('모든 단')}
-            </button>
-          </div>
-          <small className={selected.length ? '' : 'danger'}>
-            {tr('반복 안의 번호를 1, 5 또는 2-4처럼 입력한 뒤 원문을 드래그하세요.')}
-          </small>
-          <div className="spread">
-            {missing ? (
+          {last && (
+            <small>
+              {tr('마지막 반복 단수')} · {last}
+            </small>
+          )}
+          <div className="spread linkStatus">
+            {nextRow ? (
               <button
                 className="link"
                 onClick={() => {
-                  for (let i = 0; i < size; i++)
-                    if (!areas[i]) {
-                      select(i + 1)
-                      break
-                    }
+                  setTarget(String(nextRow))
+                  setOffset(Math.floor((nextRow - 1) / 48))
                 }}
               >
                 {tr('남은 단 {0}개', missing)} →
@@ -338,22 +385,55 @@ export function RowLinks({
               </div>
             )}
           </div>
-          <div className="linkRows">
+          <div className="linkRows" role="group" aria-label={tr('단 연결')}>
             {Array.from({ length: Math.min(48, size - page * 48) }, (_, i) => {
               const n = page * 48 + i + 1
+              const key = areas[n - 1]?.join(',')
+              const group = key ? groups.get(key) : undefined
               return (
                 <button
                   key={n}
-                  className={areas[n - 1] ? 'mapped' : ''}
+                  className={group ? 'mapped' : target === undefined && nextRow === n ? 'suggestedRow' : ''}
+                  data-tone={group?.tone}
+                  data-large={n >= 1000 ? '' : undefined}
+                  aria-description={group ? groupName(group.rows) : undefined}
                   aria-pressed={chosen.has(n)}
                   aria-label={tr('{0}단', n)}
-                  onClick={() => select(n)}
+                  onClick={() => toggle(n)}
                 >
                   {n}
+                  {chosen.has(n) && <Check aria-hidden="true" />}
                 </button>
               )
             })}
           </div>
+          <div className="linkActions">
+            <button className="soft" disabled={!size} onClick={() => parity(true)}>
+              {tr('홀수 단')}
+            </button>
+            <button className="soft" disabled={size < 2} onClick={() => parity(false)}>
+              {tr('짝수 단')}
+            </button>
+            <button className="soft" disabled={!size} onClick={() => setTarget('1-' + size)}>
+              {tr('모든 단')}
+            </button>
+            <button className="soft" disabled={!input} onClick={() => setTarget('')}>
+              {tr('선택 해제')}
+            </button>
+          </div>
+          <label className="linkInput">
+            {tr('연결할 단')}
+            <input
+              value={input}
+              placeholder={complete ? tr('선택 사항') : '1, 5 / 2-4'}
+              aria-invalid={invalid}
+              onFocus={(e) => e.target.select()}
+              onChange={(e) => setTarget(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.currentTarget.blur()
+              }}
+            />
+          </label>
           {partner && (
             <label className="linkPartner">
               <input
@@ -375,16 +455,19 @@ export function RowLinks({
           <button onClick={cancel}>{tr('취소')}</button>
           <button
             className="primary"
-            disabled={!complete || !selected.length}
+            disabled={!valid || !complete || invalid}
             onClick={() =>
-              apply({
-                rows: primary.slice(0, size) as Box[],
-                last: r.links?.last && r.links.last < size ? r.links.last : undefined,
-                partner:
-                  paired && partner
-                    ? { page: partner.page, rect: partner.rect, rows: secondary.slice(0, size) as Box[] }
-                    : undefined,
-              })
+              apply(
+                {
+                  rows: primary.slice(0, size) as Box[],
+                  last,
+                  partner:
+                    paired && partner
+                      ? { page: partner.page, rect: partner.rect, rows: secondary.slice(0, size) as Box[] }
+                      : undefined,
+                },
+                times,
+              )
             }
           >
             {tr('연결 적용')}

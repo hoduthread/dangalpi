@@ -58,14 +58,26 @@ export const messages: Record<string, readonly [string, string, string, string]>
     '请输入 1 到 99999 之间的整数。',
     'Escribe un número entero del 1 al 99999.',
   ],
-  '글 도안의 단 연결에서 한 번에 뜰 단수를 입력하세요. 1단과 5단이 같다면 1, 5를 적고 두 단이 함께 쓸 지시문을 드래그하세요. 세로로 그으면 전체 폭을, 사각형으로 그리면 원하는 부분만 선택해요.':
+  '단 연결에서 한 무늬의 단수와 반복 횟수를 정하세요. 1단과 5단이 같다면 1과 5를 누르고 원문의 같은 지시문을 한 번 누르세요. 여러 줄은 세로로 드래그하고, 두 열 중 한쪽만 필요하면 사각형으로 그리세요.':
     [
-      'In Link rows for written patterns, enter the rows per repeat. If rows 1 and 5 share instructions, enter 1, 5 and drag over the text. Drag vertically for the full width or draw a rectangle to select part of it.',
-      '文章パターンの「段を対応付ける」で1回分の段数を入力します。1段目と5段目が同じなら、1, 5 と入力して共通の説明をドラッグします。縦になぞると全幅、長方形で囲むとその範囲だけを選べます。',
-      '在文字图解的“关联行”中输入每组行数。若第 1 行与第 5 行相同，输入 1, 5 后拖选共用的说明。竖直拖动可选取整行，画矩形则只选取框内部分。',
-      'En Vincular vueltas, indica las vueltas por repetición. Si las vueltas 1 y 5 son iguales, escribe 1, 5 y arrastra sobre el texto común. Arrastra en vertical para seleccionar todo el ancho o dibuja un rectángulo para seleccionar una parte.',
+      'Set the rows per repeat and the repeat count in Link rows. If rows 1 and 5 share instructions, tap 1 and 5, then tap the text once. Drag vertically across multiple lines or draw a rectangle for one column.',
+      '段の対応付けで、1模様の段数と繰り返し回数を設定します。1段目と5段目が同じなら、1と5を選び、共通の説明を1回タップします。複数行は縦に、1列だけなら四角くドラッグします。',
+      '在关联行中设置每组的行数和重复次数。如果第 1 行和第 5 行说明相同，依次点选 1 和 5，再点一次原文。上下拖动可选多行，框选可只选一栏。',
+      'En Vincular vueltas, indica las vueltas por repetición y el número de repeticiones. Si las vueltas 1 y 5 son iguales, toca 1 y 5 y luego toca el texto una vez. Arrastra en vertical para varias líneas o traza un rectángulo para una columna.',
     ],
   '단 연결': ['Link rows', '段を対応付ける', '关联行', 'Vincular vueltas'],
+  '줄을 찾지 못했어요. 지시문 위를 드래그해 주세요.': [
+    'No line found. Drag over the instructions.',
+    '行を検出できませんでした。説明文をドラッグしてください。',
+    '未找到文字行。请拖选说明。',
+    'No se encontró la línea. Arrastra sobre el texto.',
+  ],
+  '다른 창의 남은 단도 연결해 주세요.': [
+    'Link the remaining rows in the other panel.',
+    'もう一方の画面でも残りの段を設定してください。',
+    '请在另一侧关联剩余的行。',
+    'Vincula las vueltas restantes en el otro panel.',
+  ],
   '단 연결 수정': ['Edit row links', '段の対応を編集', '编辑关联行', 'Editar vínculos'],
   '여러 줄을 묶거나 같은 지시를 다시 뜰 때': [
     'Group lines or reuse an instruction',
@@ -78,17 +90,30 @@ export const messages: Record<string, readonly [string, string, string, string]>
   '홀수 단': ['Odd rows', '奇数段', '奇数行', 'Impares'],
   '짝수 단': ['Even rows', '偶数段', '偶数行', 'Pares'],
   '모든 단': ['All rows', 'すべての段', '所有行', 'Todas'],
-  '반복 안의 번호를 1, 5 또는 2-4처럼 입력한 뒤 원문을 드래그하세요.': [
-    'Enter rows within the repeat (1, 5 or 2-4), then drag over the instructions.',
-    '繰り返し内の段番号（1, 5 や 2-4）を入力し、説明文をドラッグしてください。',
-    '输入一组内的行号（如 1, 5 或 2-4），再拖选原文。',
-    'Indica las vueltas de la repetición (1, 5 o 2-4) y arrastra sobre el texto.',
+  '같은 지시를 쓰는 단 번호를 모두 누른 뒤 원문을 누르세요.': [
+    'Select all rows that share an instruction, then tap the text.',
+    '同じ説明を使う段をすべて選び、原文をタップしてください。',
+    '选中共用同一说明的所有行号，再点原文。',
+    'Selecciona las vueltas con la misma instrucción y toca el texto.',
   ],
-  '여러 줄은 한 번에 드래그하세요. 한 줄은 눌러도 돼요.': [
-    'Drag across multiple lines or tap one line.',
-    '複数行はまとめてドラッグ、1行ならタップでも選べます。',
-    '拖选多行或轻点一行。',
-    'Arrastra para agrupar líneas o toca una sola.',
+  '{0} · 원문을 누르거나 여러 줄을 드래그하세요.': [
+    '{0} · Tap one line or drag across several.',
+    '{0} · 1行はタップ、複数行はドラッグします。',
+    '{0} · 轻点一行或拖选多行。',
+    '{0} · Toca una línea o arrastra sobre varias.',
+  ],
+  '선택한 단 {0}개': ['{0} rows selected', '{0}段を選択中', '已选 {0} 行', '{0} vueltas seleccionadas'],
+  '단 번호를 확인하세요.': [
+    'Check the row numbers.',
+    '段番号を確認してください。',
+    '请检查行号。',
+    'Revisa los números de vuelta.',
+  ],
+  '연결이 끝났어요. 수정할 단을 누르거나 연결을 적용하세요.': [
+    'All linked. Select rows to edit, or apply the links.',
+    '設定が完了しました。段を選び直すか、対応を適用してください。',
+    '关联完毕。可选行修改，或应用关联。',
+    'Todo vinculado. Elige vueltas para editar o aplica los vínculos.',
   ],
   '다른 무늬도 함께 보려면 먼저 작업 관리에서 참고 고정을 해 주세요.': [
     'To follow a second motif, first pin a reference in Project tools.',

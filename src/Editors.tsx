@@ -1,7 +1,7 @@
 import { ChartOptions } from './ChartTools'
 import { RowLinks } from './RowLinks'
 import { tr } from './i18n.ts'
-import { ArrowRight, ChevronDown, Minus, Plus, Scan, Trash2, X } from 'lucide-react'
+import { ArrowRight, ChevronDown, Plus, Scan, Trash2, X } from 'lucide-react'
 import { useRef, useState, useEffect } from 'react'
 import {
   band,
@@ -25,7 +25,7 @@ import {
   type Region,
   type Book,
 } from './model'
-import { Icon, Modal, NumberField } from './ui'
+import { Icon, Modal, NumberField, Stepper } from './ui'
 
 function Preview({ src, r }: { src: string; r: Region }) {
   const count = [1, 3].includes(r.mode) ? 1 : r.rows
@@ -50,34 +50,6 @@ function Preview({ src, r }: { src: string; r: Region }) {
             )
           })}
       </div>
-    </div>
-  )
-}
-function Stepper({ label, value, change }: { label: string; value: number; change: (n: number) => void }) {
-  return (
-    <div className="repeatStepper">
-      <Icon
-        label={label + ' ' + tr('줄이기')}
-        icon={Minus}
-        disabled={value <= 1}
-        onClick={() => change(value - 1)}
-      />
-      <input
-        aria-label={label}
-        type="number"
-        inputMode="numeric"
-        min={1}
-        max={99999}
-        value={value || ''}
-        onFocus={(e) => e.target.select()}
-        onChange={(e) => change(+e.target.value)}
-      />
-      <Icon
-        label={label + ' ' + tr('늘리기')}
-        icon={Plus}
-        disabled={value >= 99999}
-        onClick={() => change(Math.max(1, value + 1))}
-      />
     </div>
   )
 }
@@ -536,13 +508,13 @@ export function RegionEditor({
         book={book}
         r={r}
         cancel={() => connect(false)}
-        apply={(links) => {
+        apply={(links, times) => {
           change({
+            ...setRepeats(r, times, simple && everyRow(r)),
             links,
             rows: links.rows.length,
             bands: [],
             cursor: 0,
-            ...(simple && everyRow(r) ? { counters: [{ ...r.counters[0], times: 0 }] } : {}),
           })
           connect(false)
         }}

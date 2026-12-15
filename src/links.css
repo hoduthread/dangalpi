@@ -76,6 +76,75 @@
   outline: 2px solid var(--accent);
   z-index: 1;
 }
+.linkTotal {
+  padding: 4px 9px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  border-radius: 8px;
+  background: var(--mint);
+  color: #315d48;
+}
+.linkCounts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16px minmax(0, 1fr);
+  align-items: end;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.linkCounts > span {
+  line-height: 42px;
+  text-align: center;
+  font-size: 18px;
+  color: var(--muted);
+}
+.linkCounts .repeatStepper {
+  margin-top: 5px;
+  border: 1px solid var(--edge);
+  border-radius: 11px;
+  padding: 2px;
+  gap: 0;
+}
+.linkCounts .repeatStepper .ico {
+  width: clamp(31px, 3vw, 38px);
+  height: 36px;
+  border-radius: 8px;
+}
+.linkEditor .linkCounts .repeatStepper input {
+  min-height: 36px;
+  flex: 1;
+  font-size: 17px;
+}
+.linkEditor .linkInput {
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  color: var(--muted);
+  font-size: 13px;
+  gap: 12px;
+}
+.linkEditor .linkInput input {
+  flex: 1;
+  min-height: 36px;
+  padding: 6px 10px;
+}
+.linkInput [aria-invalid='true'] {
+  border-color: var(--accent);
+}
+.linkStatus {
+  font-size: 13px;
+  min-height: 28px;
+}
+.linkStatus .link {
+  font-size: inherit;
+  padding: 4px 0;
+}
+.linkStatus b {
+  color: var(--green);
+}
+.linkStatus .row button {
+  padding: 6px;
+}
 .linkRows {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
@@ -86,33 +155,82 @@
   gap: 6px;
 }
 .linkActions button.soft {
-  padding: 6px;
+  padding: 4px;
   flex: 1;
-  font-size: 13px;
+  font-size: 12px;
+  min-height: 36px;
+  overflow-wrap: anywhere;
 }
 .linkRows button {
-  font-size: 14px;
-  min-height: 38px;
+  position: relative;
+  font-size: 16px;
+  font-weight: 680;
+  min-height: 44px;
   border-radius: 9px;
   border: 1px dashed #c9c6bf;
   font-variant-numeric: tabular-nums;
 }
-.linkRows .mapped {
-  background: var(--mint);
-  color: var(--green);
-  border: 1px solid #acc8b4;
+.linkRows button[data-large] {
+  font-size: 12px;
 }
-.linkRows [aria-pressed='true'],
+.linkRows button[data-large] svg {
+  top: 1px;
+  height: 10px;
+}
+.linkRows button svg {
+  width: 12px;
+  height: 12px;
+  stroke-width: 3;
+  position: absolute;
+  top: 2px;
+  right: 2px;
+}
+.linkRows .suggestedRow {
+  border-color: var(--green);
+  color: var(--green);
+  background: #f6faf7;
+}
+[data-tone='0'] {
+  --link-color: #35825d;
+}
+[data-tone='1'] {
+  --link-color: #ce6426;
+}
+[data-tone='2'] {
+  --link-color: #4275b7;
+}
+[data-tone='3'] {
+  --link-color: #945eb5;
+}
+[data-tone='4'] {
+  --link-color: #b6486a;
+}
+[data-tone='5'] {
+  --link-color: #8f7a24;
+}
+.linkPaper i[data-tone]:not(.chosen) {
+  background: color-mix(in srgb, var(--link-color) 16%, transparent);
+  outline-color: var(--link-color);
+}
+.linkRows .mapped {
+  background: color-mix(in srgb, var(--link-color) 14%, white);
+  color: color-mix(in srgb, var(--link-color) 70%, black);
+  border: 1px solid color-mix(in srgb, var(--link-color) 50%, white);
+  box-shadow: inset 0 -3px var(--link-color);
+}
 .linkCanvas [aria-pressed='true'] {
   color: var(--accent);
   background: var(--pale);
   border: 2px solid var(--accent);
 }
 .linkEditor .linkRows button[aria-pressed='false']:hover {
-  background: var(--tint);
+  border-color: var(--green);
 }
 .linkEditor .linkRows button[aria-pressed='true'] {
-  background: var(--pale);
+  color: white;
+  background: #315d48;
+  border: 1px solid #315d48;
+  box-shadow: none;
 }
 .linkEditor .linkPartner {
   display: flex;
