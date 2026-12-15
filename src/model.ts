@@ -432,6 +432,20 @@ export const phase = (p: Piece) =>
         : p.finished
           ? 'done'
           : 'finish'
+// Count rows across the pattern, independent of printed row numbers and work logs.
+export function rowProgress(b: Book) {
+  const p = b.pieces[b.active]
+  if (p) {
+    const done = b.pieces.reduce((sum, piece) => sum + piece.completed_rows, 0)
+    const goal = b.pieces.reduce((sum, piece) => sum + total(piece), 0)
+    return { done, goal, row: phase(p) === 'row' ? done + 1 : null }
+  }
+  const done = b.regions.reduce((sum, r) => sum + r.done, 0)
+  const goal = b.regions.some((r, i) => i >= b.index && openEnd(r))
+    ? null
+    : b.regions.reduce((sum, r) => sum + (openEnd(r) ? r.done : limit(r)), 0)
+  return { done, goal, row: current(b) ? done + 1 : null }
+}
 export function movePiece(p: Piece, forward: boolean) {
   const now = phase(p)
   if (forward) {

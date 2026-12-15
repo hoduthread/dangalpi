@@ -29,6 +29,7 @@ import {
   modes,
   openEnd,
   phase,
+  rowProgress,
   status,
   step,
   total,
@@ -204,6 +205,9 @@ export function Progress(props: Props) {
   const done = p ? p.completed_rows : r?.done || 0
   const max = p ? total(p) : r && !openEnd(r) ? limit(r) : 0
   const n = p ? (state === 'row' ? done + 1 : done) : r ? r.first + r.done : 0
+  const overall = rowProgress(b)
+  const section = state === 'row' ? p.sections.find((s) => s.from <= n && n <= s.to) : null
+  const offset = r && r.first !== 1
   const info = r ? status(r) : null
   const taskNames = info?.due
     .map((t) => t.label + (t.delta ? ' ' + (t.delta > 0 ? '+' : '') + t.delta + '코' : ''))
@@ -244,7 +248,7 @@ export function Progress(props: Props) {
                 onClick={p || complete ? () => open({ name: 'manage' }) : go}
                 title={p ? '부위 선택' : complete ? '구간 목록' : '현재 단으로 이동'}
               >
-                {complete ? '모두 완료' : p ? p.name : r?.title}
+                {p ? p.name : complete ? '모두 완료' : r?.title}
                 {p ? <ChevronDown size={17} /> : r && <Target size={16} />}
               </button>
               {side && !complete && <em className="tinySide">{side.split(' ')[0]}</em>}
@@ -276,15 +280,18 @@ export function Progress(props: Props) {
                   <strong className="end">완성!</strong>
                 ) : (
                   <>
-                    <button
-                      aria-label="현재 단 설정"
-                      disabled={locked || !r}
-                      onClick={() => open({ name: 'jump' })}
-                    >
-                      {n}
-                    </button>
-                    <b>단</b>
-                    {!!max && <span>/ {r ? r.first + max - 1 : max}단</span>}
+                    <div className="rowNumber">
+                      <small>{p ? '부위' : offset ? '도안' : '구간'}</small>
+                      <button
+                        aria-label="현재 단 설정"
+                        disabled={locked || !r}
+                        onClick={() => open({ name: 'jump' })}
+                      >
+                        {n}
+                      </button>
+                      <b>단</b>
+                    </div>
+                    {!!max && !offset && <span>/ {max}단</span>}
                   </>
                 )}
               </div>
@@ -300,22 +307,50 @@ export function Progress(props: Props) {
                 <span style={{ width: (done / max) * 100 + '%' }} />
               </div>
             )}
-            {!complete && (
-              <div className="spread fine">
-                <span>{r && done ? n - 1 + '단까지 완료' : done + '단 완료'}</span>
-                {r && r.times > 1 ? (
+            <div className="rowDetails">
+              {!complete && (
+                <div className={'spread fine' + (offset || section ? ' hasLocalRow' : '')}>
                   <span>
-                    {r.mode === 5
-                      ? '반복 ' + (Math.floor(done / r.rows) + 1) + ' / ' + r.times + '회'
-                      : (done % r.rows) + 1 + ' / ' + r.rows + '줄'}
+                    {offset ? (
+                      <>
+                        구간 {done + 1}
+                        {max > 0 && ' / ' + max}단
+                      </>
+                    ) : section ? (
+                      <>
+                        구간 {n - section.from + 1} / {section.to - section.from + 1}단
+                      </>
+                    ) : (
+                      done + '단 완료'
+                    )}
                   </span>
-                ) : max > 0 ? (
-                  <span>{Math.round((done * 100) / max)}%</span>
+                  {r && r.times > 1 ? (
+                    <span>
+                      {r.mode === 5
+                        ? '반복 ' + (Math.floor(done / r.rows) + 1) + ' / ' + r.times + '회'
+                        : (done % r.rows) + 1 + ' / ' + r.rows + '줄'}
+                    </span>
+                  ) : max > 0 ? (
+                    <span>{Math.round((done * 100) / max)}%</span>
+                  ) : (
+                    <span>직접 종료</span>
+                  )}
+                </div>
+              )}
+              <div className="spread rowSummary">
+                {overall.row !== null ? (
+                  <span>
+                    전체 <b>{overall.row}단</b>
+                    {overall.goal !== null && ' / ' + overall.goal + '단'}
+                  </span>
                 ) : (
-                  <span>직접 종료</span>
+                  <span>
+                    전체 <b>{overall.goal}단</b>
+                  </span>
                 )}
+                <span>누적 {overall.done}단 완료</span>
               </div>
-            )}
+            </div>
             <div className="actions">
               <Icon
                 icon={RotateCcw}

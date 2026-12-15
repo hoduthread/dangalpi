@@ -36,6 +36,7 @@ import {
   openEnd,
   region,
   removeBookmark,
+  rowProgress,
   step,
   stitchesAfterStep,
   type Book,
@@ -485,10 +486,7 @@ function App({ initial }: { initial: Book }) {
                   <small>
                     {format[v.kind]} ·{' '}
                     {v.kind === 'text' ? v.pieces[v.active].name : v.page + 1 + ' / ' + v.pages + '쪽'} ·{' '}
-                    {v.kind === 'text'
-                      ? v.pieces[v.active].completed_rows
-                      : v.regions.reduce((n, t) => n + t.done, 0)}
-                    단 완료
+                    누적 {rowProgress(v).done}단 완료
                   </small>
                 </span>
                 {v.id === b.id ? <Check /> : <ChevronRight />}

@@ -739,11 +739,17 @@ main.panelLeft :is(.progressPane, .regionEditor) {
 }
 .numeric {
   display: flex;
+  flex-wrap: wrap;
   gap: 5px;
   align-items: baseline;
   font-weight: 650;
   line-height: 1;
   font-variant-numeric: tabular-nums;
+}
+.rowNumber {
+  display: flex;
+  align-items: baseline;
+  gap: inherit;
 }
 .numeric button,
 .end {
@@ -759,7 +765,14 @@ main.panelLeft :is(.progressPane, .regionEditor) {
 .numeric b {
   font-size: 24px;
 }
+.numeric small {
+  font-size: 14px;
+  color: #68695e;
+  margin-right: 3px;
+  flex: none;
+}
 .numeric span {
+  white-space: nowrap;
   color: #89897f;
   font-weight: 500;
   font-size: 17px;
@@ -799,9 +812,23 @@ em {
   transition: width 0.25s ease;
 }
 .fine {
-  margin: 9px 0 19px;
+  margin: 8px 0 11px;
   font-size: 13px;
   color: #787971;
+}
+.rowSummary {
+  line-height: 20px;
+  border-top: 1px solid var(--edge);
+  padding-top: 11px;
+  color: #68695e;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.rowSummary b {
+  font-size: 16px;
+  color: var(--green);
 }
 .alerts {
   flex-direction: column;
@@ -1766,8 +1793,25 @@ footer .primary {
     grid-row: 2/5;
     margin: 0;
   }
-  .fine {
+  .meter .rowDetails {
+    grid-column: 1/-1;
+    grid-row: 5;
+  }
+  .meter:has(> .sectionBar) .rowDetails {
+    grid-row: 6;
+  }
+  .fine:not(.hasLocalRow) {
     display: none;
+  }
+  .fine,
+  .rowSummary {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    font-size: 12px;
+  }
+  .rowSummary b {
+    font-size: 14px;
   }
   .meter:has(> .manageButton):not(:has(.first)) {
     grid-template-rows: minmax(34px, auto) auto auto auto;
@@ -1993,6 +2037,9 @@ footer .primary {
   .numeric {
     gap: 2px;
   }
+  .numeric small {
+    font-size: 12px;
+  }
   .numeric button {
     font-size: 33px;
   }
@@ -2043,6 +2090,14 @@ footer .primary {
     bottom: 140px;
   }
 }
+@media (max-width: 440px) {
+  .tinySide {
+    display: inline;
+  }
+  .sideLabel {
+    display: none;
+  }
+}
 @media (max-width: 370px) {
   .bookName svg {
     display: none;
@@ -2053,12 +2108,6 @@ footer .primary {
   .readerBar .ico,
   .focusBtn {
     width: 26px;
-  }
-  .tinySide {
-    display: inline;
-  }
-  .sideLabel {
-    display: none;
   }
   .meter {
     padding-left: 10px;

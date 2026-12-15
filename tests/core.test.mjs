@@ -4,6 +4,7 @@ import {
   makeBook,
   region,
   move,
+  rowProgress,
   line,
   band,
   readingBand,
@@ -225,6 +226,42 @@ test('linked counts do not reset with chart repeat', () => {
   assert.equal(validateRegion(r), '')
   r.initial = 2
   assert.ok(validateRegion(r))
+})
+test('progress counts repetitions, not the printed offset, and waits for open sections to close', () => {
+  const b = makeBook('steps', 'A', 'pdf')
+  const chart = region(0, [0, 0, 1, 1], 'chart', 4, 2)
+  chart.first = 11
+  chart.done = 7
+  const length = region(0, [0, 0, 1, 1], 'body', 1, 3)
+  b.regions = [chart, length, region(0, [0, 0, 1, 1], 'neck', 1)]
+  assert.deepEqual(rowProgress(b), { done: 7, row: 8, goal: null })
+  move(b, 1)
+  move(b, 1)
+  move(b, 1)
+  assert.deepEqual(rowProgress(b), { done: 10, row: 11, goal: null })
+  move(b, 0)
+  assert.deepEqual(rowProgress(b), { done: 10, row: 11, goal: 11 })
+  move(b, 1)
+  assert.deepEqual(rowProgress(b), { done: 11, row: null, goal: 11 })
+  move(b, -1)
+  move(b, -1)
+  assert.deepEqual(rowProgress(b), { done: 10, row: 11, goal: null })
+})
+test('text progress combines pieces and excludes setup, manual instructions and finishing', () => {
+  const b = makeBook('text', 'A', 'text')
+  const p = parsePiece('1단 겉뜨기\n확인', '소매')
+  const body = parsePiece(sampleText, '몸판')
+  body.setup_done = true
+  body.completed_rows = 12
+  b.pieces = [p, body]
+  assert.deepEqual(rowProgress(b), { done: 12, row: null, goal: 51 })
+  movePiece(p, true)
+  assert.deepEqual(rowProgress(b), { done: 12, row: 13, goal: 51 })
+  for (const next of ['manual', 'finish', 'done']) {
+    movePiece(p, true)
+    assert.equal(phase(p), next)
+    assert.deepEqual(rowProgress(b), { done: 13, row: null, goal: 51 })
+  }
 })
 test('Korean import, unknown work, measurement rollback', () => {
   const p = parsePiece(sampleText + '\n손으로 위치를 확인한다', '몸판')
