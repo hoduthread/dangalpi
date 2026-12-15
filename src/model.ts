@@ -1,5 +1,6 @@
 import { validAcross, setChartRow, undoChartRow, type Across } from './chart.ts'
 import { tr } from './i18n.ts'
+import { positive, type Gauge } from './gauge.ts'
 import { inPassage, validLinks, type Links } from './links.ts'
 import {
   hasPartial,
@@ -24,6 +25,9 @@ export type Region = {
   rect: Box
   mode: number
   targetCm?: number
+  startCm?: number
+  // Inherit the work's swatch by default. null explicitly turns estimates off.
+  rowGauge?: number | null
   rows: number
   first: number
   times: number
@@ -67,6 +71,7 @@ export type IndependentCounter = {
 export const projectStates = ['knitting', 'paused', 'finished'] as const
 export type ProjectState = (typeof projectStates)[number]
 export type Book = {
+  gauge?: Gauge
   sizeChoice?: import('./patternSize.ts').SizeChoice
   projectState?: ProjectState
   favorite?: boolean
@@ -403,6 +408,12 @@ export function validateRegion(r: Region, completed = false) {
   if (!validLinks(r)) return tr('연결한 단과 마지막 반복 단수를 확인하세요.')
   if (r.targetCm !== undefined && (!Number.isFinite(r.targetCm) || r.targetCm <= 0))
     return tr('목표 길이는 0보다 큰 숫자로 입력하거나 비워 두세요.')
+  if (r.rowGauge != null && !positive(r.rowGauge)) return tr('10cm당 단수는 0보다 큰 숫자로 입력하세요.')
+  if (
+    r.startCm !== undefined &&
+    (!Number.isFinite(r.startCm) || r.startCm < 0 || (r.targetCm !== undefined && r.startCm >= r.targetCm))
+  )
+    return tr('시작 길이는 0 이상, 목표 길이보다 작게 입력하세요.')
   if (
     ![r.rows, r.times, r.first].every((n) => Number.isInteger(n) && n >= 1 && n <= 99999) ||
     limit(r) > 999999

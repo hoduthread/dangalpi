@@ -1,4 +1,5 @@
 import { ChartArrow, AcrossControls } from './ChartTools'
+import { LengthProgress } from './GaugeControls'
 import { tr, logLabel, language } from './i18n.ts'
 import {
   ArrowUp,
@@ -493,6 +494,7 @@ export function Progress(props: Props) {
             )}
             {r && openEnd(r) && (
               <div className="row manualTools" inert={locked}>
+                {r.mode === 3 && <LengthProgress r={r} gauge={b.gauge} />}
                 {r.mode === 4 && (
                   <>
                     <Icon

@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs'
 import { preview } from 'vite'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
-const origin = 'http://127.0.0.1:4176/'
 
 // Simulate deploying new builds without mutating the dist/ used by other tests.
 async function releases() {
@@ -13,7 +12,7 @@ async function releases() {
   const sw = readFileSync('dist/sw.js', 'utf8')
   const server = await preview({
     configFile: false,
-    preview: { host: '127.0.0.1', port: 4176, strictPort: true },
+    preview: { host: '127.0.0.1', port: 0, strictPort: true },
     plugins: [
       {
         name: 'releases',
@@ -38,6 +37,7 @@ async function releases() {
     ],
   })
   return {
+    origin: server.resolvedUrls!.local[0],
     publish: (next = 2) => {
       version = next
     },
@@ -45,7 +45,7 @@ async function releases() {
   }
 }
 
-async function start(p: Page) {
+async function start(p: Page, origin: string) {
   await openWorkspace(p, origin)
   await p.locator('.page canvas').waitFor()
   await p.waitForFunction(() => !!navigator.serviceWorker.controller)
@@ -58,7 +58,7 @@ test('an incomplete download leaves the old offline version intact and can be re
 }) => {
   const server = await releases()
   try {
-    await start(p)
+    await start(p, server.origin)
     server.publish(-1)
     await button(p, '설정 및 백업').click()
     await button(p, '업데이트 확인').click()
@@ -84,7 +84,7 @@ test('defer, keep knitting and update on request with the saved pattern availabl
 }) => {
   const server = await releases()
   try {
-    await start(p)
+    await start(p, server.origin)
     await button(p, '설정 및 백업').click()
     await button(p, '업데이트 확인').click()
     await expect(p.getByText('최신 버전이에요.')).toBeVisible()
@@ -130,9 +130,9 @@ test('manual check finds the new build, other tabs keep their drafts until they 
 }) => {
   const server = await releases()
   try {
-    await start(p)
+    await start(p, server.origin)
     const other = await context.newPage()
-    await start(other)
+    await start(other, server.origin)
     await other.locator('.bookName').click()
     await other
       .locator('dialog button')

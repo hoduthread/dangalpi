@@ -1,6 +1,7 @@
 import { tr, language } from './i18n.ts'
 import { validBox } from './links.ts'
 import { validPlaces } from './places.ts'
+import { validGauge } from './gauge.ts'
 import { validSize } from './patternSize.ts'
 import { validStickies } from './stickies.ts'
 import { openDB, type DBSchema } from 'idb'
@@ -256,6 +257,7 @@ export function checkBook(b: Book) {
   }
   if (
     !['pdf', 'image', 'demo', 'text'].includes(b.kind) ||
+    (b.gauge !== undefined && !validGauge(b.gauge)) ||
     (b.sizeChoice !== undefined && !validSize(b.sizeChoice)) ||
     (b.projectState !== undefined && !projectStates.includes(b.projectState)) ||
     (b.favorite !== undefined && typeof b.favorite !== 'boolean') ||

@@ -1,4 +1,6 @@
 import { ChartOptions } from './ChartTools'
+import { LengthFields } from './GaugeControls'
+import { decimal } from './gauge'
 import { RowLinks } from './RowLinks'
 import { OrderPreview, RepeatPicker, RepeatToggle } from './RepeatControls'
 import { hasPartial, repeatPlan, validRepeat } from './repeats'
@@ -472,6 +474,10 @@ export function RegionEditor({
   const [remove, ask] = useState(false)
   const [advanced, showAdvanced] = useState(tasks || initial.mode === 4)
   const [length, setLength] = useState(initial.targetCm?.toString() ?? '')
+  const [startCm, setStartCm] = useState(initial.startCm?.toString() ?? '')
+  const [rowText, setRowText] = useState<string | undefined>(
+    initial.rowGauge === null ? '' : initial.rowGauge?.toString(),
+  )
   // Keep each choice's layout while trying different goals in the same editor.
   const layouts = useRef(
     new Map<
@@ -504,7 +510,6 @@ export function RegionEditor({
   const simple = !advanced && !tasks && goal !== 4
   const shaping = simple && stitchIndex !== null ? r.counters[stitchIndex] : undefined
   const otherTasks = r.counters.length - Number(!!shaping)
-  const cm = length.trim().replace(',', '.')
   const across = r.mode === 5 ? r.across : undefined
   const gridChanged =
     across?.stitches !== initial.across?.stitches || across?.repeats !== initial.across?.repeats
@@ -513,7 +518,12 @@ export function RegionEditor({
     across,
     reverseChart: r.mode === 5 ? r.reverseChart : undefined,
     cursor: r.mode === 5 ? (gridChanged || initial.mode !== 5 ? 0 : initial.cursor) : r.cursor,
-    targetCm: r.mode === 3 && cm ? (/^(?:\d+\.?\d*|\.\d+)$/.test(cm) ? Number(cm) : NaN) : undefined,
+    targetCm: r.mode === 3 ? decimal(length) : undefined,
+    startCm: r.mode === 3 ? decimal(startCm) : undefined,
+    rowGauge:
+      r.mode === 3 && rowText !== undefined
+        ? (decimal(rowText) ?? (book.gauge?.rows ? null : undefined))
+        : undefined,
   }
   const issue =
     shaping && !shaping.delta ? tr('한 번에 바뀌는 코 수를 입력하세요.') : validateRegion(draft, completed)
@@ -697,6 +707,14 @@ export function RegionEditor({
                   </label>
                   <FirstFace r={r} change={change} />
                 </div>
+                <LengthFields
+                  gauge={book.gauge}
+                  r={draft}
+                  rowText={rowText}
+                  setRowText={setRowText}
+                  start={startCm}
+                  setStart={setStartCm}
+                />
                 <p className="info">
                   {tr('원하는 길이까지 단을 세고, 직접 길이를 잰 뒤')} <b>{tr('구간 종료')}</b>
                   {tr('를 누르세요.')}

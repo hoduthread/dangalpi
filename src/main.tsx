@@ -24,6 +24,7 @@ import {
   Pencil,
   PlayCircle,
   RefreshCw,
+  Ruler,
   Settings,
   Plus,
   Text,
@@ -33,6 +34,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { RegionEditor, TextEditor } from './Editors'
+import { GaugeDialog } from './GaugeControls'
 import { PatternSizeDialog, SizeLabel } from './PatternSizeDialog'
 import { FontPicker } from './FontPicker'
 import { fontLabel, getFont, fontStyle } from './fonts'
@@ -786,6 +788,19 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             }}
           />
         )
+      case 'gauge':
+        return (
+          <GaugeDialog
+            initial={b.gauge}
+            close={close}
+            save={(gauge) => {
+              edit((v) => {
+                v.gauge = gauge
+              })
+              close()
+            }}
+          />
+        )
       case 'pattern':
         return popup(
           tr('도안 관리'),
@@ -801,6 +816,11 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
                 <ChevronRight />
               </button>
             )}
+            <button className="menuItem" onClick={() => open({ name: 'gauge' })}>
+              <Ruler />
+              {tr('게이지 계산기')}
+              <ChevronRight />
+            </button>
             {p &&
               b.pieces.map((part, i) => (
                 <button
@@ -1155,6 +1175,11 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             <p>
               {tr(
                 '단수 지정은 같은 영역을 보면서 정해진 단수만큼 뜹니다. 길이 도달은 목표 길이를 선택해서 적고, 직접 잰 뒤 구간 종료를 누르세요. 평면뜨기라면 첫 단의 면을 지정하면 겉면과 안면이 번갈아 표시됩니다.',
+              )}
+            </p>
+            <p>
+              {tr(
+                '도안 이름 → 게이지 계산기에서 작품의 게이지를 저장하세요. 길이 도달 구간에 10cm당 단수를 직접 적어도 돼요. 밑단부터 30cm가 목표이고 이미 12cm를 떴다면 시작 길이에 12를 적으세요. 남은 18cm를 기준으로 계산해요.',
               )}
             </p>
             <p>

@@ -1,0 +1,114 @@
+.gaugeForm,
+.gaugeSection {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.gaugeForm .gaugeSection + .gaugeSection {
+  border-top: 1px solid var(--edge);
+  margin-top: 4px;
+  padding-top: 16px;
+}
+.gaugeSection .link {
+  font-size: 13px;
+  align-self: flex-start;
+  text-align: left;
+}
+.gaugeForm small,
+.gaugeSection small {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.gaugeForm input,
+.gaugeResult,
+.gaugeProgress {
+  font-variant-numeric: tabular-nums;
+}
+.gaugeResult {
+  display: flex;
+  align-items: center;
+  gap: 6px 10px;
+  flex-wrap: wrap;
+  background: var(--mint);
+  color: var(--green);
+  font-size: 14px;
+  padding: 12px;
+  border-radius: 12px;
+}
+.gaugeResult strong {
+  font-size: 16px;
+}
+.gaugeResult span:last-child,
+.gaugeResult span + strong {
+  margin-left: auto;
+}
+output.gaugeResult strong {
+  flex: 1;
+  text-align: center;
+}
+output.gaugeResult strong + strong {
+  border-left: 1px solid #bfd8cd;
+}
+.gaugeButtons {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+.gaugeButtons > button {
+  min-width: 84px;
+}
+.gaugeProgress {
+  min-width: 0;
+  flex: 1;
+  color: var(--green);
+  font-size: 13px;
+  margin-right: 8px;
+}
+.gaugeProgress > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 2px 8px;
+  flex-wrap: wrap;
+}
+.gaugeProgress b {
+  font-size: 14px;
+}
+.gaugeProgress span {
+  color: #636858;
+}
+.gaugeTrack {
+  margin-top: 6px;
+  height: 5px;
+  border-radius: 10px;
+  background: #e7eee8;
+  overflow: hidden;
+}
+.gaugeTrack i {
+  height: 100%;
+  background: var(--green);
+  display: block;
+  border-radius: 10px;
+}
+.gaugeProgress[data-reached] span {
+  color: #a54126;
+  font-weight: 650;
+}
+.gaugeProgress[data-reached] .gaugeTrack i {
+  background: var(--accent);
+}
+.manualTools:has(.gaugeProgress) button {
+  flex: none;
+}
+@media (max-width: 420px) {
+  .gaugeForm .gaugeSection {
+    gap: 8px;
+  }
+  .gaugeResult {
+    font-size: 13px;
+  }
+  .gaugeProgress {
+    font-size: 12px;
+  }
+}
