@@ -1252,6 +1252,43 @@ form,
 .modalHead .ico {
   margin-right: -6px;
 }
+@media (min-width: 1081px) {
+  header .openSettings {
+    width: auto;
+    padding-inline: 8px;
+    min-height: 38px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 1080px) {
+  .openSettings span {
+    display: none;
+  }
+}
+.panelPosition {
+  display: grid;
+  gap: 7px;
+  font-weight: 620;
+  font-size: 14px;
+}
+.panelPosition button {
+  flex: 1;
+  min-height: 38px;
+}
+@media (max-width: 885px) {
+  .panelPosition {
+    display: none;
+  }
+}
+.settingsHelp {
+  border-top: 1px solid var(--edge);
+  padding: 16px 0 0;
+  color: #68695e;
+  font-size: 14px;
+}
+.settingsHelp svg:last-child {
+  margin-left: auto;
+}
 .fontChoice {
   font-size: 14px;
   padding: 10px 12px;

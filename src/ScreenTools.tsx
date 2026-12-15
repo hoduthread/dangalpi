@@ -92,7 +92,7 @@ export function ScreenTools({ locked, editing, toggleLock, notice }: Props) {
   const Bulb = supported ? Lightbulb : LightbulbOff
   const Lock = locked ? LockKeyhole : LockKeyholeOpen
   return (
-    <div className="screenTools" role="group" aria-label="화면 설정">
+    <div className="screenTools" role="group" aria-label="화면 켜짐과 도안 잠금">
       <button
         className="lightSwitch"
         aria-label="화면 켜짐 유지"

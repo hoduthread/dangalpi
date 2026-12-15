@@ -11,7 +11,10 @@ import {
   FolderOpen,
   HardDrive,
   ImagePlus,
+  PanelLeft,
+  PanelRight,
   Pencil,
+  Settings,
   Plus,
   Text,
   Trash2,
@@ -72,7 +75,7 @@ import {
   type Legacy,
 } from './storage'
 import './style.css'
-import { Icon, Modal, type Dialog, type Edit } from './ui'
+import { Modal, type Dialog, type Edit } from './ui'
 const format = { pdf: 'PDF', image: '사진', text: '글 도안', demo: '예시' }
 const accept = '.pdf,.png,.jpg,.jpeg,application/pdf,image/jpeg,image/png'
 const readable = (e: unknown) => (e instanceof Error ? e.message : '다시 시도하세요.')
@@ -146,9 +149,12 @@ function App({ initial }: { initial: Book }) {
       setEditorLeft(!editorLeft)
       return
     }
-    setPanelLeft(!panelLeft)
+    changePanelSide(!panelLeft)
+  }
+  function changePanelSide(nextLeft: boolean) {
+    setPanelLeft(nextLeft)
     try {
-      savePanelLeft(!panelLeft)
+      savePanelLeft(nextLeft)
     } catch {
       notice('저장 공간을 사용할 수 없어 이번에만 배치가 바뀌어요.')
     }
@@ -521,11 +527,32 @@ function App({ initial }: { initial: Book }) {
         )
       case 'settings':
         return popup(
-          '도안 관리',
+          '화면 설정',
           <>
-            <p className="info">
-              {b.title} · {format[b.kind]}
-            </p>
+            <small>이 브라우저의 모든 도안에 적용돼요.</small>
+            <button
+              className="fontChoice spread"
+              aria-label="화면 글꼴"
+              aria-haspopup="dialog"
+              onClick={() => open({ name: 'fonts' })}
+            >
+              화면 글꼴
+              <span>
+                {getFont(font).label} <ChevronRight size={16} />
+              </span>
+            </button>
+
+            <div className="panelPosition">
+              <span>작업 패널 위치</span>
+              <div className="typeChoice" role="group" aria-label="작업 패널 위치">
+                <button aria-pressed={panelLeft} onClick={() => changePanelSide(true)}>
+                  <PanelLeft size={17} /> 왼쪽
+                </button>
+                <button aria-pressed={!panelLeft} onClick={() => changePanelSide(false)}>
+                  <PanelRight size={17} /> 오른쪽
+                </button>
+              </div>
+            </div>
             <label>
               단 완료 확인
               <select
@@ -545,18 +572,19 @@ function App({ initial }: { initial: Book }) {
                 <option value="off">확인 없이 바로 완료</option>
               </select>
             </label>
-            <button
-              className="fontChoice spread"
-              aria-label="화면 글꼴"
-              aria-haspopup="dialog"
-              onClick={() => open({ name: 'fonts' })}
-            >
-              화면 글꼴
-              <span>
-                {getFont(font).label} <ChevronRight size={16} />
-              </span>
+
+            <button className="settingsHelp" onClick={() => open({ name: 'help' })}>
+              <CircleHelp size={18} /> 단갈피 사용법 <ChevronRight size={16} />
             </button>
-            <small>이 브라우저의 모든 도안에 적용돼요. PDF와 사진 속 글자는 그대로예요.</small>
+          </>,
+        )
+      case 'pattern':
+        return popup(
+          '도안 관리',
+          <>
+            <p className="info">
+              {b.title} · {format[b.kind]}
+            </p>
             {p &&
               b.pieces.map((part, i) => (
                 <button
@@ -921,9 +949,11 @@ function App({ initial }: { initial: Book }) {
               내 도안에서 작업을 이어가거나 PDF·사진·글을 추가하세요. 사진은 햇빛 아이콘으로 대비를 높일 수
               있습니다.
             </p>
+            <h3>화면 설정</h3>
             <p>
-              도안과 작업 패널이 나란히 보일 때는 상단의 좌우 바꾸기로 위치를 바꿀 수 있어요. 선택한 배치는
-              이 브라우저의 모든 도안에 적용됩니다.
+              상단 톱니바퀴에서 화면 글꼴과 단 완료 확인 방식을 바꿀 수 있어요. 도안과 작업 패널이 나란히
+              보이면 작업 패널 위치도 고를 수 있어요. 이 설정은 같은 브라우저의 모든 도안에 적용됩니다.
+              PDF와 사진 속 글자는 그대로예요.
             </p>
             <h3>작업 관리</h3>
             <p>
@@ -995,8 +1025,7 @@ function App({ initial }: { initial: Book }) {
             <p>
               기본 설정에서는 Space를 누르면 완료할 단과 그 단을 다 떴을 때의 예상 코 수가 표시됩니다.
               바늘에 걸린 코 수와 비교하고 8초 안에 Space를 한 번 더 누르면 완료됩니다. Esc로 취소하거나
-              Backspace로 한 단 되돌리세요. 도안 이름을 눌러 단 완료 확인 방식을 바꿀 수 있어요. 필기는 Ctrl
-              + Z / Y를 사용하세요.
+              Backspace로 한 단 되돌리세요. 필기는 Ctrl + Z / Y를 사용하세요.
             </p>
             <p className="info">
               이 기기의 브라우저에 자동 저장합니다. 브라우저 데이터를 지우기 전에 백업하세요. 오프라인
@@ -1063,7 +1092,8 @@ function App({ initial }: { initial: Book }) {
             className="bookName"
             disabled={!!editing}
             aria-label="도안 관리"
-            onClick={() => open({ name: 'settings' })}
+            aria-haspopup="dialog"
+            onClick={() => open({ name: 'pattern' })}
           >
             <b>{b.title}</b>
             {b.kind === 'demo' && <small>예시</small>}
@@ -1097,7 +1127,16 @@ function App({ initial }: { initial: Book }) {
         <ScreenTools editing={!!editing} locked={locked} toggleLock={toggleLock} notice={notice} />
         {!editing && (
           <div className="headerGroup" inert={locked}>
-            <Icon label="사용법" icon={CircleHelp} size={21} onClick={() => open({ name: 'help' })} />
+            <button
+              className="ico openSettings"
+              title="화면 설정"
+              aria-label="화면 설정"
+              aria-haspopup="dialog"
+              onClick={() => open({ name: 'settings' })}
+            >
+              <Settings size={20} />
+              <span>화면 설정</span>
+            </button>
             <button className="primary add" onClick={add} aria-label="도안 추가">
               <Plus />
               <span>도안 추가</span>
