@@ -49,6 +49,7 @@ import { advanceLabel, Progress, TextReader, WorkManager } from './Progress'
 import { Reader, type Tool } from './Reader'
 import { LibraryDialog } from './LibraryDialog'
 import { SettingsDialog } from './SettingsDialog'
+import { Support } from './Support'
 import { useDriveSync, type Connection } from './useDriveSync'
 import { ScreenTools } from './ScreenTools'
 import { inspect } from './render'
@@ -608,6 +609,7 @@ function App({ initial }: { initial: Book }) {
             <button className="settingsHelp" onClick={() => open({ name: 'help' })}>
               <CircleHelp size={18} /> 단갈피 사용법 <ChevronRight size={16} />
             </button>
+            <Support />
             <a className="link" href="./privacy.html" target="_blank" rel="noopener">
               개인정보 처리 안내
             </a>

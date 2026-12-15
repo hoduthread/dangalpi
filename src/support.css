@@ -1,0 +1,77 @@
+.yarnSupport {
+  color: #523b2c;
+  background: #fcf4e9;
+  border: 1px solid #f1e2d0;
+  border-radius: 14px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.5;
+}
+#support .yarnSupport {
+  margin-top: 24px;
+}
+.yarnSupport summary,
+.yarnSupport a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 14px;
+  cursor: pointer;
+  font-weight: 650;
+}
+.yarnSupport summary::-webkit-details-marker {
+  display: none;
+}
+.yarnSupport summary > span {
+  font-size: 18px;
+}
+.yarnSupport summary svg,
+.yarnSupport a span {
+  margin-left: auto;
+  flex: none;
+}
+.yarnSupport[open] summary svg {
+  transform: rotate(180deg);
+}
+.yarnSupport p {
+  margin: 0 14px 12px;
+  color: #655749;
+}
+.yarnSupport > div {
+  display: grid;
+  gap: 7px;
+  padding: 0 12px;
+}
+.yarnSupport a {
+  background: white;
+  color: #3f463b;
+  border-radius: 10px;
+  text-decoration: none;
+  box-shadow: 0 1px 3px #42250712;
+}
+.yarnSupport a:hover,
+.yarnSupport a:focus-visible {
+  color: #ae4229;
+}
+.yarnSupport a span,
+.yarnSupport small {
+  font-size: 12px;
+  font-weight: 500;
+  color: #766756;
+}
+.yarnSupport small {
+  display: block;
+  margin: 10px 14px 14px;
+}
+.yarnSupport a svg {
+  flex: none;
+}
+@media (max-width: 380px) {
+  .yarnSupport summary,
+  .yarnSupport a {
+    padding-inline: 10px;
+    gap: 5px;
+    font-size: 13px;
+  }
+}

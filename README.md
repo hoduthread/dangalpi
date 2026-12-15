@@ -30,6 +30,12 @@ Google Drive API를 사용하는 웹 OAuth 클라이언트의 공개 ID를 GitHu
 
 Google 로그인에 승인된 JavaScript 원본은 `https://dangalpi.com`과 기존 `https://hoduthread.github.io`다. [소개](https://dangalpi.com/about.html)와 [개인정보 안내](https://dangalpi.com/privacy.html)를 제공한다. Drive 권한은 `drive.file` 하나다. Drive API는 무료 Standard 등급으로 유지한다. Google 인증 플랫폼의 대상은 외부, 게시 상태는 프로덕션이다. 홈페이지 소유권 확인을 유지하려면 Search Console에서 발급한 `public/google*.html` 파일을 계속 배포한다.
 
+### 선택 후원 링크
+
+GitHub Actions의 저장소 변수 `TOONATION_URL`과 `BUYMEACOFFEE_URL`에 운영자가 확인한 공개 후원 주소를 넣고 Pages 워크플로를 실행한다. 각각 `https://toon.at/donate/아이디`, `https://buymeacoffee.com/아이디` 형식의 전체 주소를 사용한다. 로컬에서는 변수명 앞에 `VITE_`를 붙인다. 주소는 빌드에 공개되므로 계좌, 키, 정산 화면이나 비공개 위젯 링크를 넣지 않는다.
+
+등록된 링크만 설정 및 백업의 화면 설정 하단과 소개 페이지에 표시한다. 둘 다 없으면 후원 메뉴가 숨겨진다. 브라우저 언어가 한국어이면 투네이션, 그 외에는 Buy Me a Coffee를 먼저 보여 준다. 결제는 외부 페이지에서만 진행되며 단갈피 기능에는 영향이 없다.
+
 ## 사용 순서
 
 상단 **도안 이름**은 현재 도안의 이름 변경, 메모, 폴더 이동과 삭제 등 도안 관리를 연다. **설정 및 백업**에서는 화면 설정, 백업 및 복원, 자동 동기화와 사용법을 열 수 있다. 작은 화면에서는 톱니바퀴만 표시된다.
