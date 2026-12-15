@@ -27,7 +27,6 @@ export type Dialog =
         | 'manage'
         | 'jump'
         | 'delete'
-        | 'guide'
         | 'log'
     }
   | { name: 'add' | 'text'; folder?: string }

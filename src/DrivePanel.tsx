@@ -1,25 +1,29 @@
-import { tr, language } from './i18n.ts'
-import { Cloud, CloudUpload, CloudDownload, FolderPlus, RefreshCw } from 'lucide-react'
+import { tr } from './i18n.ts'
+import { Cloud, CloudUpload, FolderPlus, RefreshCw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { connect, disconnected, driveEnabled, prepareGoogle, type Drive } from './drive'
+import { connect, disconnected, driveEnabled, prepareGoogle, forgetServer, type Drive } from './drive'
+import { authOrigin } from './driveSession'
 import { type Book, rowProgress } from './model'
 import { lastFolder } from './storage'
 import type { Connection, FolderSync } from './useDriveSync'
+import type { DriveSession } from './useDriveSession'
 
 type Entries = Awaited<ReturnType<Drive['records']>>
 export type DriveProps = {
+  session: DriveSession
   book: Book
   connection?: Connection
   sync?: FolderSync
   change: (value?: Connection) => void
-  activate: (book: Book, file?: Blob) => Promise<void>
+  library: () => void
 }
 export function DrivePanel({
+  session,
   book,
   connection,
   sync,
   change,
-  activate,
+  library,
   waiting,
   setWaiting,
 }: DriveProps & {
@@ -38,21 +42,13 @@ export function DrivePanel({
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [folders, setFolders] = useState<Entries>([])
-  const [records, setRecords] = useState<Entries>([])
   const [creating, create] = useState(false)
   const [name, setName] = useState(tr('단갈피'))
-  const [selected, select] = useState<string>()
-  const [saveCopy, setSaveCopy] = useState(false)
   const [retry, setRetry] = useState(0)
   const drive = connection?.drive
-  const saved = sync?.lastEntry
-  useEffect(() => {
-    if (saved) setRecords((prev) => [saved, ...prev.filter((r) => r.id !== saved.id)])
-  }, [saved])
   const folder = connection?.folder
-  const choice = records.find((r) => r.id === selected)
   const fail = (e: unknown) => {
-    if (e instanceof Error && e.message === disconnected) change()
+    if (e instanceof Error && e.message === disconnected) session.expire()
     setError(
       e instanceof Error && !(e instanceof TypeError) && !(e instanceof SyntaxError)
         ? tr(e.message)
@@ -89,7 +85,6 @@ export function DrivePanel({
   useEffect(() => {
     if (!drive) {
       setFolders([])
-      setRecords([])
       setWaiting('')
       create(false)
       setName(tr('단갈피'))
@@ -97,14 +92,18 @@ export function DrivePanel({
     }
     let active = true
     setWaiting(tr('저장한 기록 확인 중…'))
-    select(undefined)
-    setRecords([])
     ;(async () => {
       const list = await drive.folders()
       if (!active) return
       setFolders(list)
       const preferred = folder ?? lastFolder()
-      const id = list.find((f) => f.id === preferred)?.id ?? list[0]?.id
+      const id =
+        list.find((f) => f.id === preferred)?.id ??
+        (!preferred && list.length === 1 ? list[0]?.id : undefined)
+      if (!id && list.length) {
+        create(false)
+        return
+      }
       if (!id) {
         create(true)
         return
@@ -114,8 +113,6 @@ export function DrivePanel({
         return
       }
       lastFolder(id)
-      const entries = await drive.records(id)
-      if (active) setRecords(entries)
     })()
       .catch((e) => {
         if (active) fail(e)
@@ -129,6 +126,49 @@ export function DrivePanel({
   }, [drive, folder, retry])
   return (
     <div className="transfer">
+      {driveEnabled && (
+        <div className="syncOptions">
+          <button
+            role="switch"
+            aria-label={tr(authOrigin ? '이 기기에서 30일간 연결 유지' : '새로고침 후 연결 유지')}
+            aria-checked={session.remember}
+            disabled={!!waiting || session.connecting}
+            onClick={() => {
+              if (!authOrigin) {
+                session.keep(!session.remember)
+                return
+              }
+              if (!session.remember && !drive) {
+                session.keep(true)
+                return
+              }
+              void run(tr('Google 연결 중…'), async () => {
+                if (session.remember) {
+                  await forgetServer()
+                  if (drive) drive.session = undefined
+                  session.keep(false)
+                } else if (drive) {
+                  const next = await connect(true, true)
+                  session.keep(true)
+                  change({ drive: next, folder: await next.resumeFolder(folder) })
+                }
+              })
+            }}
+          >
+            <span>
+              {tr(authOrigin ? '이 기기에서 30일간 연결 유지' : '새로고침 후 연결 유지')}
+              <small>
+                {authOrigin
+                  ? tr('단갈피 인증 서버에 갱신 권한을 암호화해 보관해요. 개인 기기에서만 켜세요.')
+                  : tr(
+                      '이 탭에 암호화한 임시 권한을 보관해요. 만료되면 상단에서 다시 연결하세요. 개인 기기에서만 켜세요.',
+                    )}
+              </small>
+            </span>
+            <i />
+          </button>
+        </div>
+      )}
       {!drive ? (
         <>
           <div className="transferHero">
@@ -145,15 +185,15 @@ export function DrivePanel({
               </p>
               <button
                 className="primary"
-                disabled={!ready || !!waiting}
+                disabled={!ready || !!waiting || session.connecting || session.restoring}
                 onClick={() =>
                   run(tr('Google 연결 중…'), async () => {
-                    const next = await connect()
+                    const next = await connect(false, session.remember)
                     if (!closed.current) change({ drive: next })
                   })
                 }
               >
-                {tr('Google 계정으로 연결')}
+                {session.restoring ? tr('Drive 복원 중') : tr('Google 계정으로 연결')}
               </button>
               <a className="link" href="./privacy.html" target="_blank" rel="noopener">
                 {tr('개인정보와 연결 해제 안내')}
@@ -181,12 +221,14 @@ export function DrivePanel({
             <button
               className="link"
               disabled={!!waiting}
-              onClick={() => {
-                drive.disconnect()
-                change()
-                setMessage(tr('이 기기의 도안과 Drive 파일은 남아 있어요.'))
-                setError('')
-              }}
+              onClick={() =>
+                run(tr('연결 해제'), async () => {
+                  await drive.disconnect()
+                  change()
+                  setMessage(tr('이 기기의 도안과 Drive 파일은 남아 있어요.'))
+                  setError('')
+                })
+              }
             >
               {tr('연결 해제')}
             </button>
@@ -196,7 +238,7 @@ export function DrivePanel({
               <select
                 aria-label={tr('Drive 저장 폴더')}
                 disabled={!!waiting}
-                value={folder ?? ''}
+                value={folders.some((entry) => entry.id === folder) ? folder : ''}
                 onChange={(e) => {
                   create(false)
                   setMessage('')
@@ -204,6 +246,11 @@ export function DrivePanel({
                   change({ drive, folder: e.target.value })
                 }}
               >
+                {!folders.some((entry) => entry.id === folder) && (
+                  <option value="" disabled>
+                    {tr('저장 폴더를 선택하세요.')}
+                  </option>
+                )}
                 {folders.map((f) => (
                   <option key={f.id} value={f.id}>
                     {tr('내 드라이브 /')} {f.name}
@@ -288,6 +335,11 @@ export function DrivePanel({
                         </span>
                         <i />
                       </button>
+                      {sync.synced(book.id) && (
+                        <small>
+                          {tr('마지막 동기화')} · {new Date(sync.synced(book.id)!).toLocaleString()}
+                        </small>
+                      )}
                       {sync.temporary && <small>{tr('이 기기에서 선택을 기억할 수 없어요.')}</small>}
                       {sync.error ? (
                         <div className="spread">
@@ -325,9 +377,7 @@ export function DrivePanel({
                       }
                       onClick={() =>
                         run(tr('Drive에 저장 중…'), async () => {
-                          const entry = await drive.send(folder, book)
-                          setRecords([entry, ...records])
-                          select(undefined)
+                          await drive.send(folder, book)
                           setMessage(tr('현재 기록을 따로 저장했어요.'))
                         })
                       }
@@ -339,14 +389,14 @@ export function DrivePanel({
                 </>
               )}
               <div className="spread">
-                <b>{tr('저장한 기록')}</b>
+                <button className="link" disabled={!!waiting} onClick={library}>
+                  {tr('내 도안에서 이어 뜨기')}
+                </button>
                 <button
                   className="ico"
                   aria-label={tr('Drive 새로고침')}
                   disabled={!!waiting}
                   onClick={() => {
-                    setError('')
-                    setMessage('')
                     sync?.retry()
                     setRetry((n) => n + 1)
                   }}
@@ -354,74 +404,6 @@ export function DrivePanel({
                   <RefreshCw size={17} />
                 </button>
               </div>
-              {choice && folder ? (
-                <div className="transferHero">
-                  <b>{choice.name.replace(/\.dangalpi\.json$/, '')}</b>
-                  <small>
-                    {new Date(choice.modifiedTime).toLocaleString(language())} · {choice.appProperties.done}
-                    {tr('단 완료')}
-                  </small>
-                  {tr('기존 도안을 유지하고 이 기기에 사본을 추가해요.')}
-                  {sync && (
-                    <div className="syncOptions">
-                      <button
-                        role="switch"
-                        aria-label={tr('새 사본도 자동 저장')}
-                        aria-checked={saveCopy}
-                        disabled={!!waiting}
-                        onClick={() => setSaveCopy(!saveCopy)}
-                      >
-                        <span>{tr('새 사본도 자동 저장')}</span>
-                        <i />
-                      </button>
-                    </div>
-                  )}
-                  <button
-                    className="primary"
-                    disabled={!!waiting}
-                    onClick={() =>
-                      run(tr('도안 확인 중…'), async () => {
-                        const result = await drive.receive(folder, choice.id)
-                        await activate(result.book, result.blob)
-                        if (saveCopy) sync?.setBook(result.book, true)
-                      })
-                    }
-                  >
-                    {tr('사본으로 열기')}
-                  </button>
-                  <button className="link" disabled={!!waiting} onClick={() => select(undefined)}>
-                    {tr('취소')}
-                  </button>
-                </div>
-              ) : (
-                <div className="remoteList">
-                  {!waiting && !error && !records.length && (
-                    <small>{tr('아직 저장한 기록이 없어요.')}</small>
-                  )}
-                  {records.map((r) => (
-                    <button
-                      key={r.id}
-                      className="libraryItem"
-                      disabled={!!waiting}
-                      onClick={() => {
-                        setMessage('')
-                        setError('')
-                        setSaveCopy(false)
-                        select(r.id)
-                      }}
-                    >
-                      <CloudDownload size={18} />
-                      <span>
-                        <b>{r.name.replace(/\.dangalpi\.json$/, '')}</b>
-                        <small>
-                          {new Date(r.modifiedTime).toLocaleString(language())} · {r.appProperties.done}
-                          {tr('단 완료')}
-                        </small>
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
             </>
           )}
         </>

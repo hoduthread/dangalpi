@@ -3,11 +3,20 @@ import { useEffect, useMemo, useReducer, useRef } from 'react'
 import { disconnected, type Drive, type Entry } from './drive'
 import { fonts, type AppFont } from './fonts'
 import type { Book } from './model'
-import { digest, find, syncKey, type AdvanceCheck } from './storage'
+import { digest, find, syncKey, replaceProgress, rememberSynced, type AdvanceCheck } from './storage'
+import { projects, includesClock, type Clock, type Project } from './projects'
 
 export type Preferences = { font: AppFont; side: 'left' | 'right'; confirm: AdvanceCheck }
 export type Connection = { drive: Drive; folder?: string }
-type Link = { slot: string; hash?: string; disabled?: boolean }
+type Link = {
+  slot: string
+  project?: string
+  clock?: Clock
+  hash?: string
+  disabled?: boolean
+  synced?: number
+}
+const bookHash = (b: Book) => digest(new Blob([JSON.stringify({ ...b, updated: 0 })]))
 type Options = { settings: boolean; changes: Partial<Preferences>; links: Record<string, Link> }
 
 function parse(data: Record<string, string>): Partial<Preferences> {
@@ -35,7 +44,15 @@ function read(folder: string): Options {
   return { settings: false, changes: {}, links: {} }
 }
 
+export function usedSync(folder: string | null) {
+  if (!folder) return false
+  const options = read(folder)
+  return options.settings || Object.values(options.links).some((link) => !link.disabled)
+}
+
 type Callbacks = {
+  safe: (b: Book) => boolean
+  received: (before: Book, after: Book) => void
   preferences: Preferences
   apply: (p: Partial<Preferences>) => void
   expired: () => void
@@ -56,6 +73,80 @@ export class FolderSync {
   error = ''
   temporary = false
   lastEntry?: Entry
+  entries: Entry[] = []
+  conflicts = new Set<string>()
+  incoming = new Set<string>()
+  private listing = 0
+  get projects() {
+    return projects(this.entries)
+  }
+  projectId(id: string) {
+    const l = this.options.links[id]
+    return l?.project ?? l?.slot
+  }
+  linked(project: string) {
+    return Object.keys(this.options.links).find((id) => this.projectId(id) === project)
+  }
+  synced(id: string) {
+    return this.options.links[id]?.synced
+  }
+  newer(id: string, p: Project) {
+    const l = this.options.links[id]
+    return !!l && !includesClock(l.clock ?? (l.hash ? { [l.slot]: 1 } : {}), p.clock)
+  }
+  async dirty(b: Book) {
+    return this.options.links[b.id]?.hash !== (await bookHash(b))
+  }
+  async refreshList() {
+    const request = ++this.listing
+    const rows = await this.drive.records(this.folder)
+    if (this.active && this.listing === request) {
+      this.entries = rows
+      this.update()
+    }
+    return rows
+  }
+  async attach(b: Book, p: Project) {
+    if (!this.active) throw Error(disconnected)
+    const existing = this.linked(p.id)
+    if (existing && existing !== b.id && (await find(existing))) throw Error(tr('이미 연결된 작품이에요.'))
+    const hash = await bookHash(b)
+    if (existing && existing !== b.id) delete this.options.links[existing]
+    this.options.links[b.id] = {
+      slot: crypto.randomUUID(),
+      project: p.id,
+      clock: p.clock,
+      hash,
+      synced: Date.now(),
+    }
+    this.remember()
+    this.update()
+  }
+  // Explicitly resolving a conflict creates a successor to exactly the heads
+  // seen by the user. A newer remote edit must be reviewed again.
+  async resolve(before: Book, choice: Book, project: Project) {
+    const latest = projects(await this.refreshList()).find((p) => p.id === project.id)
+    if (
+      !this.active ||
+      (!latest && project.heads.length) ||
+      (latest &&
+        (!includesClock(project.clock, latest.clock) || !includesClock(latest.clock, project.clock)))
+    )
+      throw Error(tr('기록이 바뀌었어요. 다시 열어 주세요.'))
+    const prior = this.options.links[before.id]
+    if (!prior || this.projectId(before.id) !== project.id) throw Error(tr('저장 폴더를 확인하세요.'))
+    const next = { ...choice, id: before.id, updated: Date.now() }
+    if (
+      !(await replaceProgress(before, next, () => this.active && this.options.links[before.id] === prior))
+    )
+      throw Error(tr('기록이 바뀌었어요. 다시 열어 주세요.'))
+    this.options.links[before.id] = { ...prior, disabled: false, hash: undefined, clock: project.clock }
+    this.conflicts.delete(before.id)
+    this.incoming.delete(before.id)
+    this.remember()
+    this.edited(next)
+    return next
+  }
   constructor(
     private drive: Drive,
     private folder: string,
@@ -74,6 +165,9 @@ export class FolderSync {
   get pending() {
     return this.running || this.queued.size > 0 || this.refresh
   }
+  get uploading() {
+    return this.running
+  }
   private remember() {
     try {
       localStorage.setItem(syncKey(this.folder), JSON.stringify(this.options))
@@ -88,7 +182,11 @@ export class FolderSync {
       if (!document.hidden) this.retry()
     }
     const poll = window.setInterval(() => {
-      if (this.settings && !this.pending) resume()
+      if (
+        (this.settings || Object.keys(this.options.links).some((id) => this.enabled(id))) &&
+        !this.pending
+      )
+        resume()
     }, 60000)
     window.addEventListener('online', resume)
     document.addEventListener('visibilitychange', resume)
@@ -102,6 +200,8 @@ export class FolderSync {
     }
   }
   retry() {
+    for (const id of Object.keys(this.options.links))
+      if (this.enabled(id) && !this.queued.has(id)) this.queued.set(id, undefined)
     this.refresh = this.settings
     if (this.queued.size || this.refresh) this.schedule(0)
   }
@@ -122,11 +222,17 @@ export class FolderSync {
   }
   setBook(b: Book, on: boolean) {
     if (on) {
-      this.options.links[b.id] = { slot: this.options.links[b.id]?.slot ?? crypto.randomUUID() }
+      this.options.links[b.id] = {
+        ...this.options.links[b.id],
+        slot: this.options.links[b.id]?.slot ?? crypto.randomUUID(),
+        disabled: false,
+      }
       this.queued.set(b.id, b)
     } else {
       if (this.options.links[b.id])
-        this.options.links[b.id] = { slot: this.options.links[b.id].slot, disabled: true }
+        this.options.links[b.id] = { ...this.options.links[b.id], disabled: true }
+      this.conflicts.delete(b.id)
+      this.incoming.delete(b.id)
       this.queued.delete(b.id)
     }
     this.remember()
@@ -187,6 +293,7 @@ export class FolderSync {
           if (failed) this.error = tr('화면 설정 동기화 실패 · 다시 시도할게요.')
         }
       }
+      const remote = this.queued.size ? projects(await this.refreshList()) : []
       for (const [id, queued] of [...this.queued]) {
         if (!this.active) return
         const link = this.options.links[id]
@@ -202,14 +309,45 @@ export class FolderSync {
             continue
           }
           // Opening a book changes its sort timestamp, not its content.
-          const hash = await digest(new Blob([JSON.stringify({ ...book, updated: 0 })]))
+          const hash = await bookHash(book)
           if (cancelled() || this.queued.get(id) !== queued) continue
+          const project = link.project ?? link.slot
+          const group = remote.find((p) => p.id === project)
+          const known = link.clock ?? (link.hash ? { [link.slot]: 1 } : {})
+          if (group && !includesClock(known, group.clock)) {
+            if (group.heads.length > 1 || link.hash !== hash || book.workTime?.since !== undefined) {
+              this.conflicts.add(id)
+            } else if (this.callbacks().safe(book)) {
+              const remoteBook = (await this.drive.receive(this.folder, group.heads[0].id, id)).book
+              const remoteHash = await bookHash(remoteBook)
+              const valid = () =>
+                !cancelled() && this.queued.get(id) === queued && this.callbacks().safe(book)
+              if (await replaceProgress(book, remoteBook, valid)) {
+                this.callbacks().received(book, remoteBook)
+                link.hash = remoteHash
+                link.clock = group.clock
+                link.synced = Date.now()
+                this.incoming.delete(id)
+                this.remember()
+              } else this.incoming.add(id)
+            } else this.incoming.add(id)
+            if (this.queued.get(id) === queued) this.queued.delete(id)
+            continue
+          }
           if (link.hash !== hash) {
-            const file = await this.drive.send(this.folder, book, link.slot, cancelled)
+            const clock = { ...known, [link.slot]: (known[link.slot] || 0) + 1 }
+            const file = await this.drive.send(this.folder, book, link.slot, cancelled, { project, clock })
             if (cancelled() || !file) continue
             this.lastEntry = file
+            this.listing++
+            this.entries = [file, ...this.entries.filter((e) => e.id !== file.id)]
+            link.clock = clock
+            link.synced = Date.now()
             link.hash = hash
             this.remember()
+            await rememberSynced(book).catch(() => {
+              this.temporary = true
+            })
           }
           if (this.queued.get(id) === queued) this.queued.delete(id)
         } catch (e) {

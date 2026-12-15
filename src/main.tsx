@@ -12,11 +12,9 @@ import {
   ArrowLeftRight,
   BookOpen,
   Check,
-  CheckCircle2,
   ChevronDown,
   ChevronRight,
   CircleHelp,
-  Cloud,
   FolderOpen,
   HardDrive,
   ImagePlus,
@@ -54,8 +52,6 @@ import {
   move,
   movePiece,
   openEnd,
-  region,
-  removeBookmark,
   rowProgress,
   step,
   stitchesAfterStep,
@@ -68,7 +64,9 @@ import { LibraryDialog } from './LibraryDialog'
 import { SettingsDialog } from './SettingsDialog'
 import { Support } from './Support'
 import { FeedbackDialog, feedbackEnabled } from './Feedback'
-import { useDriveSync, type Connection } from './useDriveSync'
+import { useDriveSync } from './useDriveSync'
+import { useDriveSession } from './useDriveSession'
+import { SaveStatus } from './SaveStatus'
 import { useAppUpdate } from './useAppUpdate'
 import { ScreenTools } from './ScreenTools'
 import { inspect, inspectFile } from './render'
@@ -96,6 +94,7 @@ import {
   type Legacy,
 } from './storage'
 import './style.css'
+import './saveStatus.css'
 import { Welcome, Tour } from './Tour'
 import { Modal, type Dialog, type Edit } from './ui'
 const format = { pdf: 'PDF', image: '사진', text: '글 도안', demo: '예시' }
@@ -126,11 +125,9 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
     [toast, say] = useState(''),
     [error, fail] = useState(''),
     [saving, pending] = useState(false)
-  const [connection, connectDrive] = useState<Connection>()
   const [legacy, loadLegacy] = useState<Legacy>()
 
-  const [follow, scroll] = useState(0),
-    [pinJump, jumpPin] = useState(0)
+  const [follow, scroll] = useState(0)
   const timer = useRef(0),
     serial = useRef(0)
   const fileInput = useRef<HTMLInputElement>(null),
@@ -151,18 +148,26 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
     window.clearTimeout(timer.current)
     timer.current = window.setTimeout(() => say(''), 3400)
   }, [])
-  const expireDrive = useCallback(() => {
-    connectDrive(undefined)
-    notice(tr('Drive 연결이 만료됐어요. 기기에 계속 저장해요. 다시 연결하면 동기화돼요.'))
-  }, [notice])
-  useEffect(() => {
-    if (!connection) return
-    const timer = window.setTimeout(expireDrive, Math.max(0, connection.drive.expires - Date.now()))
-    return () => window.clearTimeout(timer)
-  }, [connection, expireDrive])
+  const session = useDriveSession(notice)
+  const { connection } = session
   const sync = useDriveSync(connection, {
+    safe: (book) =>
+      !dialog &&
+      !busy &&
+      !saving &&
+      !error &&
+      tool === 'pan' &&
+      !document.querySelector('dialog[open]') &&
+      (latest.current.id !== book.id || latest.current.updated === book.updated),
+    received: (before, after) => {
+      if (latest.current.id === before.id && latest.current.updated === before.updated) {
+        replace(after)
+        scroll((i) => i + 1)
+        notice(tr('다른 기기의 기록을 이어서 열었어요.'))
+      }
+    },
     preferences: { font, side: panelLeft ? 'left' : 'right', confirm: advanceCheck },
-    expired: expireDrive,
+    expired: session.expire,
     apply: (remote) => {
       try {
         if (remote.font && remote.font !== font) {
@@ -275,7 +280,6 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
     setTool('pan')
     close()
     scroll(0)
-    jumpPin(0)
   }
   async function run(label: string, action: () => Promise<void>) {
     if (busy) return
@@ -556,6 +560,10 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
       case 'library':
         return (
           <LibraryDialog
+            connection={connection}
+            sync={sync}
+            activate={activate}
+            expired={session.expire}
             current={b}
             single={d.name === 'folder'}
             close={close}
@@ -607,7 +615,9 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
         return (
           <Modal title={tr('지금 업데이트할까요?')} close={defer}>
             <p>{tr('이 탭을 새로고침해요. 저장한 도안과 단수는 그대로 남아요.')}</p>
-            {connection && <p>{tr('업데이트 후 Google Drive에 다시 연결해 주세요.')}</p>}
+            {connection && !session.remember && (
+              <p>{tr('업데이트 후 Google Drive에 다시 연결해 주세요.')}</p>
+            )}
             {blocked && <p role="status">{blocked}</p>}
             {update.failed && <p role="alert">{tr('업데이트하지 못했어요. 다시 시도해 주세요.')}</p>}
             <div className="updateActions">
@@ -628,9 +638,10 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             close={close}
             book={b}
             connection={connection}
+            session={session}
             sync={sync}
-            change={connectDrive}
-            activate={activate}
+            change={session.change}
+            library={libraryOpen}
             download={() => run(tr('백업 만드는 중…'), () => backup(b))}
             restore={() => backupInput.current?.click()}
           >
@@ -1100,47 +1111,6 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
           </form>,
         )
       }
-      case 'guide':
-        return popup(
-          tr('책갈피'),
-          <>
-            <button
-              className="primary"
-              onClick={() => {
-                edit((v) => {
-                  v.page = v.pin!.page
-                  v.focus = false
-                })
-                close()
-                jumpPin((i) => i + 1)
-              }}
-            >
-              {tr('{0}쪽으로 이동', b.pin!.page + 1)}
-            </button>
-            <button
-              className="soft"
-              onClick={() =>
-                open({
-                  name: 'region',
-                  index: -1,
-                  draft: region(b.pin!.page, b.pin!.rect, tr('책갈피 구간'), 1, 1),
-                })
-              }
-            >
-              {tr('이 위치로 구간 만들기')}
-            </button>
-            <button
-              className="danger"
-              onClick={() => {
-                edit(removeBookmark)
-                changeTool('pan')
-                close()
-              }}
-            >
-              {tr('책갈피 지우기')}
-            </button>
-          </>,
-        )
       case 'help':
         return popup(
           tr('단갈피 사용법'),
@@ -1243,7 +1213,17 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             </p>
             <p>
               {tr(
+                '책갈피 도구에서 ＋ 추가를 누르면 기존 위치를 남긴 채 새 책갈피를 놓을 수 있어요. 도안 상단의 책갈피 아이콘에서 이름을 바꾸거나 저장한 위치로 이동하세요.',
+              )}
+            </p>
+            <p>
+              {tr(
                 '체크는 다시 누르면 지워져요. 코 마커로 멈춘 코를, 작업 관리의 참고 고정으로 범례를 표시하세요.',
+              )}
+            </p>
+            <p>
+              {tr(
+                '참고 영역은 여러 개 저장할 수 있어요. 참고 창의 제목을 눌러 바꾸고, 닫아도 목록에 남아요.',
               )}
             </p>
             <h3>{tr('독립 카운터')}</h3>
@@ -1271,7 +1251,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             </p>
             <p className="info">
               {tr(
-                '도안은 이 브라우저에 자동 저장돼요. 설정 및 백업 → 백업 및 복원에서 파일을 내려받거나 자동 동기화에서 Google Drive를 연결하세요. 도안 자동 저장과 화면 설정 동기화는 따로 켤 수 있어요. 다른 기기에서는 같은 폴더의 최신 기록을 사본으로 열어 주세요. 오프라인 사용은 첫 접속 후 저장이 끝나야 가능합니다.',
+                '도안은 이 브라우저에 자동 저장돼요. 설정 및 백업 → 백업 및 복원에서 파일을 내려받거나 자동 동기화에서 Google Drive를 연결하세요. 도안 자동 저장과 화면 설정 동기화는 따로 켤 수 있어요. 다른 기기에서는 같은 폴더에 연결한 뒤 내 도안에서 이어서 뜨기를 누르세요. 오프라인 사용은 첫 접속 후 저장이 끝나야 가능합니다.',
               )}
             </p>
           </>,
@@ -1369,24 +1349,15 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             <span className="editingStatus">{tr('구간 편집 중')}</span>
           ) : (
             <>
-              <button
-                className={'saveStatus ' + (error ? 'danger' : '')}
-                onClick={() =>
-                  open({ name: 'settings', section: !error && sync?.enabled(b.id) ? 'drive' : 'backup' })
-                }
-              >
-                {sync?.enabled(b.id) ? <Cloud /> : <CheckCircle2 />}
-                {error ||
-                  (saving
-                    ? tr('저장 중')
-                    : sync?.enabled(b.id)
-                      ? sync.error
-                        ? tr('Drive 확인')
-                        : sync.pending
-                          ? tr('Drive 대기 중')
-                          : tr('Drive 저장됨')
-                      : tr('기기에 저장됨'))}
-              </button>
+              <SaveStatus
+                library={libraryOpen}
+                session={session}
+                sync={sync}
+                id={b.id}
+                error={error}
+                saving={saving}
+                settings={(section) => open({ name: 'settings', section })}
+              />
               <LogButton b={b} open={() => open({ name: 'log' })} />
             </>
           )}
@@ -1454,7 +1425,6 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             tool={tool}
             setTool={changeTool}
             follow={follow}
-            pinJump={pinJump}
             b={readerBook}
             edit={editing ? editReader : edit}
             editing={editing}

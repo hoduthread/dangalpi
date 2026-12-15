@@ -56,6 +56,8 @@ import { Icon, type Base } from './ui'
 import { PageNote, StickyBar, updateSticky } from './StickyNotes'
 import { makeSticky } from './stickies'
 import { PageBrowser } from './PageBrowser'
+import { PlacesDialog } from './PlacesDialog'
+import { activatePlace, addReference, placeBookmark, placeName, places, type PlaceKind } from './places'
 const tools = {
   pan: ['이동', Hand],
   bookmark: ['책갈피', BookmarkPlus],
@@ -75,7 +77,6 @@ type Props = Base & {
   tool: Tool
   setTool: (t: Tool) => void
   follow: number
-  pinJump: number
   editing?: Region
   chartPreview?: Region
   editingIndex: number
@@ -173,21 +174,49 @@ function Surface({ image, sizeMarks }: { image: HTMLCanvasElement; sizeMarks?: B
 }
 function Reference({ b, edit, linked }: Base & { linked?: { page: number; rect: Box } }) {
   const ref = linked ?? b.reference!
+  const choices = linked ? [] : places(b, 'reference')
   const { canvas, error, sizeMarks } = useCanvas(b, ref.page)
   const [zoom, set] = useState(1)
   const [x, y, w, h] = ref.rect
   return (
     <aside className={linked ? 'linkedRef' : 'reference'}>
       <div className="spread">
-        <b>
-          {linked ? 'B · ' : tr('참고 ·')} {tr('{0}쪽', ref.page + 1)}
-        </b>
+        {linked ? (
+          <b>B · {tr('{0}쪽', ref.page + 1)}</b>
+        ) : (
+          <div className="placeSelect">
+            <b>{b.reference?.name || tr('참고 ·') + ' ' + tr('{0}쪽', ref.page + 1)}</b>
+            {choices.length > 1 && (
+              <>
+                <ChevronDown size={16} />
+                <select
+                  aria-label={tr('참고 자료 전환')}
+                  value={0}
+                  onChange={(e) => {
+                    const index = Number(e.target.value)
+                    edit((d) => activatePlace(d, 'reference', index))
+                  }}
+                >
+                  {choices.map((area, index) => (
+                    <option key={index} value={index}>
+                      {placeName(area, 'reference')} · {tr('{0}쪽', area.page + 1)}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
+          </div>
+        )}
         <div className="row">
           <Icon label={tr('참고 축소')} icon={Minus} onClick={() => set(Math.max(1, zoom - 0.5))} />
           <button onClick={() => set(1)}>{zoom * 100}%</button>
           <Icon label={tr('참고 확대')} icon={Plus} onClick={() => set(Math.min(6, zoom + 0.5))} />
           {!linked && (
-            <Icon label={tr('참고 해제')} icon={X} onClick={() => edit((d) => delete d.reference)} />
+            <Icon
+              label={tr('참고 창 닫기')}
+              icon={X}
+              onClick={() => edit((d) => (d.reference!.expanded = false))}
+            />
           )}
         </div>
       </div>
@@ -228,6 +257,13 @@ export function Reader(props: Props) {
   const { b, edit, open, notice, tool, setTool, follow, editing, editingIndex } = props
   const { canvas, error, sizeMarks } = useCanvas(b, b.page)
   const [browsing, setBrowsing] = useState(false)
+  const [managing, setManaging] = useState<false | 'list' | 'removePin'>(false)
+  const [addingPin, setAddingPin] = useState(false)
+  const [pinJump, jumpPin] = useState(0)
+  const [showWithPartner, setShowWithPartner] = useState(false)
+  useEffect(() => {
+    if (tool !== 'bookmark') setAddingPin(false)
+  }, [tool])
   const [color, setColor] = useState(0),
     [weight, setWeight] = useState(1)
   const eraserRadius = [5, 10, 18][weight]
@@ -251,7 +287,10 @@ export function Reader(props: Props) {
   const across = !editing && here ? acrossProgress(here) : null
   const partner = !editing ? here?.links?.partner : undefined
   const [hidePartner, setHidePartner] = useState(false)
-  useEffect(() => setHidePartner(false), [b.id, b.index])
+  useEffect(() => {
+    setHidePartner(false)
+    setShowWithPartner(false)
+  }, [b.id, b.index])
   const guide = !editing && b.pin?.page === b.page ? b.pin : undefined
   const reading = !editing && freeReading(b) && b.readingLine?.page === b.page ? b.readingLine : undefined
   const strip = b.focus ? crop(b) : undefined
@@ -393,8 +432,8 @@ export function Reader(props: Props) {
       view.scrollLeft += p.x + x * p.width - v.x - v.width / 2
       view.scrollTop += p.y + y * p.height - v.y - v.height / 2
     }
-    if (guide && lastJump.current !== props.pinJump) {
-      lastJump.current = props.pinJump
+    if (guide && lastJump.current !== pinJump) {
+      lastJump.current = pinJump
       last.current = key
       center(guide.x, guide.rect[1] + guide.rect[3] / 2)
     } else if (zoomAnchor.current) {
@@ -457,7 +496,7 @@ export function Reader(props: Props) {
     b.index,
     b.page,
     follow,
-    props.pinJump,
+    pinJump,
     editing,
     visibleRow?.done,
     space.w,
@@ -663,9 +702,10 @@ export function Reader(props: Props) {
       }
       if (d.action === 'reference') {
         edit((v) => {
-          v.reference = { page: v.page, rect: area, expanded: true }
+          addReference(v, { page: v.page, rect: area, expanded: true })
           v.page = current(v)?.page ?? v.page
         })
+        setShowWithPartner(true)
         setTool('pan')
         return
       }
@@ -733,7 +773,7 @@ export function Reader(props: Props) {
           ? [0, pair[0], 1, pair[1] - pair[0]]
           : [0, clamp(p[1] - 0.008, 0, 0.984), 1, 0.016]
       edit((v) => {
-        v.pin = { page: v.page, x: p[0], rect: target }
+        placeBookmark(v, { page: v.page, x: p[0], rect: target }, d.action === 'bookmark' && addingPin)
         if (inGrid && here.mode === 4) v.regions[v.index].cursor = i
         v.stitch = d.action === 'stitch'
       })
@@ -747,7 +787,11 @@ export function Reader(props: Props) {
         ? tr('붙임 메모가 숨겨져 있어요.')
         : tr('메모를 붙일 곳을 누르세요.')
       : undefined,
-    bookmark: b.pin ? tr('옮길 줄을 누르세요') : tr('책갈피를 놓을 줄을 누르세요'),
+    bookmark: addingPin
+      ? tr('새 책갈피를 놓을 줄을 누르세요')
+      : b.pin
+        ? tr('옮길 줄을 누르세요')
+        : tr('책갈피를 놓을 줄을 누르세요'),
     stitch: tr('멈춘 코를 누르세요'),
     select: tr('읽을 구간을 드래그하세요'),
     reference: tr('참고할 영역을 드래그하세요'),
@@ -762,10 +806,33 @@ export function Reader(props: Props) {
     if (t === 'stitch') edit((d) => (d.stitch = true))
     setTool(t === tool ? 'pan' : t)
   }
+  function addPlace(kind: PlaceKind) {
+    setManaging(false)
+    if (focus)
+      edit((d) => {
+        d.focus = false
+      })
+    setAddingPin(kind === 'pin')
+    setTool(kind === 'pin' ? 'bookmark' : 'reference')
+  }
   const clip: Box = strip ?? [0, 0, 1, 1]
   return (
     <section className="workspace">
       {browsing && <PageBrowser book={b} close={() => setBrowsing(false)} go={pageTo} />}
+      {managing && (
+        <PlacesDialog
+          {...props}
+          removePin={managing === 'removePin'}
+          close={() => setManaging(false)}
+          add={addPlace}
+          select={(kind, index) => {
+            edit((next) => activatePlace(next, kind, index))
+            if (kind === 'pin') jumpPin((n) => n + 1)
+            else setShowWithPartner(true)
+            setManaging(false)
+          }}
+        />
+      )}
       <div className="readerBar spread" inert={props.locked}>
         <div className="row" inert={!!props.practiceStep}>
           <Icon
@@ -818,13 +885,15 @@ export function Reader(props: Props) {
               onClick={() => edit((d) => (d.contrast = !d.contrast))}
             />
           )}
-          {!editing && b.pin && (
+          {!editing && (b.pin || b.reference) && (
             <Icon
-              label={tr('책갈피 관리')}
+              label={tr(b.pin ? '책갈피 관리' : '참고 자료 관리')}
+              title={tr('책갈피와 참고 자료')}
+              aria-haspopup="dialog"
               icon={BookmarkCheck}
               onClick={() => {
-                if (tool === 'bookmark') setTool('pan')
-                open({ name: 'guide' })
+                setTool('pan')
+                setManaging('list')
               }}
               aria-pressed={!!guide}
             />
@@ -943,6 +1012,19 @@ export function Reader(props: Props) {
                       {visibleRow.across && <AcrossBand r={visibleRow} />}
                     </div>
                   )}
+                  {!editing &&
+                    !focus &&
+                    b.otherPins?.map(
+                      (pin, index) =>
+                        pin.page === b.page && (
+                          <i
+                            className="savedPin"
+                            key={index}
+                            aria-hidden="true"
+                            style={{ top: (pin.rect[1] + pin.rect[3] / 2) * 100 + '%' }}
+                          />
+                        ),
+                    )}
                   {guide && (
                     <>
                       <div className="pin" style={rect(guide.rect)}>
@@ -1103,12 +1185,23 @@ export function Reader(props: Props) {
         {hints[tool] && (
           <div className={stickyMode ? 'floatHint row noteHint' : 'floatHint row'}>
             {hints[tool]}
-            {tool === 'bookmark' && b.pin && (
+            {tool === 'bookmark' && b.pin && !addingPin && (
+              <button
+                className="addBookmark"
+                aria-label={tr('책갈피 추가')}
+                onClick={() => addPlace('pin')}
+              >
+                <Plus size={16} />
+                {tr('추가')}
+              </button>
+            )}
+            {tool === 'bookmark' && b.pin && !addingPin && (
               <button
                 className="clearBookmark"
                 aria-label={tr('책갈피 지우기')}
                 onClick={() => {
-                  edit(removeBookmark)
+                  if (b.pin?.name) setManaging('removePin')
+                  else edit(removeBookmark)
                   setTool('pan')
                 }}
               >
@@ -1127,7 +1220,14 @@ export function Reader(props: Props) {
             ))}
           </div>
         )}
-        {!editing && !stickyMode && !partner && b.reference?.expanded && <Reference {...props} />}
+        {!editing &&
+          !stickyMode &&
+          tool !== 'reference' &&
+          tool !== 'bookmark' &&
+          (!partner || showWithPartner) &&
+          b.reference?.expanded && (
+            <Reference key={[b.reference.page, ...b.reference.rect].join('/')} {...props} />
+          )}
       </div>
       {partner && here && !hidePartner && (
         <Reference

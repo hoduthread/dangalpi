@@ -22,10 +22,11 @@ import { bookshelf, saveLibrarySort, markBooks, type ShelfMark, type FolderChang
 import { Icon, Modal } from './ui'
 import { useShelfDrag } from './useShelfDrag'
 import './library.css'
+import { DriveWorks, WorkActions, type WorkChoice, type WorkProps } from './DriveWorks'
 
 type Shelf = Awaited<ReturnType<typeof bookshelf>>
 type Form = 'create' | 'rename' | 'remove' | 'move'
-type Props = {
+type Props = WorkProps & {
   current: Book
   single: boolean
   close: () => void
@@ -91,7 +92,9 @@ function Cover({ book, cache }: { book: Book; cache: Map<string, Blob> }) {
   )
 }
 
-export function LibraryDialog({ current, single, close, add, choose, changed }: Props) {
+export function LibraryDialog({ current, single, close, add, choose, changed, ...work }: Props) {
+  const [details, showDetails] = useState<WorkChoice>()
+  const { sync } = work
   const [data, setData] = useState<Shelf>()
   const [filter, filterBy] = useState<string | null>(single ? (current.folder ?? '') : null)
   const [query, search] = useState('')
@@ -329,6 +332,7 @@ export function LibraryDialog({ current, single, close, add, choose, changed }: 
       </Modal>
     )
   const categories = [null, '', ...folders]
+  if (details) return <WorkActions {...work} choice={details} back={() => showDetails(undefined)} />
   const caption = (name: string | null) => (name === null ? tr('전체 도안') : name || tr('미분류'))
   const count = (name: string | null) => (name === null ? books.length : (counts.get(name) ?? 0))
   const folderActions = (
@@ -524,7 +528,12 @@ export function LibraryDialog({ current, single, close, add, choose, changed }: 
             </p>
           )}
           <div className="shelfGrid" ref={grid}>
+            {!selected && data && sync && filter === null && !starredOnly && stateFilter === 'all' && (
+              <DriveWorks {...work} books={books} query={query} select={showDetails} />
+            )}
             {visible.map((book) => {
+              const project = sync?.projects.find((p) => p.id === sync.projectId(book.id))
+              const review = !!project && (sync?.conflicts.has(book.id) || sync?.newer(book.id, project))
               const active = current.id === book.id
               const checked = selected?.includes(book.id)
               const { done } = rowProgress(book)
@@ -547,7 +556,9 @@ export function LibraryDialog({ current, single, close, add, choose, changed }: 
                     onClick={() =>
                       selected
                         ? select(checked ? selected.filter((id) => id !== book.id) : [...selected, book.id])
-                        : choose(book)
+                        : review
+                          ? showDetails({ local: book, project })
+                          : choose(book)
                     }
                   >
                     <Cover book={book} cache={cache} />
@@ -558,7 +569,12 @@ export function LibraryDialog({ current, single, close, add, choose, changed }: 
                     )}
                     <b>{book.title}</b>
                     <small>
-                      {tr(labels[book.kind])} ·{' '}
+                      {review
+                        ? tr('새 기록 확인')
+                        : sync?.enabled(book.id)
+                          ? 'Drive'
+                          : tr(labels[book.kind])}{' '}
+                      ·{' '}
                       {book.kind === 'text'
                         ? book.pieces[book.active].name
                         : book.page + 1 + ' / ' + book.pages + tr('쪽')}
@@ -571,6 +587,13 @@ export function LibraryDialog({ current, single, close, add, choose, changed }: 
                   </button>
                   {!selected && (
                     <>
+                      <button
+                        className="workActions"
+                        onClick={() => showDetails({ local: book, project })}
+                        aria-label={book.title + ' ' + tr('작품 관리')}
+                      >
+                        {review ? tr('비교') : tr('작품 관리')}
+                      </button>
                       <button
                         className="shelfStar"
                         title={book.favorite ? tr('즐겨찾기 해제') : tr('즐겨찾기 추가')}

@@ -1,9 +1,10 @@
-import { ArrowRight, Bookmark, StickyNote } from 'lucide-react'
+import { ArrowRight, Bookmark, PanelsTopLeft, StickyNote } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { tr } from './i18n'
 import type { Book } from './model'
 import { observePagePreviews } from './render'
 import { Modal } from './ui'
+import { places } from './places'
 
 export function PageBrowser({
   book,
@@ -23,7 +24,14 @@ export function PageBrowser({
     close()
   }
 
-  const pages = Array.from({ length: book.pages }, () => ({ notes: 0, titles: [] as string[] }))
+  const pages = Array.from({ length: book.pages }, () => ({
+    notes: 0,
+    titles: [] as string[],
+    pins: [] as string[],
+    refs: [] as string[],
+  }))
+  for (const pin of places(book, 'pin')) pages[pin.page]?.pins.push(pin.name || tr('책갈피'))
+  for (const ref of places(book, 'reference')) pages[ref.page]?.refs.push(ref.name || tr('참고 자료'))
   if (!book.hideStickies) {
     for (const note of book.stickies ?? []) if (pages[note.page]) pages[note.page].notes++
   }
@@ -65,12 +73,12 @@ export function PageBrowser({
       }
     >
       <div className="pageGrid" ref={grid}>
-        {pages.map(({ notes, titles }, page) => {
+        {pages.map(({ notes, titles, pins, refs }, page) => {
           const current = page === book.page
-          const pinned = page === book.pin?.page
           const description = [
             titles.join(' · '),
-            pinned && tr('책갈피'),
+            ...pins,
+            ...refs,
             notes > 0 && tr('붙임 메모 {0}개', notes),
           ]
             .filter(Boolean)
@@ -88,9 +96,16 @@ export function PageBrowser({
               <span className="pageThumb" data-page={page} aria-hidden="true" />
               <span className="pageCaption">
                 {tr('{0}쪽', page + 1)}
-                {pinned && (
-                  <span className="pageBookmark" title={tr('책갈피')}>
+                {pins.length > 0 && (
+                  <span className="pageBookmark" title={pins.join(' · ')}>
                     <Bookmark size={16} fill="currentColor" />
+                    {pins.length > 1 && pins.length}
+                  </span>
+                )}
+                {refs.length > 0 && (
+                  <span className="pageBookmark" title={refs.join(' · ')}>
+                    <PanelsTopLeft size={16} />
+                    {refs.length > 1 && refs.length}
                   </span>
                 )}
                 {notes > 0 && (

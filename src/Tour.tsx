@@ -167,7 +167,6 @@ export function Tour({ close, add, left }: Actions & { left: boolean }) {
               setHint('')
             }}
             follow={step}
-            pinJump={0}
             editingIndex={0}
           />
           <Progress

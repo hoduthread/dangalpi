@@ -1,0 +1,119 @@
+.placeGroup {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.placeGroup + .placeGroup {
+  padding-top: 12px;
+  border-top: 1px solid var(--edge);
+}
+.placeGroup .link {
+  min-height: 38px;
+}
+.placeRow,
+.placeEdit {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--tint);
+  min-width: 0;
+  gap: 2px;
+}
+.placeRow[data-current] {
+  color: #285640;
+  background: var(--mint);
+}
+.placeJump {
+  flex: 1;
+  text-align: left;
+  justify-content: space-between;
+  padding: 6px 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.placeJump small {
+  display: block;
+}
+.placeRegion {
+  color: var(--green);
+  font-size: 13px;
+  min-height: 36px;
+}
+.placeEdit {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.modal .placeEdit input {
+  flex: 1 1 100px;
+}
+.placeEdit .soft {
+  padding: 6px 10px;
+  background: var(--mint);
+  color: var(--green);
+}
+.placeEdit [role='alert'] {
+  width: 100%;
+  color: var(--accent);
+}
+.placeSelect {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 36px;
+}
+.placeSelect b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.placeSelect svg {
+  flex: none;
+}
+.placeSelect select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.placeSelect:focus-within {
+  outline: 2px solid var(--accent);
+}
+.floatHint .addBookmark {
+  padding: 0 8px;
+  min-height: 36px;
+  border-radius: 8px;
+  color: var(--green);
+  background: var(--mint);
+  margin-left: 5px;
+}
+.floatHint:has(.addBookmark) {
+  max-width: calc(100% - 85px);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.floatHint:has(.addBookmark) button {
+  flex: none;
+}
+.floatHint .clearBookmark {
+  margin-left: 3px;
+}
+.savedPin {
+  left: 0;
+  width: 9px;
+  height: 14px;
+  transform: translateY(-50%);
+  background: #168066;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 75%, 0 100%);
+}
+@media (max-width: 660px) {
+  .floatHint:has(.addBookmark) {
+    max-width: 96%;
+    width: max-content;
+    padding-left: 9px;
+  }
+}

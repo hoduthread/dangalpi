@@ -11,6 +11,9 @@ import {
 } from './repeats.ts'
 export type Box = [number, number, number, number]
 export type Point = [number, number]
+export type SavedPlace = { page: number; rect: Box; name?: string }
+export type Bookmark = SavedPlace & { x: number }
+export type ReferenceArea = SavedPlace & { expanded: boolean }
 export type Task = { label: string; start: number; interval: number; times: number; delta: number }
 export const modes = ['한 줄씩', '영역 고정', '구간 반복', '길이 도달', '수동 이동', '차트 ↑']
 export const faces = ['표시 안 함', '겉면 시작', '안면 시작', '원통뜨기']
@@ -92,8 +95,11 @@ export type Book = {
   hideStickies?: boolean
   index: number
   ink: Record<number, Stroke[]>
-  pin?: { page: number; x: number; rect: Box }
-  reference?: { page: number; rect: Box; expanded: boolean }
+  // The active positions keep the original shape for old projects and backups.
+  pin?: Bookmark
+  otherPins?: Bookmark[]
+  reference?: ReferenceArea
+  otherReferences?: ReferenceArea[]
   note: string
   updated: number
   pieces: Piece[]
@@ -167,7 +173,7 @@ export function duplicateRegion(r: Region): Region {
   return copy
 }
 export function removeBookmark(b: Book) {
-  delete b.pin
+  b.pin = b.otherPins?.shift()
   b.stitch = false
   if (current(b)?.page !== b.page && b.readingLine?.page !== b.page) b.focus = false
 }

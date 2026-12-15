@@ -1,5 +1,6 @@
 import { tr, language } from './i18n.ts'
 import { validBox } from './links.ts'
+import { validPlaces } from './places.ts'
 import { validSize } from './patternSize.ts'
 import { validStickies } from './stickies.ts'
 import { openDB, type DBSchema } from 'idb'
@@ -29,10 +30,11 @@ const appPath = new URL('./', location.href).pathname
 // Local previews and other deployments retain their own storage namespaces.
 const dbName = 'knit:' + (appPath.toLowerCase() === '/dangalpi/' ? '/knitting-companion/' : appPath)
 export const syncKey = (folder: string) => dbName + ':drive-sync:' + folder
-export function lastFolder(id?: string) {
+export function lastFolder(id?: string | null) {
   try {
     const key = dbName + ':drive-folder'
-    if (id) localStorage.setItem(key, id)
+    if (id === null) localStorage.removeItem(key)
+    else if (id) localStorage.setItem(key, id)
     return localStorage.getItem(key)
   } catch {
     return null
@@ -202,8 +204,45 @@ export async function save(book: Book, file?: Blob) {
 }
 export async function remove(id: string) {
   const db = await database
-  const tx = db.transaction(['books', 'files'], 'readwrite')
-  await Promise.all([tx.objectStore('books').delete(id), tx.objectStore('files').delete(id), tx.done])
+  const tx = db.transaction(['books', 'files', 'settings'], 'readwrite')
+  await Promise.all([
+    tx.objectStore('books').delete(id),
+    tx.objectStore('files').delete(id),
+    tx.objectStore('settings').delete('revisions:' + id),
+    tx.done,
+  ])
+}
+export async function revisions(id: string): Promise<Book[]> {
+  const raw = await (await database).get('settings', 'revisions:' + id)
+  return raw ? JSON.parse(raw) : []
+}
+export async function rememberSynced(b: Book) {
+  const db = await database
+  const tx = db.transaction(['settings', 'books'], 'readwrite')
+  const settings = tx.objectStore('settings'),
+    key = 'revisions:' + b.id
+  const [raw, exists] = await Promise.all([settings.get(key), tx.objectStore('books').getKey(b.id)])
+  if (!exists) return
+  const previous: Book[] = raw ? JSON.parse(raw) : []
+  await Promise.all([settings.put(JSON.stringify([snapshot(b), ...previous].slice(0, 8)), key), tx.done])
+}
+// Save the previous metadata in the same transaction as an incoming revision.
+// A local edit or a full disk cancels the replacement. Originals stay immutable.
+export async function replaceProgress(before: Book, after: Book, valid: () => boolean) {
+  const db = await database
+  const tx = db.transaction(['books', 'settings'], 'readwrite')
+  const items = tx.objectStore('books'),
+    prefs = tx.objectStore('settings')
+  const key = 'revisions:' + before.id
+  const [current, raw] = await Promise.all([items.get(before.id), prefs.get(key)])
+  if (!current || current.updated !== before.updated || before.id !== after.id || !valid()) return false
+  const snapshots: Book[] = raw ? JSON.parse(raw) : []
+  await Promise.all([
+    prefs.put(JSON.stringify([snapshot(current), ...snapshots].slice(0, 8)), key),
+    items.put(after, after.id),
+    tx.done,
+  ])
+  return true
 }
 export const find = async (id: string) => (await database).get('books', id)
 export async function digest(file: Blob) {
@@ -282,7 +321,7 @@ export function checkBook(b: Book) {
     )
       wrong()
   }
-  for (const v of [b.reference, b.pin]) if (v && (!page(v.page) || !validBox(v.rect))) wrong()
+  if (!validPlaces(b)) wrong()
   b.regions.forEach((r, i) => {
     if (
       !page(r.page) ||

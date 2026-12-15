@@ -22,6 +22,7 @@ jobs:
       - run: npm run build
         env:
           VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          VITE_AUTH_ORIGIN: ${{ vars.AUTH_ORIGIN }}
           VITE_BUYMEACOFFEE_URL: ${{ vars.BUYMEACOFFEE_URL }}
           VITE_WEB3FORMS_ACCESS_KEY: ${{ vars.WEB3FORMS_ACCESS_KEY }}
       - uses: actions/upload-pages-artifact@v5

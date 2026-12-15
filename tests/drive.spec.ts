@@ -23,7 +23,11 @@ function fakeDrive(browser: Browser) {
         contentType: 'application/javascript',
         body: `
  window.google={accounts:{oauth2:{
-   initTokenClient(config){return {requestAccessToken(){config.callback({access_token:'fake',scope:config.scope,expires_in:3600})}}},
+   initCodeClient(config){return {requestCode(){config.callback({code:'login-code'})}}},
+   initTokenClient(config){return {requestAccessToken(options){
+     window.loginPrompts = [...(window.loginPrompts || []), options.prompt]
+     config.callback({access_token:'fake',scope:config.scope,expires_in:3600})
+   }}},
    revoke(t,cb){cb({successful:true})}
  }}}
  `,
@@ -106,8 +110,160 @@ function fakeDrive(browser: Browser) {
     await btn(p, 'Google 계정으로 연결').click()
     await expect(p.getByText('demo@example.com')).toBeVisible()
   }
-  return { files, device, btn, open, deny: () => (deny = true), corrupt: (v: boolean) => (corrupt = v) }
+  return {
+    files,
+    device,
+    btn,
+    open,
+    deny: (value = true) => (deny = value),
+    corrupt: (v: boolean) => (corrupt = v),
+  }
 }
+test('server opt-in restores a session after reopening and forgets on disconnect', async ({ browser }) => {
+  test.skip(
+    process.env.VITE_AUTH_ORIGIN !== 'https://auth.example.test',
+    'Needs the isolated mock server environment',
+  )
+  const { device, btn } = fakeDrive(browser)
+  const p = await device()
+  const calls: string[] = []
+  await p.route('https://auth.example.test/**', (r) => {
+    const path = new URL(r.request().url()).pathname
+    calls.push(path)
+    expect(r.request().headers()['x-requested-with']).toBe('XmlHttpRequest')
+    if (path === '/login') expect(r.request().postDataJSON()).toEqual({ code: 'login-code' })
+    return r.fulfill({ json: { access_token: 'fake', expires_in: 3600, session: 'same-browser' } })
+  })
+  await btn(p, '설정 및 백업').click()
+  await btn(p, '자동 동기화').click()
+  await p.getByRole('switch', { name: '이 기기에서 30일간 연결 유지' }).click()
+  await btn(p, 'Google 계정으로 연결').click()
+  await btn(p, '폴더 만들기').click()
+  await p.getByRole('switch', { name: '이 도안 자동 저장' }).click()
+  await btn(p, '닫기').click()
+  await expect(p.locator('.saveStatus')).toHaveText('Drive 저장됨')
+  await p.evaluate(() => sessionStorage.clear())
+  await p.reload()
+  await expect(p.locator('.saveStatus')).toHaveText('Drive 저장됨')
+  await p.locator('.saveStatus').click()
+  await btn(p, '연결 해제').click()
+  await expect(btn(p, 'Google 계정으로 연결')).toBeVisible()
+  expect(calls).toEqual(['/login', '/refresh', '/logout'])
+  await p.close()
+})
+test('opt-in reload restores Drive, expires on 401 and reconnects from the mobile header', async ({
+  browser,
+}) => {
+  const { device, open, btn, files, deny } = fakeDrive(browser)
+  const p = await device()
+  const status = p.locator('header .saveStatus')
+  await open(p)
+  const remember = p.getByRole('switch', { name: '새로고침 후 연결 유지' })
+  await expect(remember).toHaveAttribute('aria-checked', 'false')
+  await remember.click()
+  await btn(p, '폴더 만들기').click()
+  await p.getByRole('switch', { name: '이 도안 자동 저장' }).click()
+  await btn(p, '닫기').click()
+  const stored = () =>
+    JSON.parse(files.find((f) => f.appProperties.auto).bytes.toString()).book.regions[0].done
+  await expect(status).toHaveText('Drive 저장됨')
+  await expect(status).toBeVisible()
+  const hasSession = () =>
+    p.evaluate(() => Object.keys(sessionStorage).some((k) => k.startsWith('dangalpi:drive-session:')))
+  await expect.poll(hasSession).toBe(true)
+  expect(await p.evaluate(() => JSON.stringify([sessionStorage, localStorage]))).not.toMatch(
+    /fake|demo@example/,
+  )
+  await p.reload()
+  await expect(status).toHaveText('Drive 저장됨')
+  expect(await p.evaluate(() => (window as any).loginPrompts)).toBeUndefined()
+  deny()
+  await btn(p, '12단 완료').click()
+  await expect(status).toHaveText('Drive 재연결', { timeout: 7500 })
+  expect(await hasSession()).toBe(false)
+  expect(stored()).toBe(11)
+  await btn(p, '13단 완료').click()
+  deny(false)
+  await p.waitForFunction(() => !!(window as any).google)
+  await status.click()
+  await expect(status).toHaveText('Drive 저장됨')
+  expect(await p.evaluate(() => (window as any).loginPrompts)).toEqual([''])
+  expect(stored()).toBe(13)
+  expect(files.filter((f) => f.appProperties.auto)).toHaveLength(1)
+  await status.click()
+  await btn(p, '연결 해제').click()
+  await expect(remember).toHaveAttribute('aria-checked', 'false')
+  expect(await hasSession()).toBe(false)
+  await p.reload()
+  await expect(status).toHaveText('기기에 저장됨')
+  await p.close()
+})
+
+test('offline reload keeps local progress, resumes on network return and respects turning resume off', async ({
+  browser,
+}) => {
+  const { device, open, btn, files } = fakeDrive(browser)
+  const p = await device()
+  await open(p)
+  await p.getByRole('switch', { name: '새로고침 후 연결 유지' }).click()
+  await btn(p, '폴더 만들기').click()
+  await p.getByRole('switch', { name: '이 도안 자동 저장' }).click()
+  await btn(p, '닫기').click()
+  const status = p.locator('.saveStatus')
+  await expect(status).toHaveText('Drive 저장됨')
+  // Serve the app shell normally but present an offline device to the sync hook.
+  await p.addInitScript(() => {
+    Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
+  })
+  await p.reload()
+  await expect(status).toContainText('오프라인')
+  await btn(p, '12단 완료').click()
+  await expect(btn(p, '13단 완료')).toBeVisible()
+  await p.evaluate(() => {
+    Object.defineProperty(navigator, 'onLine', { value: true })
+    dispatchEvent(new Event('online'))
+  })
+  await expect(status).toHaveText('Drive 저장됨')
+  expect(JSON.parse(files.find((f) => f.appProperties.auto).bytes.toString()).book.regions[0].done).toBe(12)
+  expect(await p.evaluate(() => (window as any).loginPrompts)).toBeUndefined()
+  await status.click()
+  await p.getByRole('switch', { name: '새로고침 후 연결 유지' }).click()
+  expect(
+    await p.evaluate(() =>
+      Object.keys(sessionStorage).some((k) => k.startsWith('dangalpi:drive-session:')),
+    ),
+  ).toBe(false)
+  await p.reload()
+  await expect(status).toHaveText('Drive 재연결')
+  await p.close()
+})
+
+test('an expired session never renews silently and cannot switch to a different folder', async ({
+  browser,
+}) => {
+  const { device, open, btn, files } = fakeDrive(browser)
+  const p = await device()
+  await open(p)
+  await p.getByRole('switch', { name: '새로고침 후 연결 유지' }).click()
+  await btn(p, '폴더 만들기').click()
+  await p.getByRole('switch', { name: '이 도안 자동 저장' }).click()
+  await btn(p, '닫기').click()
+  const status = p.locator('.saveStatus')
+  await expect(status).toHaveText('Drive 저장됨')
+  await p.addInitScript(() => {
+    const now = Date.now()
+    Date.now = () => now + 3600000
+  })
+  await p.reload()
+  await expect(status).toHaveText('Drive 재연결')
+  await p.waitForFunction(() => !!(window as any).google)
+  expect(await p.evaluate(() => (window as any).loginPrompts)).toBeUndefined()
+  files.find((f) => f.mimeType.includes('folder')).id = 'other'
+  await status.click()
+  await expect(p.getByLabel('Drive 저장 폴더')).toHaveValue('')
+  await expect(p.getByRole('switch', { name: '이 도안 자동 저장' })).toHaveCount(0)
+  await p.close()
+})
 test('two browsers transfer immutable progress, reuse the original, and retain local work on failure', async ({
   browser,
 }) => {
@@ -130,7 +286,7 @@ test('two browsers transfer immutable progress, reuse the original, and retain l
   await btn(a, '폴더 만들기').click()
   const send = btn(a, '현재 도안 Drive에 저장')
   await send.click()
-  await expect(a.locator('.remoteList button')).toHaveCount(1)
+  await expect(a.getByText('현재 기록을 따로 저장했어요.')).toBeVisible()
   await btn(a, '닫기').click()
   await btn(a, '도안 관리').click()
   await btn(a, '이름 변경').click()
@@ -144,11 +300,14 @@ test('two browsers transfer immutable progress, reuse the original, and retain l
   await btn(a, '설정 및 백업').click()
   await btn(a, '자동 동기화').click()
   await send.click()
-  await expect(a.locator('.remoteList button')).toHaveCount(2)
+  await expect(a.getByText('현재 기록을 따로 저장했어요.')).toBeVisible()
   expect(files.filter((f) => f.appProperties.sha)).toHaveLength(1)
   const b = await device()
   await open(b)
-  await b.locator('.remoteList button').filter({ hasText: '새 이름' }).click()
+  await btn(b, '내 도안에서 이어 뜨기').click()
+  await b.locator('.workBackups summary').click()
+  await expect(b.locator('.workBackups button')).toHaveCount(2)
+  await b.locator('.workBackups button').filter({ hasText: '새 이름' }).click()
   corrupt(true)
   await btn(b, '사본으로 열기').click()
   await expect(b.getByRole('alert')).toContainText('원본이 바뀌어')
@@ -160,8 +319,8 @@ test('two browsers transfer immutable progress, reuse the original, and retain l
   await expect(b.locator('.noteRead')).toHaveText('배색 시작')
   await btn(b, '내 도안').click()
   await expect(b.locator('.libraryItem')).toHaveCount(2)
-  await expect(btn(b, '새 이름 즐겨찾기')).toHaveAttribute('aria-pressed', 'true')
-  await expect(b.getByLabel('새 이름 작품 상태')).toHaveValue('finished')
+  await expect(btn(b, '새 이름 · 사본 즐겨찾기')).toHaveAttribute('aria-pressed', 'true')
+  await expect(b.getByLabel('새 이름 · 사본 작품 상태')).toHaveValue('finished')
   await btn(b, '닫기').click()
   await btn(b, '설정 및 백업').click()
   await btn(b, '자동 동기화').click()
@@ -225,7 +384,8 @@ test('sync preferences both ways and coalesce automatic saves per device, includ
   await b.setViewportSize({ width: 1024, height: 768 })
   await expect(b.locator('main')).toHaveClass(/panelLeft/)
   await b.setViewportSize({ width: 390, height: 840 })
-  await b.locator('.remoteList button').first().click()
+  await btn(b, '내 도안에서 이어 뜨기').click()
+  await b.locator('.cloudWork').first().click()
   await btn(b, '사본으로 열기').click()
   await expect(btn(b, '14단 완료')).toBeVisible()
   await panel(b)
@@ -258,6 +418,8 @@ test('sync preferences both ways and coalesce automatic saves per device, includ
   expect(stored(1).regions[0].done).toBe(13)
   await a.reload()
   await expect(btn(a, '15단 완료')).toBeVisible()
+  await expect(a.locator('.saveStatus')).toHaveText('Drive 재연결')
+  expect(await a.evaluate(() => !!(window as any).google)).toBe(false)
   await open(a)
   await expect(autosave(a)).toHaveAttribute('aria-checked', 'true')
   await expect(settings(a)).toHaveAttribute('aria-checked', 'true')
@@ -292,7 +454,7 @@ test('automatic image progress leaves checkpoints untouched, recovers after fail
   await open(p)
   await btn(p, '폴더 만들기').click()
   await btn(p, '현재 도안 Drive에 저장').click()
-  await expect(p.locator('.remoteList button')).toHaveCount(1)
+  await expect(p.getByText('현재 기록을 따로 저장했어요.')).toBeVisible()
   const checkpoint = files[0]
   const folder = files.find((f) => f.mimeType.includes('folder'))
   folder.shared = true
@@ -322,6 +484,50 @@ test('automatic image progress leaves checkpoints untouched, recovers after fail
   await p.getByLabel('내 드라이브에 새 폴더 만들기').fill('다른 폴더')
   await btn(p, '폴더 만들기').click()
   await expect(autosave).toHaveAttribute('aria-checked', 'false')
-  await expect(p.locator('.remoteList button')).toHaveCount(0)
+  await btn(p, '내 도안에서 이어 뜨기').click()
+  await expect(p.locator('.workBar')).toBeVisible()
+  await expect(p.locator('.workBackups button')).toHaveCount(0)
   await p.close()
+})
+test('Continue links two devices, pulls a clean edit and preserves diverging work', async ({ browser }) => {
+  const { device, open, btn, files } = fakeDrive(browser)
+  const a = await device()
+  await open(a)
+  await btn(a, '폴더 만들기').click()
+  await a.getByRole('switch', { name: '이 도안 자동 저장' }).click()
+  await btn(a, '닫기').click()
+  const saved = async (p: Page) =>
+    expect(p.locator('header .saveStatus')).toHaveText('Drive 저장됨', { timeout: 9000 })
+  await saved(a)
+  const b = await device()
+  await open(b)
+  await btn(b, '내 도안에서 이어 뜨기').click()
+  await b.locator('.cloudWork').click()
+  await btn(b, '이어서 뜨기').click()
+  await btn(b, '12단 완료').click()
+  await saved(b)
+  const reload = (p: Page) => p.evaluate(() => window.dispatchEvent(new Event('online')))
+  await reload(a)
+  await expect(btn(a, '13단 완료')).toBeVisible()
+  await btn(a, '내 도안').click()
+  await expect(a.locator('.shelfCard')).toHaveCount(1)
+  await expect(a.locator('.cloudWork')).toHaveCount(0)
+  await btn(a, '닫기').click()
+  await a.context().setOffline(true)
+  await btn(a, '13단 완료').click()
+  await btn(b, '한 단 되돌리기').click()
+  await saved(b)
+  await a.context().setOffline(false)
+  await btn(a, '두 기록 비교').click()
+  await a.locator('.workActions').click()
+  await expect(btn(a, '이 기기 기록 사용')).toBeVisible()
+  await btn(a, 'Drive 기록 사용').click()
+  await expect(btn(a, '12단 완료')).toBeVisible()
+  await saved(a)
+  await btn(a, '내 도안').click()
+  await a.locator('.workActions').click()
+  await a.locator('.workChoice summary').click()
+  await expect(a.locator('.workChoice details button').first()).toContainText('13단 완료')
+  expect(files.filter((f) => f.appProperties.auto)).toHaveLength(2)
+  await Promise.all([a.close(), b.close()])
 })
