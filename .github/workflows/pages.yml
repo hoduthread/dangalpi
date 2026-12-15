@@ -22,7 +22,6 @@ jobs:
       - run: npm run build
         env:
           VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
-          VITE_TOONATION_URL: ${{ vars.TOONATION_URL }}
           VITE_BUYMEACOFFEE_URL: ${{ vars.BUYMEACOFFEE_URL }}
       - uses: actions/upload-pages-artifact@v5
         with:

@@ -34,9 +34,9 @@ Google 로그인에 승인된 JavaScript 원본은 `https://dangalpi.com`과 기
 
 ### 선택 후원 링크
 
-GitHub Actions의 저장소 변수 `TOONATION_URL`과 `BUYMEACOFFEE_URL`에 운영자가 확인한 공개 후원 주소를 넣고 Pages 워크플로를 실행한다. 각각 `https://toon.at/donate/아이디`, `https://buymeacoffee.com/아이디` 형식의 전체 주소를 사용한다. 로컬에서는 변수명 앞에 `VITE_`를 붙인다. 주소는 빌드에 공개되므로 계좌, 키, 정산 화면이나 비공개 위젯 링크를 넣지 않는다.
+GitHub Actions의 저장소 변수 `BUYMEACOFFEE_URL`에 Buy Me a Coffee 공개 프로필 주소(`https://buymeacoffee.com/dangalpi`)를 넣고 Pages 워크플로를 실행한다. 로컬 개발에서는 `VITE_BUYMEACOFFEE_URL`을 사용한다. 주소가 없거나 형식이 잘못되면 후원 메뉴가 숨겨진다.
 
-등록된 링크만 설정 및 백업의 화면 설정 하단과 소개 페이지에 표시한다. 둘 다 없으면 후원 메뉴가 숨겨진다. 브라우저 언어가 한국어이면 투네이션, 그 외에는 Buy Me a Coffee를 먼저 보여 준다. 결제는 외부 페이지에서만 진행되며 단갈피 기능에는 영향이 없다.
+설정 및 백업의 화면 설정 하단과 소개 페이지에 같은 후원 링크를 표시한다. 외부 페이지는 링크를 누를 때만 열린다. 실 한 볼의 기본 가격을 변경하면 `src/Support.tsx`의 `priceUSD`와 후원 페이지 소개글도 함께 갱신한다. 후원 여부와 무관하게 모든 기능을 무료로 쓸 수 있다.
 
 ## 사용 순서
 

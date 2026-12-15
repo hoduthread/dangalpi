@@ -8,6 +8,10 @@
   font-size: 14px;
   line-height: 1.5;
 }
+.yarnSupport:lang(ja),
+.yarnSupport:lang(zh) {
+  word-break: normal;
+}
 #support .yarnSupport {
   margin-top: 24px;
 }
@@ -27,7 +31,7 @@
   font-size: 18px;
 }
 .yarnSupport summary svg,
-.yarnSupport a span {
+.yarnSupport .price {
   margin-left: auto;
   flex: none;
 }
@@ -38,12 +42,10 @@
   margin: 0 14px 12px;
   color: #655749;
 }
-.yarnSupport > div {
-  display: grid;
-  gap: 7px;
-  padding: 0 12px;
-}
 .yarnSupport a {
+  margin: 0 12px;
+  display: grid;
+  grid-template-columns: 1fr auto auto;
   background: white;
   color: #3f463b;
   border-radius: 10px;
@@ -54,7 +56,7 @@
 .yarnSupport a:focus-visible {
   color: #ae4229;
 }
-.yarnSupport a span,
+.yarnSupport .price,
 .yarnSupport small {
   font-size: 12px;
   font-weight: 500;
@@ -68,6 +70,15 @@
   flex: none;
 }
 @media (max-width: 380px) {
+  .yarnSupport a {
+    grid-template-columns: 1fr auto;
+  }
+  .yarnSupport a svg {
+    grid-area: 1 / 2 / 3;
+  }
+  .yarnSupport .price {
+    margin-left: 0;
+  }
   .yarnSupport summary,
   .yarnSupport a {
     padding-inline: 10px;
