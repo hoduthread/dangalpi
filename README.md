@@ -1,10 +1,12 @@
 # 단갈피
 
-**뜨던 단을 기억하는 도안 작업실** · [단갈피 열기](https://hoduthread.github.io/dangalpi/)
+**뜨던 단을 기억하는 도안 작업실** · [단갈피 열기](https://dangalpi.com/)
 
 PDF와 사진 속 도안을 한 단씩 읽고, 멈춘 코를 표시해 다음에 이어 뜰 수 있습니다. 글 도안도 직접 입력할 수 있습니다. 설치 없이 예시 차트로 시작해 보세요.
 
 모든 뜨개 기능을 로그인 없이 무료로 사용할 수 있습니다. 도안과 작업 기록은 현재 브라우저에 저장합니다. 다른 기기에서 이어 뜨려면 도안 이름을 눌러 **백업 및 복원**을 선택하거나 **내 도안 → 다른 기기에서 이어 뜨기**를 엽니다.
+
+**기존 GitHub 주소에서 사용하셨다면** 브라우저에만 저장한 도안은 새 주소로 자동 이전되지 않습니다. 기존 탭이 열려 있다면 닫기 전에 도안마다 **백업 및 복원**에서 파일을 저장하세요. 새 주소에서 **백업에서 가져오기**로 `.knit.zip` 파일을 열거나, Google Drive에 저장해 둔 도안을 **사본으로 열기**로 가져오세요. 화면 설정 동기화와 도안 자동 저장은 새 주소에서 다시 켜 주세요.
 
 ### 내 도안과 다른 기기에서 이어 뜨기
 
@@ -20,7 +22,7 @@ PDF와 사진 속 도안을 한 단씩 읽고, 멈춘 코를 표시해 다음에
 
 Google Drive API를 사용하는 웹 OAuth 클라이언트의 공개 ID를 GitHub Actions 저장소 변수 `GOOGLE_CLIENT_ID`에 설정하고 Pages 워크플로를 실행한다. 로컬 개발은 `VITE_GOOGLE_CLIENT_ID`를 쓴다. 공개 ID가 없으면 Google SDK를 불러오지 않으며 파일 백업과 로컬 기능은 그대로 동작한다. 클라이언트 비밀번호나 사용자 토큰을 빌드에 넣지 않는다.
 
-승인된 JavaScript 원본은 `https://hoduthread.github.io`이며 배포 경로는 제외한다. [소개](https://hoduthread.github.io/dangalpi/about.html)와 [개인정보 안내](https://hoduthread.github.io/dangalpi/privacy.html)를 제공한다. Drive 권한은 `drive.file` 하나다. Drive API는 무료 Standard 등급으로 유지한다. 테스트 단계에서는 등록된 테스트 사용자만 접속할 수 있다. 실제 사용자에게 개방하기 전에 Google Auth Platform의 게시 상태를 확인한다.
+Google 로그인에 승인된 JavaScript 원본은 `https://dangalpi.com`과 기존 `https://hoduthread.github.io`다. [소개](https://dangalpi.com/about.html)와 [개인정보 안내](https://dangalpi.com/privacy.html)를 제공한다. Drive 권한은 `drive.file` 하나다. Drive API는 무료 Standard 등급으로 유지한다. 테스트 단계에서는 등록된 테스트 사용자만 접속할 수 있다. 실제 사용자에게 개방하기 전에 Google Auth Platform의 게시 상태를 확인한다.
 
 ## 사용 순서
 
