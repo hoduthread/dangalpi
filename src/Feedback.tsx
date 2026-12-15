@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { CheckCircle2, Send } from 'lucide-react'
 import { tr } from './i18n'
 import { Modal } from './ui'
@@ -8,6 +8,30 @@ import './feedback.css'
 const formKey = import.meta.env.VITE_WEB3FORMS_ACCESS_KEY?.trim() ?? ''
 export const feedbackEnabled = /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(formKey)
 const categories = ['사용 중 불편', '오류 신고', '기능 제안', '기타'] as const
+const cooldownKey = 'dangalpi.feedback.lastSent'
+const cooldownMs = 30_000
+let lastSent = 0
+
+function remainingSeconds() {
+  let sent = lastSent
+  try {
+    const stored = Number(localStorage.getItem(cooldownKey))
+    if (Number.isFinite(stored) && stored <= Date.now()) sent = Math.max(sent, stored)
+  } catch {
+    // If browser storage is disabled, keep the limit for this tab.
+  }
+  const elapsed = Date.now() - sent
+  return elapsed < 0 ? 0 : Math.max(0, Math.ceil((cooldownMs - elapsed) / 1000))
+}
+
+function recordSuccess() {
+  lastSent = Date.now()
+  try {
+    localStorage.setItem(cooldownKey, String(lastSent))
+  } catch {
+    // Storage errors must not turn a successful submission into a retry.
+  }
+}
 
 export function FeedbackDialog({ close }: { close: () => void }) {
   const [category, setCategory] = useState<string>(categories[0])
@@ -16,12 +40,50 @@ export function FeedbackDialog({ close }: { close: () => void }) {
   const [state, setState] = useState<'draft' | 'sending' | 'sent' | 'error'>('draft')
   const sending = state === 'sending'
   const pending = useRef(false)
+  const [seconds, setSeconds] = useState(remainingSeconds)
+  useEffect(() => {
+    let timer: number
+    function refresh() {
+      window.clearTimeout(timer)
+      const left = remainingSeconds()
+      setSeconds(left)
+      if (left) timer = window.setTimeout(refresh, 250)
+    }
+    function changed(event: StorageEvent) {
+      if (event.key === cooldownKey) refresh()
+    }
+    refresh()
+    window.addEventListener('storage', changed)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('storage', changed)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [])
+
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    if (!feedbackEnabled || pending.current || !message.trim()) return
+    if (!feedbackEnabled || pending.current || !message.trim() || remainingSeconds()) return
     if (new FormData(e.currentTarget).has('botcheck')) return
     pending.current = true
     setState('sending')
+    try {
+      // Serialize simultaneous submits in tabs sharing this origin.
+      if (navigator.locks) await navigator.locks.request(cooldownKey, send)
+      else await send()
+    } catch {
+      setState('error')
+    } finally {
+      pending.current = false
+    }
+  }
+
+  async function send() {
+    if (remainingSeconds()) {
+      setState('draft')
+      return
+    }
     const controller = new AbortController()
     const timeout = window.setTimeout(() => controller.abort(), 15000)
     try {
@@ -40,11 +102,9 @@ export function FeedbackDialog({ close }: { close: () => void }) {
         }),
       })
       if (!response.ok || (await response.json()).success !== true) throw new Error()
+      recordSuccess()
       setState('sent')
-    } catch {
-      setState('error')
     } finally {
-      pending.current = false
       window.clearTimeout(timeout)
     }
   }
@@ -119,9 +179,15 @@ export function FeedbackDialog({ close }: { close: () => void }) {
               {tr('전송을 확인하지 못했어요. 내용을 복사해 두거나 잠시 후 다시 시도해 주세요.')}
             </p>
           )}
-          <button type="submit" className="primary" disabled={sending || !message.trim()}>
+          <button type="submit" className="primary" disabled={sending || seconds > 0 || !message.trim()}>
             <Send size={16} />{' '}
-            {sending ? tr('보내는 중…') : state === 'error' ? tr('다시 시도') : tr('의견 보내기')}
+            {sending
+              ? tr('보내는 중…')
+              : seconds > 0
+                ? tr('{0}초 후 전송 가능', seconds)
+                : state === 'error'
+                  ? tr('다시 시도')
+                  : tr('의견 보내기')}
           </button>
         </form>
       )}

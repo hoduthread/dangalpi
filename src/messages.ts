@@ -81,6 +81,12 @@ export const messages: Record<string, readonly [string, string, string, string]>
     'No se adjuntan patrones ni registros de trabajo. Web3Forms guarda tus comentarios hasta 30 días.',
   ],
   '보내는 중…': ['Sending…', '送信中…', '发送中…', 'Enviando…'],
+  '{0}초 후 전송 가능': [
+    'Send again in {0}s',
+    'あと{0}秒で送信できます',
+    '{0} 秒后可再次发送',
+    'Volver a enviar en {0} s',
+  ],
   '전송을 확인하지 못했어요. 내용을 복사해 두거나 잠시 후 다시 시도해 주세요.': [
     'We couldn’t confirm delivery. Copy your message or try again later.',
     '送信を確認できませんでした。内容をコピーするか、しばらくしてからもう一度お試しください。',
