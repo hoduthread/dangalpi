@@ -79,6 +79,8 @@ import { SaveStatus } from './SaveStatus'
 import { useAppUpdate } from './useAppUpdate'
 import { ScreenTools } from './ScreenTools'
 import { inspect, inspectFile } from './render'
+import { PhotoSetup } from './PhotoSetup'
+import { isPhotoFile, packPages } from './photoPages'
 import { demo } from './sample'
 import {
   backup,
@@ -326,13 +328,21 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
       wait('')
     }
   }
+  function importSelection(files: File[]) {
+    if (!files.length || busy) return
+    if (files.length === 1) return void upload(files[0])
+    if (!files.every(isPhotoFile)) {
+      notice(tr('JPG와 PNG 사진만 함께 묶을 수 있어요.'))
+      return
+    }
+    open({ name: 'photoSetup', files, folder: dialog?.name === 'add' ? dialog.folder : undefined })
+  }
   async function upload(f: File, old?: NonNullable<Legacy['pdfs']>[number]) {
     await run(tr('도안을 여는 중…'), async () => {
       // Mobile file providers sometimes omit extensions and MIME metadata.
       const pdf =
         /\.pdf$/i.test(f.name) || f.type === 'application/pdf' || (await f.slice(0, 5).text()) === '%PDF-'
-      if (!pdf && !/\.(png|jpe?g)$/i.test(f.name) && !/^image\/(png|jpeg)$/.test(f.type))
-        throw Error(tr('PDF, JPG, PNG 파일을 선택하세요.'))
+      if (!pdf && !isPhotoFile(f)) throw Error(tr('PDF, JPG, PNG 파일을 선택하세요.'))
       const id = await digest(f)
       if (old && id !== old.hash) throw Error(tr('기존 기록과 파일 내용이 달라요. 같은 원본을 선택하세요.'))
       const prior = await find(id)
@@ -596,7 +606,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
               >
                 <ImagePlus size={34} />
                 <b>{tr('사진 열기')}</b>
-                <span>JPG · PNG</span>
+                <span>{tr('JPG · PNG 여러 장 가능')}</span>
               </button>
             </div>
             <small>{tr('PDF가 안 보이면 Safari나 Chrome에서 단갈피를 열고 파일을 선택하세요.')}</small>
@@ -803,6 +813,31 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
               {tr('개인정보 처리 안내')}
             </a>
           </SettingsDialog>
+        )
+      case 'photoSetup':
+        return (
+          <PhotoSetup
+            files={d.files}
+            busy={!!busy}
+            close={() => {
+              if (!busy) close()
+            }}
+            save={(title, pages) =>
+              run(tr('도안을 여는 중…'), async () => {
+                const { blob, ext } = await packPages(pages)
+                const id = await digest(blob)
+                const prior = await find(id)
+                if (prior) {
+                  await activate(prior)
+                  notice(tr('저장된 도안을 이어서 열었어요.'))
+                  return
+                }
+                const next = makeBook(id, title, 'image', title + '.' + ext, pages.length)
+                if (d.folder) next.folder = d.folder
+                await activate(next, blob)
+              })
+            }
+          />
         )
       case 'pdfSetup':
         return (
@@ -1388,12 +1423,12 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
           locked ||
           editing ||
           dialog?.name === 'pdfSetup' ||
+          dialog?.name === 'photoSetup' ||
           dialog?.name === 'update' ||
           dialog?.name === 'tour'
         )
           return
-        const f = e.dataTransfer.files[0]
-        if (f) upload(f)
+        importSelection(Array.from(e.dataTransfer.files))
       }}
     >
       <input
@@ -1412,11 +1447,11 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
         type="file"
         ref={photoInput}
         hidden
+        multiple
         accept="image/jpeg,image/png"
         aria-label={tr('도안 사진')}
         onChange={(e) => {
-          const f = e.target.files?.[0]
-          if (f) upload(f)
+          importSelection(Array.from(e.target.files ?? []))
           e.target.value = ''
         }}
       />

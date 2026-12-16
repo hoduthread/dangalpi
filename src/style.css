@@ -1851,6 +1851,7 @@ footer .primary {
   padding: 25px 10px;
   background: #fff9f4;
   flex-direction: column;
+  justify-content: flex-start;
   border-radius: 14px;
   word-break: keep-all;
   overflow-wrap: anywhere;
@@ -1867,6 +1868,7 @@ footer .primary {
   font-size: 18px;
 }
 .fileDrop span {
+  text-wrap: balance;
   font-size: 14px;
   font-weight: 450;
   color: var(--muted);

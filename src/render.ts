@@ -5,6 +5,7 @@ import { pdfSizes, type SizeList } from './pdfSizes'
 import { hasSizeList } from './patternSize'
 import { markBoxes, type SizeRun } from './sizeHighlights'
 import { fileFor } from './storage'
+import { inspectPages, isPagePack, unpackPages } from './photoPages'
 import { sheet } from './sample'
 import { clamp, type Book, type Box, type Point } from './model'
 const root = new URL(import.meta.env.DEV ? './node_modules/pdfjs-dist/' : './pdf/', document.baseURI).href
@@ -33,6 +34,7 @@ export async function inspectFile(
   lookForSizes: boolean,
 ): Promise<{ pages: number; sizes?: SizeList }> {
   if (!isPDF) {
+    if (await isPagePack(file)) return { pages: await inspectPages(file) }
     const url = URL.createObjectURL(file)
     try {
       const image = new Image()
@@ -65,6 +67,9 @@ export async function inspectFile(
     await task.destroy()
   }
 }
+// Decode the archive once while flipping pages. Keep the compressed image
+// files, never full-size canvases for the other pages.
+let activePhotos: { id: string; pages: Promise<Blob[]> } | undefined
 async function renderPage(
   b: Book,
   page: number,
@@ -74,10 +79,30 @@ async function renderPage(
 ) {
   let task: PDFDocumentLoadingTask | undefined
   try {
-    async function source() {
+    async function original() {
       const blob = b.kind === 'demo' ? sheet(page) : await fileFor(b.id)
       if (!blob) throw Error(tr('원본을 찾지 못했습니다.'))
       return blob
+    }
+    async function source() {
+      if (b.kind !== 'image' || b.pages === 1) {
+        if (!cover) activePhotos = undefined
+        return original()
+      }
+      let pack = activePhotos?.id === b.id ? activePhotos.pages : undefined
+      if (!pack) {
+        if (cover && page === 0) return (await unpackPages(await original(), true))[0]
+        pack = original().then(unpackPages)
+        if (!cover) activePhotos = { id: b.id, pages: pack }
+      }
+      try {
+        const pages = await pack
+        if (pages.length !== b.pages || !pages[page]) throw Error()
+        return pages[page]
+      } catch (e) {
+        if (activePhotos?.pages === pack) activePhotos = undefined
+        throw e
+      }
     }
     const canvas = document.createElement('canvas'),
       ctx = canvas.getContext('2d', { willReadFrequently: !cover })!
@@ -229,6 +254,12 @@ export function renderCover(book: Book, signal: AbortSignal) {
 }
 
 export function useCanvas(b: Book, page: number) {
+  useEffect(
+    () => () => {
+      if (activePhotos?.id === b.id) activePhotos = undefined
+    },
+    [b.id],
+  )
   const key = [b.id, page, b.contrast, b.kind === 'demo' ? language() : ''].join(':')
   const sizeKey =
     b.kind === 'pdf' && hasSizeList(b.sizeChoice) && b.sizeChoice.highlight !== false

@@ -347,6 +347,40 @@ test('an expired session never renews silently and cannot switch to a different 
   await expect(p.getByRole('switch', { name: '이 도안 자동 저장' })).toHaveCount(0)
   await p.close()
 })
+test('a photo bundle syncs as one original with page position and bookmarks', async ({ browser }) => {
+  const { device, btn, open, files } = fakeDrive(browser)
+  const a = await device()
+  const b = await device()
+  try {
+    await a.getByLabel('도안 사진').setInputFiles(['public/icon-192.png', 'public/icon-512.png'])
+    await a.getByLabel('도안 이름', { exact: true }).fill('두 쪽 도안')
+    await btn(a, '도안 열기').click()
+    await btn(a, '다음 쪽').click()
+    await expect(a.locator('.page canvas')).toHaveAttribute('width', '512')
+    await btn(a, '책갈피').click()
+    await a.locator('.page').click({ position: { x: 85, y: 95 } })
+    await open(a)
+    await btn(a, '폴더 만들기').click()
+    await btn(a, '현재 도안 Drive에 저장').click()
+    await expect(a.getByText('현재 기록을 따로 저장했어요.')).toBeVisible()
+    const originals = files.filter((f) => f.appProperties.dangalpi === 'original-v1')
+    expect(originals).toHaveLength(1)
+    expect(originals[0].mimeType).toBe('application/zip')
+    await open(b)
+    await btn(b, '내 도안에서 이어 뜨기').click()
+    await b.locator('.workBackups summary').click()
+    await b.locator('.workBackups button').filter({ hasText: '두 쪽 도안' }).click()
+    await btn(b, '사본으로 열기').click()
+    await expect(btn(b, '쪽 선택')).toHaveText('2 / 2')
+    await expect(b.locator('.page canvas')).toHaveAttribute('width', '512')
+    await btn(b, '쪽 선택').click()
+    await expect(btn(b, '2쪽')).toHaveAccessibleDescription(/책갈피/)
+    await btn(b, '1쪽').click()
+    await expect(b.locator('.page canvas')).toHaveAttribute('width', '192')
+  } finally {
+    await Promise.all([a.close(), b.close()])
+  }
+})
 test('two browsers transfer immutable progress, reuse the original, and retain local work on failure', async ({
   browser,
 }) => {

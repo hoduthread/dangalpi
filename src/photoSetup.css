@@ -1,0 +1,163 @@
+.photoSetup .spread button {
+  min-height: 36px;
+  color: var(--green);
+}
+.photoSetup > small {
+  margin-top: -10px;
+  line-height: 1.55;
+}
+.photoOrder {
+  list-style: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 0;
+  margin: 0;
+  overflow-y: auto;
+  max-height: 43dvh;
+  overscroll-behavior: contain;
+}
+.photoOrder li {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  align-items: center;
+}
+.photoThumb {
+  width: 100%;
+  height: 86px;
+  background: var(--tint);
+  border-radius: 9px;
+  position: relative;
+  overflow: hidden;
+}
+.photoThumb canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.photoThumb svg {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  color: white;
+  background: #292416bb;
+  padding: 4px;
+  border-radius: 6px;
+  box-sizing: content-box;
+}
+.photoOrder li > div small {
+  display: block;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  margin-top: 4px;
+}
+.photoMoves,
+.photoTools {
+  display: flex;
+  gap: 5px;
+}
+.photoMoves .ico {
+  width: 40px;
+  height: 40px;
+  color: var(--green);
+  background: var(--tint);
+}
+.photoMoves .ico:disabled {
+  opacity: 0.28;
+}
+.photoMoves .ico:last-child {
+  color: var(--muted);
+  background: none;
+}
+.photoTools button {
+  flex: 1;
+  min-height: 42px;
+}
+.photoStage {
+  display: flex;
+  background: var(--tint);
+  padding: 22px;
+  border-radius: 14px;
+  overflow: hidden;
+  justify-content: center;
+  align-items: center;
+}
+.photoCrop {
+  position: relative;
+  max-width: 100%;
+  touch-action: none;
+  user-select: none;
+}
+.photoCrop canvas:not([hidden]) {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 46dvh;
+}
+.cropBox {
+  position: absolute;
+  cursor: move;
+  outline: 2px solid var(--accent);
+  box-shadow: 0 0 0 200vmax #1e191578;
+  touch-action: none;
+}
+.cropBox button {
+  position: absolute;
+  width: 38px;
+  height: 38px;
+  touch-action: none;
+}
+.cropBox button:before {
+  content: '';
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid white;
+  box-shadow: 0 1px 4px #2a180944;
+}
+.cropBox .nw,
+.cropBox .ne {
+  top: -19px;
+}
+.cropBox .sw,
+.cropBox .se {
+  bottom: -19px;
+}
+.cropBox .nw,
+.cropBox .sw {
+  left: -19px;
+}
+.cropBox .ne,
+.cropBox .se {
+  right: -19px;
+}
+.cropBox .nw,
+.cropBox .se {
+  cursor: nwse-resize;
+}
+.cropBox .ne,
+.cropBox .sw {
+  cursor: nesw-resize;
+}
+@media (max-width: 480px) {
+  .photoOrder li {
+    grid-template-columns: 68px minmax(0, 1fr);
+    gap: 3px 12px;
+  }
+  .photoThumb {
+    grid-row: span 2;
+  }
+  .photoMoves {
+    gap: 8px;
+  }
+  .photoMoves .ico:last-child {
+    margin-left: auto;
+  }
+}

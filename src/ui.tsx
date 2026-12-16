@@ -33,6 +33,7 @@ export type Dialog =
         | 'log'
     }
   | { name: 'add' | 'text'; folder?: string }
+  | { name: 'photoSetup'; files: File[]; folder?: string }
   | { name: 'pdfSetup'; draft: Book; file: File; sizes?: SizeList }
   | {
       name: 'region'
