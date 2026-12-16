@@ -281,13 +281,13 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
     const copy = structuredClone(before)
     change(copy)
     const entry = (copy.log?.length ?? 0) > (before.log?.length ?? 0) ? copy.log!.at(-1) : undefined
-    if (copy.workTime?.pausedEstimate && !(entry && /^\d+단 완료$/.test(entry.action))) {
+    if (entry && /^\d+단 완료$/.test(entry.action)) setEstimate(rowCompleted(copy, estimate, entry.at))
+    else if (copy.workTime?.pausedEstimate) {
       if (entry && ['되돌림', '단수 변경', '시점 복원'].includes(entry.action))
         copy.workTime.pausedEstimate.skipPace = true
       setEstimate(undefined)
     } else if (copy.workTime?.elapsed !== undefined || before.workTime?.elapsed !== undefined)
       setEstimate(undefined)
-    else if (entry && /^\d+단 완료$/.test(entry.action)) setEstimate(rowCompleted(copy, estimate, entry.at))
     else if (entry && (entry.action === '되돌림' || entry.action === '단수 변경')) {
       const backwards = rowProgress(copy).done < rowProgress(before).done
       setEstimate(backwards ? rowRewound(copy, estimate, entry.at) : undefined)
@@ -1497,7 +1497,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             </p>
             <p>
               {tr(
-                '상단의 초록색 Ⅱ를 누르면 그때까지의 시간을 기록하고 멈춰요. ▶를 누르면 이어서 재요. 자동 추정 중에 수동 타이머를 새로 시작하려면 시간을 눌러 작업 로그에서 수동 시작을 선택하세요.',
+                '상단의 초록색 Ⅱ를 누르면 그때까지의 시간을 기록하고 멈춰요. 자동·수동 모두 ▶를 누르거나 한 단을 완료하면 이어서 재요. 자동 추정 중에 수동 타이머를 새로 시작하려면 시간을 눌러 작업 로그에서 수동 시작을 선택하세요.',
               )}
             </p>
             <p>

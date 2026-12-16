@@ -165,6 +165,21 @@ test('resume credits exactly the frozen part. The next row is one sample, never 
   assert.equal(worked(book.workTime, 800 * m), 129 * m)
 })
 
+test('a paused manual session resumes at confirmation even from zero, without adding a row estimate', () => {
+  const book = { workTime: { spans: [], pace: [8 * m] } }
+  startManual(book, undefined, 0)
+  pauseTimer(book, 0)
+  assert.equal(rowCompleted(book, undefined, 90 * m), undefined)
+  assert.equal(book.workTime.since, 90 * m)
+  rowCompleted(book, undefined, 92 * m)
+  assert.equal(book.workTime.since, 90 * m)
+  pauseTimer(book, 95 * m)
+  assert.equal(book.workTime.elapsed, 5 * m)
+  rowCompleted(book, undefined, 125 * m)
+  assert.deepEqual(timeTotals(book.workTime, 128 * m), { ms: 8 * m, approximate: false })
+  assert.deepEqual(book.workTime.pace, [8 * m])
+})
+
 test('manual takeover, midnight and approximate calendar totals stay consistent', () => {
   const day = new Date(2026, 11, 13).getTime()
   const book = { id: 'A', title: 'A' }

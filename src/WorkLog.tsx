@@ -176,6 +176,11 @@ function Today({ summary, card, ...props }: TimerProps & { summary: () => void; 
           )}
         </div>
       </div>
+      {manual && !running && (
+        <small className="estimateHint">
+          {tr('한 단을 완료하면 수동 타이머가 다시 시작돼요. 멈춰 있던 시간은 더하지 않아요.')}
+        </small>
+      )}
       {paused && (
         <small className="estimateHint">
           {tr(

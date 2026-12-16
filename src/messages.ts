@@ -1440,12 +1440,18 @@ export const messages: Record<string, readonly [string, string, string, string]>
     '测得该作品完整一行的用时后，会据此估算并补上之前未计时的行。',
     'Cuando se mida una vuelta completa de este proyecto, se usará para estimar el tiempo de las vueltas sin medir.',
   ],
-  '상단의 초록색 Ⅱ를 누르면 그때까지의 시간을 기록하고 멈춰요. ▶를 누르면 이어서 재요. 자동 추정 중에 수동 타이머를 새로 시작하려면 시간을 눌러 작업 로그에서 수동 시작을 선택하세요.':
+  '한 단을 완료하면 수동 타이머가 다시 시작돼요. 멈춰 있던 시간은 더하지 않아요.': [
+    'Completing a row resumes the manual timer. Time spent paused is excluded.',
+    '段を完了すると手動タイマーが再開します。一時停止中の時間は含まれません。',
+    '完成一行后手动计时器会自动继续，暂停期间的时间不计入。',
+    'Al completar una vuelta se reanuda el temporizador manual. El tiempo en pausa no se suma.',
+  ],
+  '상단의 초록색 Ⅱ를 누르면 그때까지의 시간을 기록하고 멈춰요. 자동·수동 모두 ▶를 누르거나 한 단을 완료하면 이어서 재요. 자동 추정 중에 수동 타이머를 새로 시작하려면 시간을 눌러 작업 로그에서 수동 시작을 선택하세요.':
     [
-      'Tap the green Ⅱ to save your time and pause. Tap ▶ to resume. To start a new manual timer while estimating, tap the time and choose Start manually in the work log.',
-      '上部の緑のⅡを押すと、その時点までを記録して一時停止します。▶で再開します。自動推定中に手動タイマーを新しく始めるには、時間を押して作業ログで「手動で開始」を選びます。',
-      '点击顶部绿色的 Ⅱ 保存已用时间并暂停。点击 ▶ 继续。自动估算期间如需重新手动计时，点击时间，在编织日志中选择“手动开始”。',
-      'Pulsa el Ⅱ verde para guardar el tiempo y pausar. Pulsa ▶ para reanudar. Para iniciar un temporizador manual nuevo durante la estimación, toca el tiempo y elige Inicio manual en el diario.',
+      'Tap the green Ⅱ to save your time and pause. Tap ▶ or complete a row to resume either timer. To start a new manual timer while estimating, tap the time and choose Start manually in the work log.',
+      '上部の緑のⅡを押すと、その時点までを記録して一時停止します。自動でも手動でも、▶を押すか段を完了すると再開します。自動推定中に手動タイマーを新しく始めるには、時間を押して作業ログで「手動で開始」を選びます。',
+      '点击顶部绿色的 Ⅱ 保存已用时间并暂停。无论自动还是手动计时，点击 ▶ 或完成一行即可继续。自动估算期间如需重新手动计时，点击时间，在编织日志中选择“手动开始”。',
+      'Pulsa el Ⅱ verde para guardar el tiempo y pausar. Pulsa ▶ o completa una vuelta para reanudar cualquiera de los dos temporizadores. Para iniciar un temporizador manual nuevo durante la estimación, toca el tiempo y elige Inicio manual en el diario.',
     ],
   '수동 타이머는 다른 앱을 보거나 화면을 잠가도 계속 흐르고 탭을 닫거나 다른 도안을 열면 멈춰요. 작업 로그에서 종료하면 다음 단을 완료할 때부터 다시 자동으로 추정해요.':
     [

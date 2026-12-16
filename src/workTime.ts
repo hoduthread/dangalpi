@@ -153,7 +153,11 @@ export function rowRewound(b: Book, timer: Estimate | undefined, now: number): E
 }
 
 export function rowCompleted(b: Book, timer: Estimate | undefined, now: number): Estimate | undefined {
-  if (b.workTime?.elapsed !== undefined) return
+  if (b.workTime?.elapsed !== undefined) {
+    // Resume at confirmation without counting the break or estimating the same row.
+    if (b.workTime.since === undefined) startTimer(b, now)
+    return
+  }
   if (timer && !timer.skipPace && now === timer.since) return timer
   const work: WorkTime = (b.workTime ??= { spans: [] })
   const previous = timer ?? work.pausedEstimate
