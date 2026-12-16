@@ -857,7 +857,14 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
           />
         )
       case 'kit':
-        return <KitDialog close={close} back={() => open({ name: 'tools' })} />
+        return (
+          <KitDialog
+            close={close}
+            back={() => open({ name: 'tools' })}
+            sync={sync}
+            drive={() => open({ name: 'settings', section: 'drive' })}
+          />
+        )
       case 'projectInfo':
         return (
           <ProjectInfo

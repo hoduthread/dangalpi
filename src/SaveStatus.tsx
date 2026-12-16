@@ -30,7 +30,7 @@ function status({ session, sync, id, saving, error }: Props) {
     return { label: tr('Google 연결 중…'), icon: RefreshCw, tone: 'waiting', short: tr('연결 중') }
   if (session.reconnect)
     return { label: tr('Drive 재연결'), icon: CloudAlert, tone: 'alert', short: tr('재연결') }
-  if (!session.online && (active || session.restoring))
+  if (!session.online && (active || sync?.kit || session.restoring))
     return {
       label: tr('Drive 대기 중') + ' · ' + tr('오프라인'),
       icon: CloudOff,

@@ -4,6 +4,8 @@ import { validPlaces } from './places.ts'
 import { validGauge } from './gauge.ts'
 import { validMaterials } from './materials.ts'
 import type { KitItem } from './kit.ts'
+import { cleanItem, tick, type KitRow } from './kitData.ts'
+import { digest } from './photos.ts'
 import { validSize } from './patternSize.ts'
 import { validStickies } from './stickies.ts'
 import { openDB, type DBSchema } from 'idb'
@@ -107,17 +109,51 @@ const database = openDB<Library>(dbName, 1, {
 export const fileFor = async (id: string) => (await database).get('files', id)
 const photoKey = (sha: string) => 'photo:' + sha
 export const photoFor = (sha: string) => fileFor(photoKey(sha))
-// The kit belongs to this browser, separately from project files and work photos.
+// Keep v1 items readable. Revisions include tombstones so a stale device
+// cannot bring deleted items back on the next sync.
 const kitKey = (id: string) => 'kit:' + id
-export async function kitItems(): Promise<KitItem[]> {
-  const rows = await (await database).getAll('settings', IDBKeyRange.bound('kit:', 'kit:\uffff'))
-  return rows.map((row) => JSON.parse(row))
+const kitRange = () => IDBKeyRange.bound('kit:', 'kit:\uffff')
+const kitRevision = 'kit-revision'
+export const kitRevisionId = async () => (await database).get('settings', kitRevision)
+const kitChanged = () => window.dispatchEvent(new Event('dangalpi-kit'))
+const versions = new WeakMap<KitItem, string | undefined>()
+export class KitChanged extends Error {}
+async function writerId() {
+  const tx = (await database).transaction('settings', 'readwrite')
+  const writer = await tx.store.get('kit-writer')
+  if (writer) return writer
+  const id = crypto.randomUUID()
+  await Promise.all([tx.store.put(id, 'kit-writer'), tx.done])
+  return id
 }
-export async function storeKit(item: KitItem, photo?: Blob | null, remove = false) {
+export async function kitItems(): Promise<KitItem[]> {
+  const tx = (await database).transaction('settings')
+  const rows = await tx.store.getAll(kitRange())
+  return Promise.all(
+    rows.map(async (row) => {
+      const item: KitItem = JSON.parse(row)
+      versions.set(item, await tx.store.get('kit-meta:' + item.id))
+      return item
+    }),
+  )
+}
+export async function storeKit(item: KitItem, photo?: Blob | null, remove = false, initial = item) {
+  const writer = await writerId()
+  const hash = photo ? await digest(photo) : undefined
   const tx = (await database).transaction(['files', 'settings'], 'readwrite')
+  const prefs = tx.objectStore('settings')
   const key = kitKey(item.id)
   const file = photoKey(key)
+  const meta = 'kit-meta:' + item.id
+  const before = await prefs.get(meta)
+  if (before !== versions.get(initial)) throw new KitChanged()
+  const prev = before ? JSON.parse(before) : undefined
+  const clock = tick(prev?.clock ?? { [item.id]: 1 }, writer)
+  const sha = !remove && item.photo ? (hash ?? prev?.sha) : undefined
+  const next = JSON.stringify({ id: item.id, clock, sha })
   await Promise.all([
+    prefs.put(next, meta),
+    prefs.put(crypto.randomUUID(), kitRevision),
     remove
       ? tx.objectStore('settings').delete(key)
       : tx.objectStore('settings').put(JSON.stringify(item), key),
@@ -126,6 +162,68 @@ export async function storeKit(item: KitItem, photo?: Blob | null, remove = fals
       : photo && tx.objectStore('files').put(photo, file),
     tx.done,
   ])
+  versions.set(item, next)
+  kitChanged()
+}
+export async function kitSnapshot() {
+  const writer = await writerId()
+  const tx = (await database).transaction(['settings', 'files'])
+  const prefs = tx.objectStore('settings')
+  const [revision, items, metadata] = await Promise.all([
+    prefs.get(kitRevision),
+    prefs.getAll(kitRange()),
+    prefs.getAll(IDBKeyRange.bound('kit-meta:', 'kit-meta:\uffff')),
+  ])
+  const rows = new Map<string, KitRow>()
+  for (const raw of metadata) {
+    const meta = JSON.parse(raw)
+    rows.set(meta.id, { id: meta.id, item: undefined, sha: meta.sha, clock: meta.clock })
+  }
+  const photos: PhotoFiles = new Map()
+  const reads = items.map((raw) => {
+    const item = cleanItem(JSON.parse(raw))
+    const row: KitRow = rows.get(item.id) ?? { id: item.id, item, sha: undefined, clock: { [item.id]: 1 } }
+    row.item = item
+    rows.set(item.id, row)
+    return { row, photo: item.photo ? tx.objectStore('files').get(photoKey(kitKey(item.id))) : undefined }
+  })
+  for (const { row, photo } of reads)
+    if (photo) {
+      const blob = await photo
+      if (!blob) throw photoError()
+      row.sha ??= await digest(blob)
+      photos.set(row.sha, blob)
+    }
+  return { writer, revision, photos, rows: [...rows.values()].sort((a, b) => (a.id < b.id ? -1 : 1)) }
+}
+export async function applyKit(
+  snapshot: Awaited<ReturnType<typeof kitSnapshot>>,
+  rows: KitRow[],
+  notify = true,
+  cancelled = () => false,
+) {
+  const prev = new Map(snapshot.rows.map((r) => [r.id, r]))
+  const changes = rows.filter((r) => JSON.stringify(r) !== JSON.stringify(prev.get(r.id)))
+  if (!changes.length) return
+  for (const r of changes) if (r.sha && !snapshot.photos.has(r.sha)) throw photoError()
+  const tx = (await database).transaction(['files', 'settings'], 'readwrite')
+  const prefs = tx.objectStore('settings')
+  if ((await prefs.get(kitRevision)) !== snapshot.revision || cancelled()) throw new KitChanged()
+  const files = tx.objectStore('files')
+  await Promise.all([
+    ...changes.flatMap(({ id, item, clock, sha }) => {
+      const key = kitKey(id)
+      return [
+        prefs.put(JSON.stringify({ id, clock, sha }), 'kit-meta:' + id),
+        item ? prefs.put(JSON.stringify(item), key) : prefs.delete(key),
+        sha ? files.put(snapshot.photos.get(sha)!, photoKey(key)) : files.delete(photoKey(key)),
+      ]
+    }),
+    prefs.put(crypto.randomUUID(), kitRevision),
+    tx.done,
+  ])
+  if (notify) kitChanged()
+  else window.dispatchEvent(new Event('dangalpi-kit-received'))
 }
 // A photo can be used by a copy, a different project or a recoverable revision.
 // Only inspect those references when a photo might actually have been removed.
@@ -300,11 +398,13 @@ export async function save(book: Book, file?: Blob, photos?: PhotoFiles, kit: Ki
   await Promise.all([
     ...Array.from(photos ?? [], ([sha, blob]) => tx.objectStore('files').put(blob, photoKey(sha))),
     ...kit.map((item) => tx.objectStore('settings').add(JSON.stringify(item), kitKey(item.id))),
+    kit.length && tx.objectStore('settings').put(crypto.randomUUID(), kitRevision),
     tx.objectStore('books').put(book, book.id),
     tx.objectStore('settings').put(book.id, 'last'),
     file && tx.objectStore('files').put(file, book.id),
     tx.done,
   ])
+  if (kit.length) kitChanged()
 }
 export async function remove(id: string) {
   const db = await database

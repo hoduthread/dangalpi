@@ -51,6 +51,13 @@ for (const [locale, language, settings, advance] of [
       const choice = page.locator('.languageChoice select')
       const next = page.locator('.meter .actions .primary')
       await expect(open).toHaveAccessibleName(settings)
+      await open.click()
+      await page.locator('.settingsNav button').nth(1).click()
+      const kit = page.locator('.kitTransfer')
+      await expect(kit).toBeVisible()
+      await expect(kit).not.toContainText(/[가-힣]/)
+      expect(await kit.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBeTruthy()
+      await page.locator('dialog .modalHead .ico').click()
       await expect(next).toHaveAccessibleName(advance)
       expect(
         await next.evaluate((e) => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight),

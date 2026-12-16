@@ -45,10 +45,19 @@ function read(folder: string): Options {
   return { settings: false, changes: {}, links: {} }
 }
 
+function kitEnabled(folder: string) {
+  try {
+    return localStorage.getItem(syncKey(folder) + ':kit') === 'on'
+  } catch {
+    return false
+  }
+}
 export function usedSync(folder: string | null) {
   if (!folder) return false
   const options = read(folder)
-  return options.settings || Object.values(options.links).some((link) => !link.disabled)
+  return (
+    kitEnabled(folder) || options.settings || Object.values(options.links).some((link) => !link.disabled)
+  )
 }
 
 type Callbacks = {
@@ -68,6 +77,9 @@ export class FolderSync {
   private running = false
   private active = false
   private refresh = false
+  private kitPending = false
+  private kitGeneration = 0
+  kit = false
   private delay = 10000
   private generation = 0
   status = ''
@@ -160,6 +172,7 @@ export class FolderSync {
     private update: () => void,
   ) {
     this.options = read(folder)
+    this.kit = kitEnabled(folder)
     // Show pending on the first render after reconnect, before start() runs.
     for (const id of Object.keys(this.options.links)) if (this.enabled(id)) this.queued.set(id, undefined)
   }
@@ -171,7 +184,7 @@ export class FolderSync {
     return !!link?.slot && !link.disabled
   }
   get pending() {
-    return this.running || this.queued.size > 0 || this.refresh
+    return this.running || this.queued.size > 0 || this.refresh || this.kitPending
   }
   get uploading() {
     return this.running
@@ -190,12 +203,24 @@ export class FolderSync {
     }
     const poll = window.setInterval(() => {
       if (
-        (this.settings || Object.keys(this.options.links).some((id) => this.enabled(id))) &&
+        (this.kit || this.settings || Object.keys(this.options.links).some((id) => this.enabled(id))) &&
         !this.pending
       )
         resume()
     }, 60000)
     window.addEventListener('online', resume)
+    const changed = () => {
+      if (this.kit) {
+        this.kitPending = true
+        this.schedule(900)
+      }
+    }
+    const storage = (event: StorageEvent) => {
+      if (!event.key || event.key === syncKey(this.folder) + ':kit')
+        this.setKit(kitEnabled(this.folder), false)
+    }
+    window.addEventListener('dangalpi-kit', changed)
+    window.addEventListener('storage', storage)
     document.addEventListener('visibilitychange', resume)
     this.retry()
     return () => {
@@ -203,6 +228,8 @@ export class FolderSync {
       window.clearInterval(poll)
       window.clearTimeout(this.timer)
       window.removeEventListener('online', resume)
+      window.removeEventListener('dangalpi-kit', changed)
+      window.removeEventListener('storage', storage)
       document.removeEventListener('visibilitychange', resume)
     }
   }
@@ -210,7 +237,21 @@ export class FolderSync {
     for (const id of Object.keys(this.options.links))
       if (this.enabled(id) && !this.queued.has(id)) this.queued.set(id, undefined)
     this.refresh = this.settings
-    if (this.queued.size || this.refresh) this.schedule(0)
+    this.kitPending = this.kit
+    if (this.queued.size || this.refresh || this.kitPending) this.schedule(0)
+  }
+  setKit(on: boolean, remember = true) {
+    if (remember) {
+      try {
+        localStorage.setItem(syncKey(this.folder) + ':kit', on ? 'on' : 'off')
+      } catch {
+        this.temporary = true
+      }
+    }
+    this.kitGeneration++
+    this.kit = on
+    this.kitPending = on
+    this.schedule(0)
   }
   setSettings(on: boolean) {
     this.options.settings = on
@@ -254,7 +295,7 @@ export class FolderSync {
     if (!this.active) return
     this.error = ''
     clearTimeout(this.timer)
-    if (!this.refresh && !this.queued.size) {
+    if (!this.refresh && !this.queued.size && !this.kitPending) {
       this.status = ''
       this.update()
       return
@@ -371,6 +412,23 @@ export class FolderSync {
               : tr('Drive 저장 실패 · 다시 시도할게요.')
         }
       }
+      if (this.active && this.kitPending) {
+        this.kitPending = false
+        const generation = this.kitGeneration
+        const cancelled = () => !this.active || !this.kit || generation !== this.kitGeneration
+        const run = () => (cancelled() ? Promise.resolve() : this.drive.syncKit(this.folder, cancelled))
+        try {
+          if (navigator.locks) await navigator.locks.request(syncKey(this.folder) + ':kit', run)
+          else await run()
+        } catch (e) {
+          if (!cancelled()) {
+            if (e instanceof Error && e.message === disconnected) throw e
+            this.kitPending = true
+            failed = true
+            this.error = tr('도구함 동기화 실패 · 다시 시도할게요.')
+          }
+        }
+      }
     } catch (e) {
       if (!this.active) return
       if (e instanceof Error && e.message === disconnected) {
@@ -390,7 +448,7 @@ export class FolderSync {
           if (failed) this.delay = Math.min(this.delay * 2, 120000)
         } else
           this.status =
-            this.settings || Object.keys(this.options.links).some((id) => this.enabled(id))
+            this.kit || this.settings || Object.keys(this.options.links).some((id) => this.enabled(id))
               ? tr('Drive 동기화 완료')
               : ''
         this.update()

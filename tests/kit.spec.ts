@@ -1,6 +1,67 @@
 import { test, expect, type Page } from '@playwright/test'
 import { openWorkspace } from './openWorkspace'
+import { readFileSync } from 'node:fs'
+import { unzipSync, zipSync } from 'fflate'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+test('kit ZIP imports all items with photos, keeps edits, rejects damaged photos atomically', async ({
+  page: p,
+  browser,
+}, info) => {
+  const click = (name: string) => button(p, name).click()
+  await p.setViewportSize({ width: 390, height: 844 })
+  await openWorkspace(p, '/')
+  await open(p)
+  await click('바늘 등록')
+  await p.getByLabel('제품명').fill('가을')
+  await click('4 mm')
+  await click('5 mm')
+  await click('저장')
+  await click('실 보관함')
+  await click('실 등록')
+  await p.getByLabel('제품명').fill('모헤어')
+  await p.locator('.kitPhoto input[type=file]').setInputFiles('public/icon-192.png')
+  await expect(p.locator('.kitPhoto img')).toBeVisible()
+  await click('저장')
+  await click('백업 및 복원')
+  const downloaded = p.waitForEvent('download')
+  await click('도구함 저장')
+  const file = await downloaded
+  expect(file.suggestedFilename()).toMatch(/\.kit\.zip$/)
+  const path = await file.path()
+  const q = await browser.newPage({ locale: 'ko-KR', viewport: { width: 390, height: 844 } })
+  await openWorkspace(q, '/')
+  await button(q, '설정 및 백업').click()
+  await button(q, '백업 및 복원').click()
+  const input = q.locator('.kitTransfer input')
+  const data = unzipSync(readFileSync(path))
+  const jpg = Object.keys(data).find((k) => k.endsWith('.jpg'))!
+  data[jpg][1] = 0
+  await input.setInputFiles({
+    name: 'bad.kit.zip',
+    mimeType: 'application/zip',
+    buffer: Buffer.from(zipSync(data)),
+  })
+  await expect(q.locator('.kitTransfer [role=alert]')).toBeVisible()
+  await input.setInputFiles(path)
+  await expect(q.getByText('도구함에 2개를 추가했어요.')).toBeVisible()
+  await button(q, '닫기').click()
+  await open(q)
+  await expect(q.locator('.ownedSizes span')).toHaveText(['4 mm', '5 mm'])
+  await button(q, '실 보관함').click()
+  await expect(q.locator('.kitItem img')).toBeVisible()
+  await q.close()
+  await click('수정')
+  await p.getByLabel('제품명').fill('캐시미어')
+  await click('저장')
+  const restore = p.locator('.kitTransfer input')
+  await restore.setInputFiles(path)
+  await expect(p.getByText('도구함에 1개를 추가했어요.')).toBeVisible()
+  await restore.setInputFiles(path)
+  await expect(p.getByText('새로 추가할 항목이 없어요.')).toBeVisible()
+  await expect(p.locator('.kitItem img')).toHaveCount(2)
+  expect(await p.locator('dialog').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBeTruthy()
+  await p.screenshot({ path: info.outputPath('kit-transfer.png') })
+})
 async function open(page: Page, kit = true) {
   await button(page, kit ? '뜨개 도구' : '도안 관리').click()
   await button(page, kit ? '내 뜨개도구함' : '작품 정보').click()

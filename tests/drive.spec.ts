@@ -119,6 +119,89 @@ function fakeDrive(browser: Browser) {
     corrupt: (v: boolean) => (corrupt = v),
   }
 }
+test('kit sync is opt-in and merges edits and removals between devices with one yarn photo', async ({
+  browser,
+}, info) => {
+  const { device, btn, open, files, corrupt } = fakeDrive(browser)
+  const a = await device()
+  const b = await device()
+  const kits = () => files.filter((f) => f.appProperties.dangalpi === 'kit-v1')
+  const photos = () => files.filter((f) => f.appProperties.dangalpi === 'photo-v1')
+  const toggle = (p: Page) => p.getByRole('switch', { name: '도구함 동기화' })
+  const show = async (p: Page) => {
+    await btn(p, '뜨개 도구').click()
+    await btn(p, '내 뜨개도구함').click()
+    await btn(p, '실 보관함').click()
+  }
+  const refresh = async (p: Page) => {
+    await btn(p, '설정 및 백업').click()
+    await btn(p, '자동 동기화').click()
+    await btn(p, 'Drive 새로고침').click()
+    await expect(p.getByText('Drive 동기화 완료')).toBeVisible()
+    await btn(p, '닫기').click()
+  }
+  await show(a)
+  await btn(a, '실 등록').click()
+  await a.getByLabel('제품명').fill('겨울')
+  await a.locator('.kitPhoto input[type=file]').setInputFiles('public/icon-192.png')
+  await expect(a.locator('.kitPhoto img')).toBeVisible()
+  await btn(a, '저장').click()
+  await btn(a, '닫기').click()
+  await open(a)
+  await btn(a, '폴더 만들기').click()
+  await expect(toggle(a)).toHaveAttribute('aria-checked', 'false')
+  expect(kits()).toHaveLength(0)
+  expect(photos()).toHaveLength(0)
+  await toggle(a).click()
+  await expect(a.getByText('Drive 동기화 완료')).toBeVisible()
+  expect(kits()).toHaveLength(1)
+  expect(photos()).toHaveLength(1)
+  await a.screenshot({ path: info.outputPath('kit-drive.png') })
+  await btn(a, '닫기').click()
+  await open(b)
+  await expect(toggle(b)).toHaveAttribute('aria-checked', 'false')
+  corrupt(true)
+  await toggle(b).click()
+  await expect(b.getByText('도구함 동기화 실패 · 다시 시도할게요.')).toBeVisible()
+  corrupt(false)
+  await btn(b, 'Drive 새로고침').click()
+  await expect(b.getByText('Drive 동기화 완료')).toBeVisible()
+  await btn(b, '닫기').click()
+  await show(b)
+  await expect(b.locator('.kitItem img')).toBeVisible()
+  await show(a)
+  for (const [page, label] of [
+    [a, '겨울 A'],
+    [b, '겨울 B'],
+  ] as const) {
+    await page.context().setOffline(true)
+    await btn(page, '수정').click()
+    await page.getByLabel('제품명').fill(label)
+    await btn(page, '저장').click()
+    await expect(page.locator('.kitItem')).toContainText(label)
+    await btn(page, '닫기').click()
+  }
+  await a.context().setOffline(false)
+  await expect.poll(() => kits()[0].bytes.toString()).toContain('겨울 A')
+  await b.context().setOffline(false)
+  await expect.poll(() => kits().length).toBe(2)
+  await refresh(a)
+  await show(a)
+  await expect(a.locator('.kitItem img')).toHaveCount(2)
+  await a.locator('.kitItem').filter({ hasText: '겨울 A' }).getByRole('button', { name: '삭제' }).click()
+  await btn(a, '삭제').click()
+  await btn(a, '닫기').click()
+  await expect
+    .poll(() => JSON.parse(kits()[0].bytes.toString()).rows.filter((r: any) => !r.item).length)
+    .toBe(1)
+  await refresh(b)
+  await show(b)
+  await expect(b.locator('.kitItem')).toHaveCount(1)
+  await expect(b.locator('.kitItem')).toContainText('겨울 B')
+  expect(photos()).toHaveLength(1)
+  await a.close()
+  await b.close()
+})
 test('server opt-in restores a session after reopening and forgets on disconnect', async ({ browser }) => {
   test.skip(
     process.env.VITE_AUTH_ORIGIN !== 'https://auth.example.test',

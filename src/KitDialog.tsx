@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Check, ImagePlus, Pencil, PencilRuler, Plus, Spool, Trash2, X } from 'lucide-react'
 import { tr } from './i18n'
 import { Icon, Modal } from './ui'
-import { kitItems, library, storeKit } from './storage'
+import { kitItems, library, storeKit, KitChanged } from './storage'
+import { KitTransfer } from './KitTransfer'
+import type { FolderSync } from './useDriveSync'
 import {
   kitName,
   metricSize,
@@ -122,10 +124,14 @@ function KitEditor({
     }
     wait(true)
     try {
-      await storeKit(next, photo)
+      await storeKit(next, photo, false, initial)
       saved(next)
-    } catch {
-      fail(tr('저장 실패 · 기기 공간을 확인하고 백업하세요.'))
+    } catch (e) {
+      fail(
+        e instanceof KitChanged
+          ? tr('다른 곳에서 변경됐어요. 항목을 다시 열어 주세요.')
+          : tr('저장 실패 · 기기 공간을 확인하고 백업하세요.'),
+      )
       wait(false)
     }
   }
@@ -332,13 +338,17 @@ function KitEditor({
 }
 
 type Props = {
+  drive?: () => void
+  sync?: FolderSync
   close: () => void
   back?: () => void
   pick?: KitKind
   choose?: (item: KitItem, sizes: string[]) => void
   capacity?: number
 }
-export function KitDialog({ close, back, pick, choose, capacity = 100 }: Props) {
+export function KitDialog({ close, back, pick, choose, capacity = 100, drive, sync }: Props) {
+  const [backup, showBackup] = useState(false)
+  const [revision, refresh] = useState(0)
   const [kind, switchTo] = useState<KitKind>(pick ?? 'needle')
   const [items, list] = useState<KitItem[]>()
   const [books, projects] = useState<Book[]>([])
@@ -349,9 +359,13 @@ export function KitDialog({ close, back, pick, choose, capacity = 100 }: Props) 
   const [selection, select] = useState<{ id: string; sizes: string[] }>()
   useEffect(() => {
     let active = true
+    const reload = () => refresh((n) => n + 1)
+    window.addEventListener('dangalpi-kit-received', reload)
+    window.addEventListener('dangalpi-kit', reload)
     Promise.all([kitItems(), pick ? Promise.resolve([]) : library()])
       .then(([tools, works]) => {
         if (active) {
+          select(undefined)
           list(tools)
           projects(works)
         }
@@ -360,9 +374,11 @@ export function KitDialog({ close, back, pick, choose, capacity = 100 }: Props) 
         if (active) fail(tr('목록을 불러올 수 없어요. 다시 열어 주세요.'))
       })
     return () => {
+      window.removeEventListener('dangalpi-kit-received', reload)
+      window.removeEventListener('dangalpi-kit', reload)
       active = false
     }
-  }, [pick])
+  }, [pick, revision])
   if (editing)
     return (
       <KitEditor
@@ -392,8 +408,12 @@ export function KitDialog({ close, back, pick, choose, capacity = 100 }: Props) 
                 list(items?.filter((t) => t.id !== deleting.id))
                 remove(undefined)
                 fail('')
-              } catch {
-                fail(tr('저장 실패'))
+              } catch (e) {
+                fail(
+                  e instanceof KitChanged
+                    ? tr('다른 곳에서 변경됐어요. 항목을 다시 열어 주세요.')
+                    : tr('저장 실패'),
+                )
               }
             }}
           >
@@ -419,8 +439,14 @@ export function KitDialog({ close, back, pick, choose, capacity = 100 }: Props) 
             <ArrowLeft size={16} />
             {tr('뜨개 도구')}
           </button>
+          {drive && (
+            <button className="link" aria-expanded={backup} onClick={() => showBackup(!backup)}>
+              {tr('백업 및 복원')}
+            </button>
+          )}
         </div>
       )}
+      {backup && drive && <KitTransfer drive={drive} sync={sync} />}
       {!pick && (
         <div className="manageNav">
           {(['needle', 'yarn'] as const).map((k) => (
@@ -472,7 +498,15 @@ export function KitDialog({ close, back, pick, choose, capacity = 100 }: Props) 
         return (
           <article className="kitItem" key={item.id}>
             <div className="kitHead">
-              <i>{item.photo ? <Photo id={'kit:' + item.id} /> : yarn ? <Spool /> : <PencilRuler />}</i>
+              <i>
+                {item.photo ? (
+                  <Photo key={revision} id={'kit:' + item.id} />
+                ) : yarn ? (
+                  <Spool />
+                ) : (
+                  <PencilRuler />
+                )}
+              </i>
               <div>
                 <b>{kitName(item)}</b>
                 <small>
@@ -562,9 +596,15 @@ export function KitDialog({ close, back, pick, choose, capacity = 100 }: Props) 
           </article>
         )
       })}
-      <small>
-        {tr('도구함은 이 브라우저에 저장돼요. 작품에 넣은 정보만 작품 백업과 Drive 저장에 포함돼요.')}
-      </small>
+      {!pick && !backup && (
+        <small>
+          {sync?.kit
+            ? tr('도구함 동기화') + ' · ' + (sync.error || sync.status || 'Drive')
+            : tr(
+                '도구함은 이 브라우저에 저장돼요. 다른 기기에서는 백업 파일이나 도구함 동기화를 이용하세요.',
+              )}
+        </small>
+      )}
     </Modal>
   )
 }

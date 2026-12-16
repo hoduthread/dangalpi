@@ -1,10 +1,22 @@
 import { tr } from './i18n.ts'
 import { authOrigin, loadSession, storeSession } from './driveSession'
 import { rowProgress, type Book } from './model'
-import { checkBook, digest, fileFor, photoFor, snapshot, lastFolder, recordHistory } from './storage'
+import {
+  applyKit,
+  kitSnapshot,
+  kitRevisionId,
+  checkBook,
+  digest,
+  fileFor,
+  photoFor,
+  snapshot,
+  lastFolder,
+  recordHistory,
+} from './storage'
 import { photoIds, photoError, verifyPhoto, type PhotoFiles } from './photos'
 import { inspect } from './render'
 import type { Clock } from './projects'
+import { kitBlob, kitLimit, mergeKit, readKit, type KitRow } from './kitData'
 
 const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim()
 export const driveEnabled = !!clientId
@@ -345,6 +357,88 @@ export class Drive {
         e.appProperties.dangalpi === 'photo-v1' &&
         e.mimeType === 'image/jpeg',
     )
+  }
+  private kitCache = new Map<string, KitRow[]>()
+  private lastKitCheck?: string
+  async syncKit(folder: string, cancelled: () => boolean) {
+    await this.privateFolder(folder)
+    if (cancelled()) return
+    const entries = (
+      await this.list(
+        "'" + folder + "' in parents and appProperties has { key='dangalpi' and value='kit-v1' }",
+      )
+    ).filter((e) => !e.shared && e.ownedByMe && validId(e.id) && e.appProperties.dangalpi === 'kit-v1')
+    // Avoid reading an entire photo library again on every one-minute poll.
+    const stamp = JSON.stringify([
+      folder,
+      await kitRevisionId(),
+      entries.map((e) => [e.id, e.modifiedTime, e.appProperties.hash]),
+    ])
+    if (stamp === this.lastKitCheck || cancelled()) return
+    const snapshot = await kitSnapshot()
+    const all = [...snapshot.rows]
+    // Each browser writes only its own manifest. A reader merges all known
+    // versions before committing anything to IndexedDB.
+    const own = entries.find((e) => e.appProperties.auto === snapshot.writer)
+    for (const e of entries) {
+      if (cancelled()) return
+      const hash = e.appProperties.hash
+      let rows = this.kitCache.get(hash)
+      if (!rows) {
+        const file = await (await this.request('/drive/v3/files/' + e.id + '?alt=media')).blob()
+        if (file.size > kitLimit || (await digest(file)) !== hash) throw Error()
+        rows = readKit(await file.text())
+        this.kitCache.set(hash, rows)
+      }
+      all.push(...rows)
+    }
+    const rows = await mergeKit(all)
+    if (!rows.length || cancelled()) return
+    const manifest = kitBlob(rows)
+    const hash = await digest(manifest)
+    const hashes = new Set(rows.flatMap((r) => (r.sha ? [r.sha] : [])))
+    if (hashes.size) {
+      const files = new Map((await this.photosIn(folder)).map((e) => [e.appProperties.sha, e.id]))
+      for (const sha of hashes) {
+        if (cancelled()) return
+        const local = snapshot.photos.get(sha)
+        const id = files.get(sha)
+        if (!id) {
+          if (!local || (await digest(local)) !== sha) throw photoError()
+          if (cancelled()) return
+          await this.upload(
+            folder,
+            'Dangalpi-' + sha.slice(0, 16) + '.jpg',
+            local,
+            { dangalpi: 'photo-v1', sha },
+            undefined,
+            cancelled,
+          )
+        } else if (!local) {
+          const file = await (await this.request('/drive/v3/files/' + id + '?alt=media')).blob()
+          snapshot.photos.set(sha, await verifyPhoto(sha, file))
+        }
+      }
+    }
+    if (cancelled()) return
+    await applyKit(snapshot, rows, false, cancelled)
+    const current = own
+      ? own.appProperties.hash === hash
+      : entries.some((e) => e.appProperties.hash === hash)
+    if (!cancelled() && !current) {
+      await this.upload(
+        folder,
+        'Dangalpi-' + snapshot.writer.slice(0, 8) + '.kit.json',
+        manifest,
+        { dangalpi: 'kit-v1', auto: snapshot.writer, hash },
+        own?.id,
+        cancelled,
+      )
+      this.kitCache.set(hash, rows)
+    }
+    const keep = new Set([...entries.map((e) => e.appProperties.hash), hash])
+    for (const key of this.kitCache.keys()) if (!keep.has(key)) this.kitCache.delete(key)
+    if (!cancelled()) this.lastKitCheck = stamp
   }
   // Upload immutable pictures first. A failed transfer must not publish a broken log.
   private async sendPhotos(folder: string, book: Book, cancelled: () => boolean) {

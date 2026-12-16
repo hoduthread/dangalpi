@@ -101,12 +101,85 @@ export const messages: Record<string, readonly [string, string, string, string]>
     '暂无关联作品。',
     'Aún no hay proyectos vinculados.',
   ],
-  '도구함은 이 브라우저에 저장돼요. 작품에 넣은 정보만 작품 백업과 Drive 저장에 포함돼요.': [
-    'Your kit stays in this browser. Project backups and Drive saves include only the details added to that project.',
-    '道具箱はこのブラウザに保存されます。バックアップやドライブには作品に追加した情報のみ含まれます。',
-    '工具箱保存在此浏览器中。作品备份和云端硬盘仅包含已加入作品的信息。',
-    'El costurero se guarda en este navegador. Las copias del proyecto y Drive solo incluyen los datos añadidos al proyecto.',
+  '도구함은 이 브라우저에 저장돼요. 다른 기기에서는 백업 파일이나 도구함 동기화를 이용하세요.': [
+    'Your kit is stored in this browser. Use a backup or kit sync to move it to another device.',
+    '道具箱はこのブラウザに保存されます。他の端末ではバックアップか道具箱の同期をご利用ください。',
+    '工具箱保存在此浏览器中。可通过备份或工具箱同步在其他设备上使用。',
+    'Tu costurero se guarda en este navegador. Usa una copia o la sincronización para llevarlo a otro dispositivo.',
   ],
+  '도구함 백업': ['Kit backup', '道具箱のバックアップ', '工具箱备份', 'Copia del costurero'],
+  '도구함 저장': ['Download kit', '道具箱を保存', '下载工具箱', 'Descargar costurero'],
+  '도구함 불러오기': ['Import kit', '道具箱を読み込む', '导入工具箱', 'Importar costurero'],
+  '도구함 동기화': ['Sync my kit', '道具箱を同期', '同步工具箱', 'Sincronizar costurero'],
+  '도구함 동기화 실패 · 다시 시도할게요.': [
+    'Kit sync failed. Will retry.',
+    '道具箱の同期に失敗しました。再試行します。',
+    '工具箱同步失败，将重试。',
+    'No se pudo sincronizar el costurero. Se volverá a intentar.',
+  ],
+  '실과 바늘, 실 사진, 구매 정보를 .kit.zip으로 저장해요. 도안은 따로 백업해 주세요.': [
+    'Save yarn, needles, yarn photos and purchase details in a .kit.zip file. Back up patterns separately.',
+    '糸、針、糸の写真と購入情報を .kit.zip に保存します。編み図は別にバックアップしてください。',
+    '将毛线、针、毛线照片和购买信息保存为 .kit.zip 文件。请单独备份图解。',
+    'Guarda hilos, agujas, fotos de hilos y datos de compra en un archivo .kit.zip. Guarda los patrones por separado.',
+  ],
+  '기존 항목은 유지하고 달라진 내용은 사본으로 추가해요.': [
+    'Import keeps existing items and adds changed versions as copies.',
+    '既存の項目は残し、内容が異なる場合はコピーを追加します。',
+    '保留现有条目，有改动的版本将作为副本添加。',
+    'Al importar se conservan los artículos actuales y se añaden las versiones distintas como copias.',
+  ],
+  '실·바늘과 구매 정보를 합치고 삭제도 반영해요. 실 사진은 Drive 용량을 사용해요. 동시에 다르게 수정하면 두 항목을 남겨요.':
+    [
+      'Merge yarn, needles and purchase details. Deletions sync too. Yarn photos use Drive space. Conflicting edits keep both versions.',
+      '糸・針・購入情報を統合し、削除も同期します。糸の写真は Drive の容量を使います。同時に異なる編集をした場合は両方を残します。',
+      '合并毛线、针和购买信息，也会同步删除操作。毛线照片占用云端硬盘空间。同时修改产生冲突时保留两个版本。',
+      'Combina hilos, agujas y compras. También sincroniza eliminaciones. Las fotos ocupan espacio en Drive. Si hay cambios simultáneos distintos, se conservan ambas versiones.',
+    ],
+  '도구함에 {0}개를 추가했어요.': [
+    'Items added to your kit: {0}',
+    '道具箱に{0}件追加しました。',
+    '已向工具箱添加 {0} 项。',
+    'Artículos añadidos al costurero: {0}',
+  ],
+  '새로 추가할 항목이 없어요.': [
+    'No new items to add.',
+    '追加する項目はありません。',
+    '没有新条目。',
+    'No hay artículos nuevos.',
+  ],
+  '도구함 백업은 300MB까지 지원해요.': [
+    'Kit backups support up to 300 MB.',
+    '道具箱のバックアップは300 MBまでです。',
+    '工具箱备份最大支持 300 MB。',
+    'La copia admite hasta 300 MB.',
+  ],
+  '복원하지 못했어요. 도구함 백업 파일과 저장 공간을 확인해 주세요.': [
+    'Could not restore. Check your kit backup file and available storage.',
+    '復元できません。道具箱のバックアップファイルと空き容量を確認してください。',
+    '恢复失败。请检查工具箱备份文件和可用空间。',
+    'No se pudo restaurar. Comprueba la copia del costurero y el espacio disponible.',
+  ],
+  '도구함 백업을 만들지 못했어요.': [
+    'Could not back up your kit.',
+    '道具箱をバックアップできませんでした。',
+    '无法备份工具箱。',
+    'No se pudo crear la copia del costurero.',
+  ],
+  '다른 곳에서 변경됐어요. 항목을 다시 열어 주세요.': [
+    'Changed elsewhere. Reopen the item.',
+    '別の場所で変更されました。項目を開き直してください。',
+    '此条目已在其他地方更改，请重新打开。',
+    'Se modificó en otro lugar. Vuelve a abrir el artículo.',
+  ],
+  '처리 중…': ['Working…', '処理中…', '处理中…', 'Procesando…'],
+  '도안별 자동 저장, 화면 설정, 도구함 동기화는 처음에는 꺼져 있어요. 같은 폴더에 다시 연결하면 이전 선택이 적용돼요.':
+    [
+      'Pattern autosave, display sync and kit sync are off by default. Reconnecting to a folder restores your choices.',
+      '作品の自動保存、表示設定と道具箱の同期は初期状態でオフです。同じフォルダに再接続すると前の設定が適用されます。',
+      '图解自动保存、显示设置和工具箱同步默认关闭。重新连接同一文件夹时沿用之前的选择。',
+      'El guardado automático por patrón y la sincronización de pantalla y costurero se desactivan por defecto. Al reconectar la misma carpeta se recuperan tus preferencias.',
+    ],
   '1볼': ['1 ball', '1玉', '1团', '1 ovillo'],
   '작품 정보': ['Project details', '作品情報', '作品信息', 'Datos del proyecto'],
   '실 · 바늘 · 사이즈 · 게이지': [
@@ -2514,13 +2587,6 @@ export const messages: Record<string, readonly [string, string, string, string]>
     '连接 Google 并选择同一文件夹，在其他设备继续。',
     'Conecta Google y elige la misma carpeta en el otro dispositivo.',
   ],
-  '도안별 자동 저장과 화면 설정 동기화를 따로 켤 수 있어요. 처음에는 둘 다 꺼져 있고, 같은 폴더에 다시 연결하면 이전 선택이 적용돼요.':
-    [
-      'Pattern autosave and display sync are separate and off by default. Reconnecting to a folder restores your choices.',
-      '作品の自動保存と表示同期は初期状態でオフです。同じフォルダに再接続すると前の設定が適用されます。',
-      '图解自动保存和显示同步可分别开启，默认关闭。重新连接同一文件夹时沿用之前的选择。',
-      'El guardado y la sincronización de pantalla se activan por separado. Ambos empiezan apagados. La carpeta recuerda tu elección.',
-    ],
   'Google 연결 중…': [
     'Connecting to Google…',
     'Google に接続中…',

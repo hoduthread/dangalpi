@@ -180,7 +180,7 @@ export function DrivePanel({
             <>
               <p>
                 {tr(
-                  '도안별 자동 저장과 화면 설정 동기화를 따로 켤 수 있어요. 처음에는 둘 다 꺼져 있고, 같은 폴더에 다시 연결하면 이전 선택이 적용돼요.',
+                  '도안별 자동 저장, 화면 설정, 도구함 동기화는 처음에는 꺼져 있어요. 같은 폴더에 다시 연결하면 이전 선택이 적용돼요.',
                 )}
               </p>
               <button
@@ -315,6 +315,22 @@ export function DrivePanel({
                           <small>
                             {tr(
                               '폴더에 저장된 글꼴 · 패널 위치 · 완료 확인 설정을 가져와요. 없으면 이 기기의 설정을 저장해요.',
+                            )}
+                          </small>
+                        </span>
+                        <i />
+                      </button>
+                      <button
+                        role="switch"
+                        aria-label={tr('도구함 동기화')}
+                        aria-checked={sync.kit}
+                        onClick={() => sync.setKit(!sync.kit)}
+                      >
+                        <span>
+                          {tr('도구함 동기화')}
+                          <small>
+                            {tr(
+                              '실·바늘과 구매 정보를 합치고 삭제도 반영해요. 실 사진은 Drive 용량을 사용해요. 동시에 다르게 수정하면 두 항목을 남겨요.',
                             )}
                           </small>
                         </span>

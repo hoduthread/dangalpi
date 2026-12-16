@@ -1,3 +1,21 @@
+.kitTransfer > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.kitTransfer > div button {
+  flex: 1 0 auto;
+  padding: 8px 10px;
+  background: white;
+  box-shadow: 0 1px 3px #38280815;
+}
+.kitTransfer small {
+  overflow-wrap: anywhere;
+}
+.kitTransfer .link {
+  white-space: normal;
+}
 .kitLinks {
   flex-wrap: wrap;
   gap: 4px 12px;

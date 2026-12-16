@@ -5,6 +5,7 @@ import { DrivePanel, type DriveProps } from './DrivePanel'
 import { rowProgress } from './model'
 import { Modal, type SettingsSection } from './ui'
 import { BackupHistory } from './WorkHints'
+import { KitTransfer } from './KitTransfer'
 
 const sections = [
   ['screen', '화면 설정', Monitor],
@@ -85,6 +86,7 @@ export function SettingsDialog({
                 '기존 도안을 유지하고 사본을 추가해요. Windows 앱의 projects.json은 원본 PDF나 사진도 필요해요.',
               )}
             </p>
+            <KitTransfer drive={() => select('drive')} sync={sync} />
           </div>
         )}
         {section === 'drive' && <DrivePanel {...drive} waiting={waiting} setWaiting={setWaiting} />}
