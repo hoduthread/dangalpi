@@ -19,6 +19,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { rowProgress, projectStates, type ProjectState, type Book } from './model'
 import { renderCover } from './render'
+import { matchesMaterials } from './materials'
 import {
   bookshelf,
   duplicateBook,
@@ -145,13 +146,14 @@ export function LibraryDialog({
     const name = book.folder ?? ''
     counts.set(name, (counts.get(name) ?? 0) + 1)
   }
+  const term = query.trim().toLocaleLowerCase()
   const visible = books
     .filter(
       (book) =>
         (!starredOnly || book.favorite) &&
         (stateFilter === 'all' || (book.projectState ?? 'knitting') === stateFilter) &&
         (filter === null || (book.folder ?? '') === filter) &&
-        book.title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
+        (book.title.toLocaleLowerCase().includes(term) || matchesMaterials(book.materials, term)),
     )
     .sort((a, b) =>
       order === 'title'
@@ -580,7 +582,7 @@ export function LibraryDialog({
               <input
                 type="search"
                 aria-label={tr('도안 검색')}
-                placeholder={tr('도안 이름 검색')}
+                placeholder={tr('도안 이름, 실, 바늘 검색')}
                 value={query}
                 onChange={(e) => {
                   search(e.target.value)

@@ -199,45 +199,6 @@ button[aria-pressed='true'] {
   flex-direction: column;
   isolation: isolate;
 }
-header {
-  height: 72px;
-  white-space: nowrap;
-  flex: none;
-  padding: 0 30px;
-  background: #fffefa;
-  border-bottom: 1px solid var(--edge);
-  gap: 13px;
-}
-.brand {
-  font-size: 22px;
-  font-weight: 820;
-  letter-spacing: -0.065em;
-  gap: 10px;
-}
-.headerGroup {
-  display: contents;
-}
-.screenTools {
-  display: flex;
-  flex: none;
-  gap: 3px;
-  padding: 2px;
-  border: 1px solid var(--edge);
-  border-radius: 13px;
-  background: #fff;
-}
-.screenTools button {
-  min-width: 39px;
-  min-height: 38px;
-  padding: 0 9px;
-  border-radius: 10px;
-  color: #54554c;
-  font-size: 14px;
-  white-space: nowrap;
-}
-.screenTools button:hover {
-  background: var(--tint);
-}
 .screenTools .lightSwitch[aria-pressed='true'] {
   background: #fff0bc;
   color: #875000;
@@ -274,38 +235,11 @@ header {
 .locked .progressPane {
   overflow: hidden;
 }
-.locked .readerBar,
-.locked .headerGroup button:not(.bookName, .sizeBadge) {
+.locked .readerBar {
   opacity: 0.56;
 }
 .locked .readerBar {
   background: var(--tint);
-}
-.brand img {
-  width: 35px;
-  height: 35px;
-}
-.divider {
-  height: 22px;
-  width: 1px;
-  background: #dedcd4;
-  margin: 0 10px;
-}
-.libraryBtn {
-  font-weight: 580;
-  color: #626359;
-}
-.crumb {
-  width: 16px;
-  color: #aca99f;
-}
-.bookIdentity {
-  display: contents;
-}
-.sizeBadge {
-  min-height: 36px;
-  max-width: min(32vw, 235px);
-  flex: none;
 }
 .sizeLabel {
   font-size: 14px;
@@ -325,10 +259,6 @@ header {
 .sizeBadge:enabled:hover .sizeLabel {
   background: #dcecdf;
 }
-.bookName {
-  min-width: 0;
-  font-size: 16px;
-}
 .bookName b,
 .sectionRow button span:not(.radio),
 .counterHead button:first-child,
@@ -336,46 +266,6 @@ header {
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
-}
-.bookName small {
-  max-width: 12em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 12px;
-  background: #efeee9;
-  padding: 1px 7px;
-  border-radius: 5px;
-  color: #77776b;
-}
-.bookName svg {
-  width: 15px;
-  color: #888;
-}
-.saveStatus {
-  font-size: 13px;
-  color: #6e7668;
-  font-weight: 480;
-  margin-right: 5px;
-}
-.saveStatus svg {
-  color: #63836c;
-  width: 16px;
-}
-.swapLayout {
-  flex: none;
-  min-height: 38px;
-  padding: 0 12px;
-  border-radius: 10px;
-  background: var(--tint);
-  color: #54554c;
-  font-size: 14px;
-}
-.add {
-  min-height: 39px;
-  font-size: 14px;
-  padding: 9px 16px;
-  border-radius: 10px;
 }
 main {
   --panel-width: clamp(328px, 26.5vw, 408px);
@@ -1429,19 +1319,6 @@ form,
 .modalHead .ico {
   margin-right: -6px;
 }
-@media (min-width: 1081px) {
-  header .openSettings {
-    width: auto;
-    padding-inline: 8px;
-    min-height: 38px;
-    font-size: 14px;
-  }
-}
-@media (max-width: 1080px) {
-  .openSettings span {
-    display: none;
-  }
-}
 .modal:has(> .settingsNav) {
   min-height: min(510px, 89dvh);
   max-height: 89dvh;
@@ -2070,11 +1947,6 @@ footer .primary {
     gap: 12px;
     --panel-width: 305px;
   }
-  header {
-    padding: 0 18px;
-    height: 64px;
-    gap: 9px;
-  }
   .meter {
     padding: 18px;
   }
@@ -2090,22 +1962,7 @@ footer .primary {
     border: none;
   }
 }
-@media (max-width: 950px) {
-  .patternLock span,
-  .bookName small {
-    display: none;
-  }
-}
-@media (max-width: 785px) {
-  .brand,
-  .divider {
-    display: none;
-  }
-}
 @media (max-width: 885px) {
-  .swapLayout {
-    display: none;
-  }
   main {
     display: flex;
     flex-direction: column;
@@ -2119,23 +1976,6 @@ footer .primary {
     border-radius: 0;
     border: 0;
     min-height: 0;
-  }
-  header {
-    height: 56px;
-    padding: 0 12px;
-    gap: 8px;
-  }
-  .brand {
-    font-size: 18px;
-    letter-spacing: -0.05em;
-    gap: 7px;
-  }
-  .brand img {
-    width: 30px;
-    height: 30px;
-  }
-  .divider {
-    margin: 0 5px;
   }
   .readerBar {
     height: 48px;
@@ -2259,36 +2099,6 @@ footer .primary {
   }
 }
 @media (max-width: 660px) {
-  header {
-    padding-inline: 8px;
-    gap: 4px;
-  }
-  .screenTools button {
-    min-width: 36px;
-    padding: 0 7px;
-  }
-  header .crumb {
-    display: none;
-  }
-  .libraryBtn span,
-  .add span {
-    display: none;
-  }
-  .bookName {
-    font-size: 16px;
-  }
-  .add,
-  .libraryBtn {
-    border-radius: 10px;
-    width: 36px;
-    min-height: 36px;
-    padding: 0;
-    flex: none;
-  }
-  .crumb {
-    width: 13px;
-    margin: 0 -4px;
-  }
   .readerBar {
     gap: 2px;
     padding: 0 5px;
@@ -2443,49 +2253,7 @@ footer .primary {
     display: none;
   }
 }
-@media (max-width: 1560px) {
-  header:has(.sizeBadge) {
-    column-gap: 7px;
-  }
-  header:has(.sizeBadge) :is(.openSettings span, .patternLock span) {
-    display: none;
-  }
-}
-@media (max-width: 1220px) {
-  header:has(.sizeBadge) :is(.brand, .divider, .libraryBtn span, .add span) {
-    display: none;
-  }
-}
-@media (max-width: 660px) {
-  header:has(.sizeBadge) {
-    height: auto;
-    padding-block: 5px;
-    flex-wrap: wrap;
-    gap: 0 4px;
-  }
-  .bookIdentity:has(.sizeBadge) {
-    order: 1;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    width: 100%;
-    padding-inline: 6px;
-  }
-  .bookIdentity:has(.sizeBadge) .bookName {
-    min-height: 36px;
-  }
-  .sizeBadge {
-    max-width: 70%;
-  }
-}
 @media (max-width: 370px) {
-  .bookName svg {
-    display: none;
-  }
-  header .ico {
-    width: 30px;
-  }
   .readerBar .ico,
   .focusBtn {
     width: 26px;
@@ -2499,15 +2267,6 @@ footer .primary {
     display: none;
   }
 }
-@media (max-width: 440px) {
-  header .logButton.timing svg {
-    display: none;
-  }
-  header .logButton.timing {
-    font-size: 12px;
-  }
-}
-
 /* Keep the pattern usable next to the draft, including during range selection. */
 main.editing {
   --panel-width: clamp(355px, 31vw, 432px);
@@ -2859,15 +2618,6 @@ html:is(:lang(en), :lang(es)) .actions .primary {
   line-height: 1.15;
   padding-inline: 6px;
   font-size: 15px;
-}
-@media (max-width: 1390px) {
-  html:not(:lang(ko)) header :is(.bookName small, .openSettings span) {
-    display: none;
-  }
-  html:not(:lang(ko)) header .openSettings {
-    width: 36px;
-    padding: 0;
-  }
 }
 @media (max-width: 660px) {
   html:is(:lang(en), :lang(es)) .actions .primary {

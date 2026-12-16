@@ -78,6 +78,7 @@ export type IndependentCounter = {
 export const projectStates = ['knitting', 'paused', 'finished'] as const
 export type ProjectState = (typeof projectStates)[number]
 export type Book = {
+  materials?: import('./materials.ts').Materials
   gauge?: Gauge
   sizeChoice?: import('./patternSize.ts').SizeChoice
   projectState?: ProjectState

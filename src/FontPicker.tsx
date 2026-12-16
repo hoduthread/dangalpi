@@ -1,8 +1,7 @@
-import { fontLabel } from './fonts'
 import { tr } from './i18n.ts'
 import { Check } from 'lucide-react'
 import { useState } from 'react'
-import { fonts, fontStyle, getFont, type AppFont } from './fonts'
+import { fontLabel, fonts, fontStyle, getFont, type AppFont } from './fonts'
 import { Modal } from './ui'
 
 const groups = [...new Set(fonts.map((f) => f.group))]
@@ -32,8 +31,8 @@ export function FontPicker({
         />
         <div className="fontTabs" role="group" aria-label={tr('글꼴 종류')}>
           {groups.map((name) => (
-            <button key={tr(name)} aria-pressed={name === group} onClick={() => setGroup(name)}>
-              {name}
+            <button key={name} aria-pressed={name === group} onClick={() => setGroup(name)}>
+              {tr(name)}
             </button>
           ))}
         </div>

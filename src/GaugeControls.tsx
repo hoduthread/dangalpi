@@ -36,10 +36,12 @@ export function GaugeForm({
   initial,
   save,
   close,
+  draft,
 }: {
   initial?: Gauge
   save?: (g?: Gauge) => void
   close?: () => void
+  draft?: boolean
 }) {
   const [stitches, setStitches] = useState(String(initial?.stitches ?? ''))
   const [rows, setRows] = useState(String(initial?.rows ?? ''))
@@ -129,14 +131,18 @@ export function GaugeForm({
       {save && (
         <>
           <small>
-            {tr('게이지만 이 작품에 저장해요. 길이 도달 구간에 기본으로 적용되며 구간별로 바꿀 수 있어요.')}
+            {draft
+              ? tr('작품 정보를 저장하면 길이 도달 구간에 기본으로 적용돼요.')
+              : tr(
+                  '게이지만 이 작품에 저장해요. 길이 도달 구간에 기본으로 적용되며 구간별로 바꿀 수 있어요.',
+                )}
           </small>
           <div className="gaugeButtons">
             <button type="button" onClick={close}>
               {tr('취소')}
             </button>
             <button className="primary" disabled={empty ? !initial : !valid}>
-              {initial && empty ? tr('게이지 지우기') : tr('현재 작품에 적용')}
+              {initial && empty ? tr('게이지 지우기') : draft ? tr('적용') : tr('현재 작품에 적용')}
             </button>
           </div>
         </>

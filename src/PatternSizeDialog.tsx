@@ -22,11 +22,12 @@ type Props = {
   importing?: boolean
   sizes?: SizeList
   busy?: boolean
+  draft?: boolean
   close: () => void
   save: (title: string, size?: SizeChoice) => void
 }
 
-export function PatternSizeDialog({ book, importing, sizes, busy, close, save }: Props) {
+export function PatternSizeDialog({ book, importing, sizes, busy, close, save, draft }: Props) {
   const saved = book.sizeChoice
   const [title, setTitle] = useState(book.title)
   const [text, setText] = useState(saved ? sizeName(saved) : '')
@@ -73,6 +74,7 @@ export function PatternSizeDialog({ book, importing, sizes, busy, close, save }:
         importing ? (
           <small>PDF · {tr('{0}쪽', book.pages)}</small>
         ) : (
+          book.kind === 'pdf' &&
           !labels &&
           found !== null && (
             <button type="button" className="link" disabled={searching} onClick={findInBook}>
@@ -198,7 +200,7 @@ export function PatternSizeDialog({ book, importing, sizes, busy, close, save }:
             disabled={!ready}
             data-initial-focus={importing || undefined}
           >
-            {importing ? tr('도안 열기') : tr('저장')}
+            {importing ? tr('도안 열기') : draft ? tr('적용') : tr('저장')}
           </button>
         </footer>
       </form>

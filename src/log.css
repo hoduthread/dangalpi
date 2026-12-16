@@ -1,21 +1,3 @@
-.logButton {
-  flex: none;
-  font-size: 14px;
-  min-height: 38px;
-  padding: 0 8px;
-  border-radius: 10px;
-}
-.logButton:hover {
-  background: var(--tint);
-}
-.logButton.timing {
-  width: auto;
-  background: var(--mint);
-  color: var(--green);
-  font-variant-numeric: tabular-nums;
-  font-size: 13px;
-  padding: 0 9px;
-}
 .today {
   background: var(--tint);
   border-radius: 14px;
@@ -86,13 +68,6 @@
   }
   .todayStats small {
     font-size: 12px;
-  }
-  .logButton.timing {
-    padding: 0 5px;
-    gap: 3px;
-  }
-  .logButton.timing svg {
-    width: 15px;
   }
 }
 .logTop b {
@@ -239,15 +214,6 @@
   width: 100%;
   margin-top: 8px;
 }
-@media (max-width: 1080px) {
-  .logButton {
-    padding: 0;
-    width: 34px;
-  }
-  .logButton span {
-    display: none;
-  }
-}
 @media (max-width: 480px) {
   .logFilters {
     gap: 4px;
@@ -266,8 +232,5 @@
   }
   .logIcon {
     display: none;
-  }
-  .logButton {
-    width: 30px;
   }
 }

@@ -1,0 +1,335 @@
+/* The title and save state share the space left by the actions. */
+.app > header {
+  flex: none;
+  justify-content: space-between;
+  min-height: 64px;
+  padding: 8px 24px;
+  gap: 20px;
+  background: #fffefa;
+  border-bottom: 1px solid var(--edge);
+  white-space: nowrap;
+}
+.headerIdentity,
+.headerActions,
+.bookIdentity,
+.workShortcuts,
+.viewControls,
+.screenTools {
+  display: flex;
+  align-items: center;
+}
+.headerIdentity {
+  container: identity / inline-size;
+  flex: 1;
+  min-width: 0;
+  gap: 8px;
+}
+.headerIdentity > :not(.bookIdentity),
+.headerActions {
+  flex: none;
+}
+.brand {
+  font-size: 21px;
+  font-weight: 820;
+  letter-spacing: -0.06em;
+  gap: 9px;
+}
+.brand img {
+  width: 33px;
+  height: 33px;
+}
+.divider,
+.viewControls::before {
+  height: 21px;
+  width: 1px;
+  margin: 0 9px;
+  background: var(--edge);
+}
+.libraryBtn,
+.workShortcuts button,
+.viewControls button {
+  min-height: 40px;
+  min-width: 40px;
+  border-radius: 10px;
+  font-size: 14px;
+  color: #55564e;
+}
+.libraryBtn {
+  padding-inline: 5px;
+}
+.crumb {
+  width: 15px;
+  color: #aaa99f;
+}
+.bookIdentity {
+  min-width: 0;
+  gap: 8px;
+}
+.bookName {
+  min-width: 0;
+  min-height: 40px;
+  font-size: 16px;
+}
+.bookName svg {
+  width: 15px;
+  color: var(--muted);
+}
+.bookName small {
+  padding: 2px 6px;
+  color: #746f66;
+  background: #f2efe9;
+  font-size: 12px;
+  border-radius: 5px;
+}
+.sizeBadge {
+  min-height: 38px;
+  flex: none;
+  max-width: min(38cqi, 215px);
+}
+.sizeBadge .sizeLabel {
+  display: flex;
+  min-width: 0;
+  font-size: 13px;
+  white-space: nowrap;
+  gap: 3px;
+}
+.sizeBadge bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.headerIdentity .saveStatus {
+  color: #59725e;
+  font-weight: 500;
+  font-size: 12px;
+  gap: 4px;
+}
+.headerIdentity .saveStatus svg {
+  width: 16px;
+  height: 16px;
+}
+.headerIdentity .saveStatus span {
+  max-width: min(24cqi, 180px);
+}
+.headerActions {
+  gap: 14px;
+}
+.workShortcuts {
+  gap: 4px;
+}
+.workShortcuts button {
+  padding-inline: 10px;
+  font-weight: 600;
+}
+.workShortcuts .timing {
+  color: var(--green);
+  background: var(--mint);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+.viewControls::before {
+  content: '';
+  margin-left: 0;
+  margin-right: 14px;
+}
+.viewControls button {
+  padding-inline: 8px;
+}
+.viewControls .swapLayout[aria-pressed='true'] {
+  color: var(--accent);
+}
+.headerActions .add {
+  min-height: 40px;
+  min-width: 40px;
+  font-size: 14px;
+  padding: 8px 15px;
+  border-radius: 11px;
+}
+.headerActions button:disabled,
+.locked .workShortcuts,
+.locked .brand,
+.locked .libraryBtn {
+  opacity: 0.5;
+}
+@media (hover: hover) {
+  header
+    :is(.libraryBtn, .workShortcuts button, .viewControls button, .saveStatus):enabled:not(
+      [aria-pressed='true']
+    ):hover {
+    background: var(--tint);
+    color: var(--accent);
+  }
+}
+@container identity (max-width: 660px) {
+  .headerIdentity:has(.sizeBadge) .brand,
+  .headerIdentity:has(.sizeBadge) .divider,
+  .bookName small {
+    display: none;
+  }
+}
+@container identity (max-width: 535px) {
+  .headerIdentity .brand,
+  .headerIdentity .divider {
+    display: none;
+  }
+}
+@container identity (max-width: 490px) {
+  .libraryBtn span,
+  .headerIdentity .crumb {
+    display: none;
+  }
+  .sizeBadge {
+    max-width: 32cqi;
+  }
+  .sizeBadge .sizeLabel {
+    padding-inline: 6px;
+  }
+}
+@container identity (max-width: 345px) {
+  .headerIdentity .saveStatus span {
+    display: none;
+  }
+  .headerIdentity .saveStatus::after {
+    content: attr(data-short);
+    max-width: 15cqi;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+}
+@container identity (max-width: 320px) {
+  .headerIdentity .saveStatus {
+    padding-inline: 4px;
+  }
+  .headerIdentity .saveStatus[data-tone='local']::after {
+    display: none;
+  }
+  .headerIdentity .editingStatus {
+    display: none;
+  }
+  .bookName {
+    gap: 2px;
+  }
+}
+@media (max-width: 1160px) {
+  .app > header {
+    min-height: 58px;
+    padding: 6px 14px;
+    gap: 10px;
+  }
+  .headerActions {
+    gap: 8px;
+  }
+  .viewControls::before {
+    margin-right: 8px;
+  }
+  .patternLock span {
+    display: none;
+  }
+  .workShortcuts button {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 980px) {
+  .headerActions .add {
+    padding-inline: 9px;
+  }
+}
+@media (max-width: 885px) {
+  .viewControls .swapLayout {
+    display: none;
+  }
+  .app > header {
+    min-height: 54px;
+    padding-inline: 10px;
+  }
+}
+@media (max-width: 800px) {
+  .workShortcuts button span {
+    display: none;
+  }
+  .add span {
+    display: none;
+  }
+  .headerActions .add {
+    padding: 0;
+  }
+  .headerIdentity {
+    gap: 4px;
+  }
+  .workShortcuts {
+    gap: 0;
+  }
+}
+/* On phones keep the name and size on their own row, even when timing. */
+@media (max-width: 620px) {
+  .app > header:not(.editingHeader) {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 2px 9px 5px;
+    gap: 1px;
+  }
+  .headerIdentity {
+    flex: auto;
+  }
+  .headerActions {
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .viewControls::before {
+    display: none;
+  }
+  .workShortcuts button {
+    padding-inline: 8px;
+  }
+  .viewControls button {
+    min-width: 41px;
+  }
+  .app > header.editingHeader {
+    gap: 0;
+  }
+  .headerIdentity .saveStatus {
+    margin-left: auto;
+    padding-inline: 5px;
+  }
+  .headerIdentity .saveStatus span {
+    display: block;
+    max-width: 25cqi;
+  }
+  .headerIdentity .saveStatus::after {
+    display: none;
+  }
+  .headerIdentity:has(.sizeBadge) .saveStatus span {
+    display: none;
+  }
+  .headerIdentity:has(.sizeBadge) .saveStatus:not([data-tone='local'])::after {
+    display: block;
+    content: attr(data-short);
+    max-width: 15cqi;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+}
+@media (min-width: 366px) and (max-width: 620px) {
+  html:lang(ko) .workShortcuts button span {
+    display: inline;
+  }
+}
+@media (min-width: 470px) and (max-width: 620px) {
+  .workShortcuts button span {
+    display: inline;
+  }
+  html:lang(ko) .add span {
+    display: inline;
+  }
+  html:lang(ko) .headerActions .add {
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 405px) {
+  .workShortcuts .timing svg {
+    display: none;
+  }
+  .workShortcuts .timing {
+    padding: 0 4px;
+    font-size: 12px;
+  }
+}

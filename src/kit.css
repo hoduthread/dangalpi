@@ -1,0 +1,188 @@
+.kitLinks {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.kitLinks h3 {
+  margin-right: auto;
+}
+.kitLinks button:first-of-type {
+  color: var(--green);
+  background: var(--mint);
+  padding: 5px 10px;
+  border-radius: 9px;
+}
+.modal label.kitRegister,
+.kitModel {
+  grid-column: 1/-1;
+  flex-direction: row;
+  align-items: center;
+  color: var(--green);
+  overflow-wrap: anywhere;
+}
+.modal .kitRegister input {
+  min-height: 18px;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--green);
+}
+.kitToolbar,
+.kitExtra,
+.kitPhoto,
+.kitHead,
+.kitKinds,
+.ownedSizes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.kitToolbar button,
+.kitExtra button {
+  flex: none;
+  padding-inline: 14px;
+}
+.kitItem,
+.kitSizes {
+  background: var(--tint);
+  padding: 15px;
+  border-radius: 15px;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.kitHead i {
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--mint);
+  color: var(--green);
+  width: 48px;
+  height: 48px;
+  flex: none;
+  overflow: hidden;
+}
+.kitHead > div {
+  flex: 1;
+  min-width: 0;
+}
+.kitHead small,
+.kitUse small {
+  display: block;
+  margin-top: 4px;
+}
+.kitHead .soft,
+.kitExtra .soft {
+  background: white;
+  color: var(--green);
+  border: 1px solid var(--edge);
+}
+.kitKinds,
+.ownedSizes {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.kitKinds button,
+.ownedSizes span {
+  background: var(--tint);
+  border-radius: 9px;
+  padding: 8px 12px;
+  font-size: 14px;
+}
+.kitKinds button {
+  min-height: 39px;
+  flex: 1 0 auto;
+}
+.ownedSizes span {
+  background: white;
+  padding: 6px 9px;
+  color: #365c48;
+  font-weight: 600;
+  font-size: 13px;
+}
+.kitEditor summary,
+.kitItem summary {
+  cursor: pointer;
+  padding: 10px 0;
+  border-top: 1px solid var(--edge);
+  color: var(--green);
+  font-weight: 600;
+  font-size: 14px;
+}
+.kitItem summary {
+  padding-bottom: 3px;
+}
+.kitUse,
+.kitEditor details > *:not(summary) {
+  margin-top: 10px;
+}
+.kitUse {
+  font-size: 14px;
+}
+.kitEditor footer {
+  position: sticky;
+  bottom: 0;
+  padding: 10px 0;
+  background: white;
+  border-top: 1px solid var(--edge);
+}
+.kitSizes .spread {
+  font-size: 14px;
+  flex-wrap: wrap;
+}
+.kitSizes .link:disabled {
+  opacity: 0.5;
+}
+.tipGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+  gap: 6px;
+}
+.tipGrid button {
+  background: white;
+  border: 1px solid #deddd6;
+  border-radius: 10px;
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  font-weight: 650;
+  gap: 2px;
+  min-height: 43px;
+}
+.tipGrid button svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 3;
+}
+.tipGrid button[aria-pressed='true']:enabled,
+.kitKinds button[aria-pressed='true']:enabled {
+  background: #365e49;
+  color: white;
+  border-color: #365e49;
+  transition: none;
+}
+.kitPhoto .workPhoto {
+  height: 42px;
+  width: 42px;
+}
+@media (max-width: 440px) {
+  .kitItem,
+  .kitSizes {
+    padding: 11px;
+  }
+  .kitKinds button {
+    font-size: 13px;
+    padding-inline: 8px;
+  }
+  .kitLinks .link {
+    font-size: 13px;
+  }
+  .kitLinks {
+    gap: 6px;
+  }
+  .kitHead {
+    gap: 4px;
+  }
+  .kitEditor .fields {
+    align-items: end;
+  }
+}

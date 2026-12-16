@@ -21,6 +21,7 @@ import {
   HardDrive,
   ImagePlus,
   MessageSquareText,
+  NotebookTabs,
   PanelLeft,
   PanelRight,
   Pencil,
@@ -38,6 +39,9 @@ import { createRoot } from 'react-dom/client'
 import { RegionEditor, TextEditor } from './Editors'
 import { ToolDialog } from './KnittingTools'
 import { PatternSizeDialog, SizeLabel } from './PatternSizeDialog'
+import { ProjectInfo, gaugeSummary } from './ProjectInfo'
+import { KitDialog } from './KitDialog'
+import type { KitItem } from './kit'
 import { FontPicker } from './FontPicker'
 import { fontLabel, getFont, fontStyle } from './fonts'
 import './fonts.css'
@@ -101,6 +105,7 @@ import {
 } from './storage'
 import './style.css'
 import './saveStatus.css'
+import './header.css'
 import { Welcome, Tour } from './Tour'
 import { BrowserHint, WorkHints } from './WorkHints'
 import { Modal, type Dialog, type Edit } from './ui'
@@ -270,12 +275,12 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
       })
   }
   // Keep the editor and its draft intact if the combined photo/log transaction fails.
-  async function saveRecord(change: (b: Book) => void, photos: PhotoFiles) {
+  async function saveRecord(change: (b: Book) => void, photos: PhotoFiles, kit?: KitItem[]) {
     const before = latest.current
     const next = structuredClone(before)
     change(next)
     next.updated = Date.now()
-    await save(next, undefined, photos)
+    await save(next, undefined, photos, kit)
     replace(next)
     clearJournal()
     fail('')
@@ -840,6 +845,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
       case 'tools':
         return (
           <ToolDialog
+            kit={() => open({ name: 'kit' })}
             initial={b.gauge}
             close={close}
             save={(gauge) => {
@@ -850,6 +856,16 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             }}
           />
         )
+      case 'kit':
+        return <KitDialog close={close} back={() => open({ name: 'tools' })} />
+      case 'projectInfo':
+        return (
+          <ProjectInfo
+            book={b}
+            saveProject={(change, kit) => saveRecord(change, new Map(), kit)}
+            close={close}
+          />
+        )
       case 'pattern':
         return popup(
           tr('도안 관리'),
@@ -857,6 +873,18 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             <p className="info">
               {b.title} · {tr(format[b.kind])}
             </p>
+            <button
+              className="menuItem projectEntry"
+              aria-label={tr('작품 정보')}
+              onClick={() => open({ name: 'projectInfo' })}
+            >
+              <NotebookTabs />
+              <b>
+                {tr('작품 정보')}
+                <small>{tr('실 · 바늘 · 사이즈 · 게이지')}</small>
+              </b>
+              <ChevronRight />
+            </button>
             {b.kind === 'pdf' && (
               <button className="menuItem" onClick={() => open({ name: 'size' })}>
                 <Text />
@@ -867,13 +895,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             )}
             {b.gauge && (
               <small className="workGauge">
-                {tr('작품 게이지')} · 10 cm ·{' '}
-                {[
-                  b.gauge.stitches && +((b.gauge.stitches * 10) / b.gauge.widthCm).toFixed(2) + tr('코'),
-                  b.gauge.rows && +((b.gauge.rows * 10) / b.gauge.heightCm).toFixed(2) + tr('단'),
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
+                {tr('작품 게이지')} · {gaugeSummary(b.gauge)}
               </small>
             )}
             {p &&
@@ -1403,9 +1425,9 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
           e.target.value = ''
         }}
       />
-      <header>
-        <div className="headerGroup" inert={locked}>
-          <button className="brand" disabled={!!editing} onClick={libraryOpen}>
+      <header className={editing ? 'editingHeader' : undefined}>
+        <div className="headerIdentity" inert={locked}>
+          <button className="brand" disabled={!!editing} title={tr('내 도안')} onClick={libraryOpen}>
             <img src="./icon.svg" alt="" />
             {tr('단갈피')}
           </button>
@@ -1415,6 +1437,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             disabled={!!editing}
             onClick={libraryOpen}
             aria-label={tr('내 도안')}
+            title={tr('내 도안')}
           >
             <FolderOpen />
             <span>{tr('내 도안')}</span>
@@ -1425,6 +1448,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
               className="bookName"
               disabled={!!editing}
               aria-label={tr('도안 관리')}
+              title={b.title + ' · ' + tr('도안 관리')}
               aria-haspopup="dialog"
               onClick={() => open({ name: 'pattern' })}
             >
@@ -1444,23 +1468,26 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
               </button>
             )}
           </div>
-          <div className="grow" />
           {editing ? (
             <span className="editingStatus">{tr('구간 편집 중')}</span>
           ) : (
-            <>
-              <SaveStatus
-                library={libraryOpen}
-                session={session}
-                sync={sync}
-                id={b.id}
-                error={error}
-                saving={saving}
-                settings={(section) => open({ name: 'settings', section })}
-              />
+            <SaveStatus
+              library={libraryOpen}
+              session={session}
+              sync={sync}
+              id={b.id}
+              error={error}
+              saving={saving}
+              settings={(section) => open({ name: 'settings', section })}
+            />
+          )}
+        </div>
+        <div className="headerActions">
+          {!editing && (
+            <div className="workShortcuts" inert={locked}>
               <LogButton b={b} open={() => open({ name: 'log' })} />
               <button
-                className="ico toolsButton"
+                className="toolsButton"
                 title={tr('뜨개 도구')}
                 aria-label={tr('뜨개 도구')}
                 aria-haspopup="dialog"
@@ -1469,39 +1496,48 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
                 <Ruler size={20} />
                 <span>{tr('뜨개 도구')}</span>
               </button>
-            </>
+            </div>
           )}
-          <button
-            className="swapLayout"
-            title={left ? tr('작업 패널을 오른쪽으로 옮기기') : tr('작업 패널을 왼쪽으로 옮기기')}
-            aria-pressed={left}
-            onClick={swapLayout}
-          >
-            <ArrowLeftRight size={16} />
-            {tr('좌우 바꾸기')}
-          </button>
-        </div>
-        <ScreenTools editing={!!editing} locked={locked} toggleLock={toggleLock} notice={notice} />
-        {!editing && (
-          <div className="headerGroup" inert={locked}>
+          <div className="viewControls">
             <button
-              className="ico openSettings"
-              title={tr('설정 및 백업')}
-              aria-label={tr('설정 및 백업')}
-              aria-haspopup="dialog"
-              onClick={() => open({ name: 'settings' })}
+              className="swapLayout"
+              disabled={locked}
+              aria-label={tr('좌우 바꾸기')}
+              title={left ? tr('작업 패널을 오른쪽으로 옮기기') : tr('작업 패널을 왼쪽으로 옮기기')}
+              aria-pressed={left}
+              onClick={swapLayout}
             >
-              <Settings size={20} />
-              {update.available && <i className="updateDot" title={tr('새 버전이 준비됐어요')} />}
-              {sync?.error && <i className="syncWarning" title={sync.error} />}
-              <span>{tr('설정 및 백업')}</span>
+              <ArrowLeftRight />
             </button>
-            <button className="primary add" onClick={add} aria-label={tr('도안 추가')}>
+            <ScreenTools editing={!!editing} locked={locked} toggleLock={toggleLock} notice={notice} />
+            {!editing && (
+              <button
+                className="openSettings"
+                disabled={locked}
+                title={tr('설정 및 백업')}
+                aria-label={tr('설정 및 백업')}
+                aria-haspopup="dialog"
+                onClick={() => open({ name: 'settings' })}
+              >
+                <Settings size={20} />
+                {update.available && <i className="updateDot" title={tr('새 버전이 준비됐어요')} />}
+                {sync?.error && <i className="syncWarning" title={sync.error} />}
+              </button>
+            )}
+          </div>
+          {!editing && (
+            <button
+              className="primary add"
+              disabled={locked}
+              onClick={add}
+              aria-label={tr('도안 추가')}
+              title={tr('도안 추가')}
+            >
               <Plus />
               <span>{tr('도안 추가')}</span>
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </header>
       {update.announce && !locked && !dialog && !busy && tool === 'pan' && (
         <div className="updateBanner">

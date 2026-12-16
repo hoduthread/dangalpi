@@ -1,6 +1,39 @@
 import { openWorkspace } from './openWorkspace'
 import { expect, test } from '@playwright/test'
 
+test('font categories follow the selected language and still filter the same fonts', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 320, height: 740 })
+  await openWorkspace(page, '/')
+  for (const [lang, ...labels] of [
+    ['en', 'Clean', 'Handwriting', 'Rounded'],
+    ['ja', 'すっきり', '手書き', '丸文字'],
+    ['zh-Hans', '简洁', '手写', '圆体'],
+    ['es', 'Claras', 'Manuscritas', 'Redondas'],
+    ['ko', '단정한', '손글씨', '통통한'],
+  ]) {
+    await page.locator('.openSettings').click()
+    await page.locator('.languageChoice select').selectOption(lang)
+    await page.locator('.fontChoice').click()
+    const tabs = page.locator('.fontTabs')
+    await expect(tabs.getByRole('button')).toHaveText(labels)
+    for (const label of labels) {
+      const tab = tabs.getByRole('button', { name: label, exact: true })
+      await tab.click()
+      await expect(tab).toHaveAttribute('aria-pressed', 'true')
+      await expect(page.locator('.fontGrid button')).toHaveCount(6)
+    }
+    await expect(page.locator('.fontGrid button').nth(1)).toHaveAccessibleName(
+      lang === 'ko' ? '엄마까투리체' : 'Katuri',
+    )
+    expect(await tabs.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    if (lang === 'en') await page.screenshot({ path: info.outputPath('font-en.png') })
+    await page.keyboard.press('Escape')
+    await page.locator('dialog .modalHead .ico').click()
+  }
+})
+
 for (const [locale, language, settings, advance] of [
   ['en-US', 'en', 'Settings & backup', 'Complete row 12'],
   ['ja-JP', 'ja', '設定・バックアップ', '12段完了'],

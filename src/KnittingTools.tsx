@@ -4,6 +4,7 @@ import {
   ArrowLeftRight,
   ChevronRight,
   ExternalLink,
+  BriefcaseBusiness,
   Ruler,
   BetweenHorizontalStart,
 } from 'lucide-react'
@@ -212,10 +213,12 @@ export function Calculator({
 }
 
 export function ToolDialog({
+  kit,
   initial,
   save,
   close,
 }: {
+  kit: () => void
   initial?: Gauge
   save: (g?: Gauge) => void
   close: () => void
@@ -225,6 +228,16 @@ export function ToolDialog({
     <Modal key={active?.id ?? 'tools'} title={tr(active?.title ?? '뜨개 도구')} close={close}>
       {!active ? (
         <div className="toolChoices">
+          <button onClick={kit} aria-label={tr('내 뜨개도구함')}>
+            <i>
+              <BriefcaseBusiness size={21} />
+            </i>
+            <span>
+              <b>{tr('내 뜨개도구함')}</b>
+              <small>{tr('실과 바늘 등록 · 사용한 작품 보기')}</small>
+            </span>
+            <ChevronRight size={17} />
+          </button>
           {tools.map((tool) => (
             <button key={tool.id} onClick={() => select(tool)} aria-label={tr(tool.title)}>
               <i>

@@ -2,6 +2,8 @@ import { tr, language } from './i18n.ts'
 import { validBox } from './links.ts'
 import { validPlaces } from './places.ts'
 import { validGauge } from './gauge.ts'
+import { validMaterials } from './materials.ts'
+import type { KitItem } from './kit.ts'
 import { validSize } from './patternSize.ts'
 import { validStickies } from './stickies.ts'
 import { openDB, type DBSchema } from 'idb'
@@ -105,6 +107,26 @@ const database = openDB<Library>(dbName, 1, {
 export const fileFor = async (id: string) => (await database).get('files', id)
 const photoKey = (sha: string) => 'photo:' + sha
 export const photoFor = (sha: string) => fileFor(photoKey(sha))
+// The kit belongs to this browser, separately from project files and work photos.
+const kitKey = (id: string) => 'kit:' + id
+export async function kitItems(): Promise<KitItem[]> {
+  const rows = await (await database).getAll('settings', IDBKeyRange.bound('kit:', 'kit:\uffff'))
+  return rows.map((row) => JSON.parse(row))
+}
+export async function storeKit(item: KitItem, photo?: Blob | null, remove = false) {
+  const tx = (await database).transaction(['files', 'settings'], 'readwrite')
+  const key = kitKey(item.id)
+  const file = photoKey(key)
+  await Promise.all([
+    remove
+      ? tx.objectStore('settings').delete(key)
+      : tx.objectStore('settings').put(JSON.stringify(item), key),
+    remove || photo === null
+      ? tx.objectStore('files').delete(file)
+      : photo && tx.objectStore('files').put(photo, file),
+    tx.done,
+  ])
+}
 // A photo can be used by a copy, a different project or a recoverable revision.
 // Only inspect those references when a photo might actually have been removed.
 export async function releasePhotos(candidates: string[]) {
@@ -269,7 +291,7 @@ export function journal(book: Book) {
     /* quota: rely on the ongoing IndexedDB write */
   }
 }
-export async function save(book: Book, file?: Blob, photos?: PhotoFiles) {
+export async function save(book: Book, file?: Blob, photos?: PhotoFiles, kit: KitItem[] = []) {
   const db = await database
   const tx = db.transaction(
     file || photos?.size ? ['books', 'files', 'settings'] : ['books', 'settings'],
@@ -277,6 +299,7 @@ export async function save(book: Book, file?: Blob, photos?: PhotoFiles) {
   )
   await Promise.all([
     ...Array.from(photos ?? [], ([sha, blob]) => tx.objectStore('files').put(blob, photoKey(sha))),
+    ...kit.map((item) => tx.objectStore('settings').add(JSON.stringify(item), kitKey(item.id))),
     tx.objectStore('books').put(book, book.id),
     tx.objectStore('settings').put(book.id, 'last'),
     file && tx.objectStore('files').put(file, book.id),
@@ -366,6 +389,7 @@ export function checkBook(b: Book) {
   if (
     !['pdf', 'image', 'demo', 'text'].includes(b.kind) ||
     (b.gauge !== undefined && !validGauge(b.gauge)) ||
+    (b.materials !== undefined && !validMaterials(b.materials)) ||
     (b.sizeChoice !== undefined && !validSize(b.sizeChoice)) ||
     (b.projectState !== undefined && !projectStates.includes(b.projectState)) ||
     (b.favorite !== undefined && typeof b.favorite !== 'boolean') ||
