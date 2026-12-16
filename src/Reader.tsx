@@ -4,6 +4,7 @@ import { tr } from './i18n.ts'
 import { inPassage } from './links'
 import {
   BookmarkCheck,
+  BookOpen,
   BookmarkPlus,
   ChevronDown,
   ChevronLeft,
@@ -77,6 +78,8 @@ type ToolbarTool = keyof typeof tools
 export type Tool = ToolbarTool | 'select' | 'reference'
 type Action = Tool | 'column'
 type Props = Base & {
+  symbols?: boolean
+  toggleSymbols?: () => void
   practiceStep?: number
   locked: boolean
   tool: Tool
@@ -1311,6 +1314,17 @@ export function Reader(props: Props) {
                 aria-pressed={tool === t || (t === 'stitch' && b.stitch)}
                 onClick={() => choose(t)}
               />,
+              t === 'stitch' && props.toggleSymbols && !props.practiceStep && (
+                <Icon
+                  key="symbols"
+                  icon={BookOpen}
+                  className="symbolButton"
+                  label={tr('기호 사전')}
+                  aria-haspopup="dialog"
+                  aria-expanded={props.symbols}
+                  onClick={props.toggleSymbols}
+                />
+              ),
               t === 'sticky' && !!b.stickies?.length && !focus && (stickyMode || tool === 'pan') && (
                 <Icon
                   key="visibility"

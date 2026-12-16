@@ -5,6 +5,7 @@ import {
   ChevronRight,
   ExternalLink,
   BriefcaseBusiness,
+  BookOpen,
   Ruler,
   BetweenHorizontalStart,
 } from 'lucide-react'
@@ -214,11 +215,13 @@ export function Calculator({
 
 export function ToolDialog({
   kit,
+  symbols,
   initial,
   save,
   close,
 }: {
   kit: () => void
+  symbols: () => void
   initial?: Gauge
   save: (g?: Gauge) => void
   close: () => void
@@ -235,6 +238,16 @@ export function ToolDialog({
             <span>
               <b>{tr('내 뜨개도구함')}</b>
               <small>{tr('실과 바늘 등록 · 사용한 작품 보기')}</small>
+            </span>
+            <ChevronRight size={17} />
+          </button>
+          <button onClick={symbols} aria-label={tr('기호 사전')}>
+            <i>
+              <BookOpen size={21} />
+            </i>
+            <span>
+              <b>{tr('기호 사전')}</b>
+              <small>{tr('대바늘 기호와 약어 · M1L과 M1R 비교')}</small>
             </span>
             <ChevronRight size={17} />
           </button>

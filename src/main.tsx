@@ -38,6 +38,7 @@ import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { RegionEditor, TextEditor } from './Editors'
 import { ToolDialog } from './KnittingTools'
+import { StitchGuide } from './StitchGuide'
 import { PatternSizeDialog, SizeLabel } from './PatternSizeDialog'
 import { ProjectInfo, gaugeSummary } from './ProjectInfo'
 import { KitDialog } from './KitDialog'
@@ -134,6 +135,8 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
   const [font, setFont] = useState(readAppFont)
   const [panelLeft, setPanelLeft] = useState(readPanelLeft)
   const [locked, setLocked] = useState(false)
+  const [symbols, showSymbols] = useState(false)
+  useEffect(() => showSymbols(false), [b.id, locked])
   const workspace = useRef<HTMLElement>(null)
   const [busy, wait] = useState(''),
     [toast, say] = useState(''),
@@ -459,7 +462,9 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
         modified ||
         e.defaultPrevented ||
         (e.target as HTMLElement)?.isContentEditable ||
-        (e.target as HTMLElement)?.closest?.('.paperNote,.stickyTab,.stickyTarget,.stickyBar') ||
+        (e.target as HTMLElement)?.closest?.(
+          '.paperNote,.stickyTab,.stickyTarget,.stickyBar,.stitchGuide,.symbolButton',
+        ) ||
         /INPUT|TEXTAREA|SELECT/.test((e.target as Element)?.tagName)
       )
         return
@@ -881,6 +886,10 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
         return (
           <ToolDialog
             kit={() => open({ name: 'kit' })}
+            symbols={() => {
+              close()
+              showSymbols(true)
+            }}
             initial={b.gauge}
             close={close}
             save={(gauge) => {
@@ -1618,6 +1627,8 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             editing={editing}
             chartPreview={chartPreview}
             editingIndex={dialog?.name === 'region' ? dialog.index : b.index}
+            symbols={symbols}
+            toggleSymbols={() => showSymbols(!symbols)}
           />
         )}
         {editing && dialog ? (
@@ -1641,6 +1652,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
           />
         )}
       </main>
+      {symbols && !locked && !editing && <StitchGuide region={r} close={() => showSymbols(false)} />}
       {dialog && !editing && dialogUI(dialog)}
       {dialog && document.getElementById('modalFeedback') && (busy || toast) ? (
         createPortal(
