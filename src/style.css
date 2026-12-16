@@ -2290,6 +2290,10 @@ main.editing {
   box-shadow: 0 0 0 1px #fff9;
   background: #ff955514;
 }
+.editingBand[data-preview='true'] {
+  border: 1px dashed var(--green);
+  background: transparent;
+}
 .regionEditor.modal {
   min-height: 0;
   min-width: 0;
@@ -2338,9 +2342,6 @@ main.editing {
 .editorFields .rule .fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.editorFields .typeChoice button {
-  padding-inline: 8px;
 }
 .editorFields .advancedToggle small {
   font-size: 11px;

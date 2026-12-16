@@ -5,7 +5,7 @@ import { RowLinks } from './RowLinks'
 import { OrderPreview, RepeatPicker, RepeatToggle } from './RepeatControls'
 import { hasPartial, repeatPlan, validRepeat } from './repeats'
 import { tr } from './i18n.ts'
-import { ArrowRight, ChevronDown, Link2, Plus, Scan, Trash2, X } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown, Hand, Link2, Plus, Ruler, Scan, Trash2, X } from 'lucide-react'
 import { useRef, useState, useEffect } from 'react'
 import {
   band,
@@ -18,7 +18,6 @@ import {
   faces,
   limit,
   line,
-  modes,
   openEnd,
   parsePiece,
   sampleText,
@@ -138,12 +137,82 @@ function TaskFields({ r, change, tasks }: { r: Region; change: EditRegion; tasks
   )
 }
 
+// Draw the part that will be highlighted, including the first row's direction.
+function ModeIcon({ value }: { value: number }) {
+  if (value === 3) return <Ruler aria-hidden />
+  if (value === 4) return <Hand aria-hidden />
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4">
+      {value === 0 ? (
+        <>
+          <rect x="2" y="3" width="20" height="5" rx="1" fill="currentColor" fillOpacity=".22" />
+          <path d="M3 12h16M3 16h18M3 20h12" strokeLinecap="round" />
+        </>
+      ) : value === 5 ? (
+        <>
+          <rect x="2" y="3" width="20" height="18" rx="1.5" />
+          <path d="M7 3v18M12 3v18M17 3v18M2 9h20M2 15h20" />
+          <path d="M2 15h20v6H2z" fill="currentColor" fillOpacity=".35" />
+        </>
+      ) : (
+        <>
+          <rect x="2" y="3" width="20" height="18" rx="2" fill="currentColor" fillOpacity=".14" />
+          <path d="M6 8h12M6 12h12M6 16h7" strokeLinecap="round" />
+        </>
+      )}
+    </svg>
+  )
+}
+
+const readingModes = [
+  [0, '한 줄씩 ↓', '위에서 아래로'],
+  [5, '차트 ↑', '아래에서 위로'],
+  [1, '영역 고정', '단수만 세기'],
+  [3, '길이 도달', '원하는 길이까지'],
+  [4, '수동 이동', '단수와 줄 따로 이동'],
+] as const
+
+function RegionModes({
+  selected,
+  advanced,
+  choose,
+}: {
+  selected: number
+  advanced: boolean
+  choose: (value: number) => void
+}) {
+  return (
+    <div className="regionModes" role="group" aria-label={tr('구간 목표')}>
+      {readingModes.map(([value, label, hint]) => {
+        if (value === 4 && !advanced) return null
+        const active = selected === value
+        return (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={active}
+            aria-label={tr(label)}
+            aria-description={tr(hint)}
+            onClick={() => choose(value)}
+          >
+            <ModeIcon value={value} />
+            <span>
+              {tr(label)}
+              <small>{tr(hint)}</small>
+            </span>
+            {active && <Check size={14} aria-hidden />}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 function RepeatSetup({
   showRepeats,
   r,
   change,
   perRow,
-  mode,
   connect,
   pending,
   at,
@@ -157,28 +226,19 @@ function RepeatSetup({
   r: Region
   change: EditRegion
   perRow: boolean
-  mode: (v: number) => void
 }) {
   const chart = r.mode === 5
   const [expanded, expand] = useState(!!showRepeats)
   const plan = repeatPlan(r)
   const partial = hasPartial(r)
   const rowsLabel = chart ? tr('단수') : tr('줄 수')
+  const ranges = (
+    <RepeatToggle open={expanded} count={plan.blocks.length} toggle={() => expand(!expanded)} />
+  )
   return (
     <>
-      <div className="spread repeatType">
-        <div className="typeChoice">
-          <button aria-pressed={!chart} onClick={() => mode(0)}>
-            {tr('글 도안 ↓')}
-          </button>
-          <button aria-pressed={chart} onClick={() => mode(5)}>
-            {tr('차트 ↑')}
-          </button>
-        </div>
-        <small>{chart ? tr('아래 단부터 위로') : r.links ? tr('단 연결') : tr('한 줄에 한 단씩')}</small>
-      </div>
-      <div className="repeatTools">
-        {!chart && (
+      {!chart && (
+        <div className="repeatTools">
           <button
             className="linkEntry"
             onClick={connect}
@@ -192,9 +252,9 @@ function RepeatSetup({
             {r.links ? tr('단 연결 수정') : tr('단 연결')}
             <ArrowRight size={16} />
           </button>
-        )}
-        <RepeatToggle open={expanded} count={plan.blocks.length} toggle={() => expand(!expanded)} />
-      </div>
+          {ranges}
+        </div>
+      )}
       {!chart && r.links && (
         <div className="spread linkSummary">
           <small>{tr('연결한 단 {0}개', r.rows) + (r.links.partner ? ' · A + B' : '')}</small>
@@ -206,7 +266,10 @@ function RepeatSetup({
       <div className="repeatBox">
         {!r.links && (
           <div className="spread">
-            <span>{chart ? tr('차트 단수') : tr('선택한 줄 수')}</span>
+            <span>
+              {chart ? tr('차트 단수') : tr('선택한 줄 수')}
+              {chart && <small>{tr('숫자 칸 제외')}</small>}
+            </span>
             <Stepper
               label={rowsLabel}
               value={r.rows}
@@ -234,6 +297,7 @@ function RepeatSetup({
             />
           </div>
         )}
+        {chart && <div className="repeatTools">{ranges}</div>}
         {expanded && (
           <RepeatPicker
             key={r.rows}
@@ -268,6 +332,8 @@ function RepeatSetup({
                 .map((b) => tr('{0}단', b.from === b.to ? b.from : b.from + '~' + b.to) + ' × ' + b.times)
                 .join(' · ')}
             </span>
+          ) : r.times === 1 ? (
+            <span>{tr('한 번만 떠요')}</span>
           ) : (
             <span>
               {r.rows || '–'}
@@ -506,7 +572,7 @@ export function RegionEditor({
   const change: EditRegion = (data) => set({ ...r, ...data })
   const detected = bands.length ? bands : initial.bands
   const repeatable = [0, 2, 5].includes(r.mode)
-  const goal = repeatable ? 0 : r.mode
+  const goal = r.mode === 2 ? 0 : r.mode
   const simple = !advanced && !tasks && goal !== 4
   const shaping = simple && stitchIndex !== null ? r.counters[stitchIndex] : undefined
   const otherTasks = r.counters.length - Number(!!shaping)
@@ -533,12 +599,7 @@ export function RegionEditor({
       : undefined
   // Only preview the draft on the reader. Saving and cancelling stay independent.
   useEffect(() => {
-    if (
-      (r.mode === 5 || r.links || hasPartial(r) || previewDone !== undefined) &&
-      validRepeat(r) &&
-      !tasks &&
-      (!completed || previewDone !== undefined)
-    ) {
+    if (validRepeat(r) && !tasks && (!completed || previewDone !== undefined)) {
       showChart({
         ...r,
         across,
@@ -554,27 +615,23 @@ export function RegionEditor({
     showAdvanced(!advanced)
   }
   const mode = (v: number) => {
-    if (v === r.mode || (v === 0 && r.mode === 2)) return
+    if (v === goal) return
     seek(undefined)
-    const nextGoal = v
-    const oldGoal = r.mode === 5 ? 5 : goal
-    if (oldGoal !== nextGoal) {
-      const { rows, times, bands, cursor, links, repeatRange, repeatRanges } = r
-      layouts.current.set(oldGoal, {
-        rows,
-        times,
-        bands,
-        cursor,
-        mode: r.mode,
-        links,
-        repeatRange,
-        repeatRanges,
-      })
-      const cached = layouts.current.get(nextGoal)
-      if (cached) {
-        change(cached)
-        return
-      }
+    const { rows, bands, cursor, links, repeatRange, repeatRanges } = r
+    layouts.current.set(goal, {
+      rows,
+      times: r.times,
+      bands,
+      cursor,
+      mode: r.mode,
+      links,
+      repeatRange,
+      repeatRanges,
+    })
+    const cached = layouts.current.get(v)
+    if (cached) {
+      change(cached)
+      return
     }
     const times = repeatable && !hasPartial(r) && [0, 5].includes(v) ? r.times : 1
     const lines = [0, 4].includes(v)
@@ -654,39 +711,29 @@ export function RegionEditor({
           <>
             <div className="regionHeading">
               <label>
-                {tr('구간 이름')}
-                <input value={r.title} onChange={(e) => change({ title: e.target.value })} />
+                <span>{tr('구간 이름')}</span>
+                <input
+                  aria-label={tr('구간 이름')}
+                  placeholder={tr('구간 이름')}
+                  value={r.title}
+                  onChange={(e) => change({ title: e.target.value })}
+                />
               </label>
               <button className="link" onClick={redraw} disabled={redrawing}>
                 <Scan />
                 {tr('범위 다시 지정')}
               </button>
             </div>
+            <RegionModes selected={goal} choose={mode} advanced={advanced} />
             {preview && !r.links && (
               <Preview src={preview} r={previewDone === undefined ? r : { ...r, done: previewDone }} />
             )}
-            <div className="manageNav" role="group" aria-label={tr('구간 목표')}>
-              <button aria-pressed={goal === 1} onClick={() => mode(1)}>
-                {tr('단수 지정')}
-              </button>
-              <button
-                aria-pressed={goal === 0}
-                onClick={() => {
-                  if (goal !== 0) mode(layouts.current.has(5) && !layouts.current.has(0) ? 5 : 0)
-                }}
-              >
-                {tr('구간 반복')}
-              </button>
-              <button aria-pressed={goal === 3} onClick={() => mode(3)}>
-                {tr('길이 도달')}
-              </button>
-            </div>
             {goal === 1 && (
               <div className="repeatBox">
                 <div className="spread">
                   <span>
                     {tr('뜰 단수')}
-                    <small>{tr('선택한 영역 고정')}</small>
+                    <small>{tr('표시가 이동하지 않아요')}</small>
                   </span>
                   <Stepper label={tr('단수')} value={r.rows} change={(rows) => change({ rows })} />
                 </div>
@@ -724,12 +771,12 @@ export function RegionEditor({
             {goal === 1 && <FirstFace r={r} change={change} />}
             {repeatable && (
               <RepeatSetup
+                key={goal}
                 showRepeats={showRepeats}
                 pending={setPendingRepeat}
                 r={r}
                 change={change}
                 perRow={simple && everyRow(r)}
-                mode={mode}
                 connect={() => {
                   seek(undefined)
                   connect(true)
@@ -793,37 +840,12 @@ export function RegionEditor({
           <>
             {!tasks && (
               <>
-                <div className="fields">
-                  <label>
-                    {tr('진행 방식')}
-                    <select value={r.mode === 2 ? 0 : r.mode} onChange={(e) => mode(+e.target.value)}>
-                      {modes.map(
-                        (m, i) =>
-                          i !== 2 && (
-                            <option key={i} value={i}>
-                              {tr(m)}
-                            </option>
-                          ),
-                      )}
-                    </select>
-                  </label>
-                  {goal !== 1 && goal !== 3 && r.mode !== 5 && <FirstFace r={r} change={change} />}
-                </div>
-                {goal !== 3 && !r.links && !hasPartial(r) && (
-                  <p className="info">
-                    {
-                      [
-                        tr('위에서 아래로 한 줄씩 읽습니다.'),
-                        tr('같은 영역을 보면서 입력한 단수까지 셉니다.'),
-                        tr('마지막 줄에서 첫 줄로 돌아가 반복합니다.'),
-                        tr('목표 길이에 도달하면 직접 구간을 종료하세요.'),
-                        tr('단수와 읽는 줄을 따로 옮깁니다. 종료는 직접 해주세요.'),
-                        tr('숫자 칸을 빼고 실제 격자만 선택하세요. 맨 아래 단부터 위로 읽습니다.'),
-                      ][r.mode]
-                    }
-                  </p>
+                {goal === 4 && (
+                  <p className="info">{tr('단수와 읽는 줄을 따로 옮깁니다. 종료는 직접 해주세요.')}</p>
                 )}
+                {goal === 4 && <FirstFace r={r} change={change} />}
                 <div className="fields">
+                  {goal === 0 && <FirstFace r={r} change={change} />}
                   {r.mode === 4 && (
                     <NumberField
                       label={tr('줄 수')}

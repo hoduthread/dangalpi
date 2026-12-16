@@ -37,7 +37,7 @@ test('swatch and section gauge work on a phone, survive a backup and never finis
   await gauge.fill('0')
   await expect(btn(p, '저장')).toBeDisabled()
   await gauge.fill('12')
-  await btn(p, '구간 반복').click()
+  await btn(p, '차트 ↑').click()
   await btn(p, '길이 도달').click()
   await expect(p.locator('.gaugeResult')).toContainText('예상 12단')
   await btn(p, '저장').click()

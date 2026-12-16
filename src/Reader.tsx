@@ -500,7 +500,7 @@ export function Reader(props: Props) {
       focus,
       b.window,
       editing ? editing.rect.join(',') : '',
-      editing ? visibleRow?.done : '',
+      editing && visibleRow ? band(visibleRow).join(',') : '',
       editing ? space.w : '',
       editing ? space.h : '',
       locateEdit,
@@ -520,8 +520,10 @@ export function Reader(props: Props) {
       const isFirst = !last.current
       last.current = key
       if (editing && editing.page === b.page) {
-        const [x, y, w, h] = visibleRow ? band(visibleRow) : editing.rect
-        center(x + w / 2, y + Math.min(h / 2, (v.height * 0.38) / p.height))
+        // Keep both ends of a short chart visible. At high zoom follow the active row.
+        const fits = editing.rect[3] * p.height + 32 <= v.height
+        const [x, y, w, h] = visibleRow && !fits ? band(visibleRow) : editing.rect
+        center(x + w / 2, y + (fits ? h / 2 : Math.min(h / 2, (v.height * 0.38) / p.height)))
       } else if (focus) {
         const [x, y, w, h] = here ? band(here) : strip
         const pos = p.y + (y + h / 2) * p.height - v.y
@@ -575,7 +577,7 @@ export function Reader(props: Props) {
     follow,
     pinJump,
     editing,
-    visibleRow?.done,
+    visibleRow,
     space.w,
     space.h,
     locateEdit,
@@ -1203,7 +1205,7 @@ export function Reader(props: Props) {
                     }
                   />
                   {editing && editing.page === b.page && (
-                    <div className="editingBand" style={rect(editing.rect)} />
+                    <div className="editingBand" data-preview={!!visibleRow} style={rect(editing.rect)} />
                   )}
                   {reading && (
                     <div

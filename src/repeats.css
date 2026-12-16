@@ -18,6 +18,58 @@
     display: none;
   }
 }
+.regionModes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.regionModes button {
+  justify-content: flex-start;
+  text-align: left;
+  padding: 9px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 11px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 680;
+  line-height: 1.3;
+  min-height: 54px;
+  gap: 9px;
+  overflow-wrap: anywhere;
+}
+.regionModes button:nth-child(5) {
+  grid-column: 1 / -1;
+}
+.regionModes button > svg:first-child {
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.5;
+  color: var(--muted);
+}
+.regionModes button > svg:last-child {
+  width: 15px;
+  height: 15px;
+  stroke-width: 3;
+  margin-left: auto;
+}
+.regionModes small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 480;
+  margin-top: 2px;
+}
+.regionModes button:hover {
+  border-color: var(--green);
+}
+.regionModes button[aria-pressed='true'] {
+  border-color: var(--green);
+  background: var(--mint);
+  color: #315d48;
+}
+.regionModes button[aria-pressed='true'] :is(svg, small) {
+  color: inherit;
+}
 .repeatTools {
   display: flex;
   gap: 8px;
@@ -47,6 +99,10 @@
   background: #315d48;
   color: white;
 }
+.repeatBox > .repeatTools button {
+  border-radius: 0;
+  padding-inline: 14px;
+}
 .repeatTools .repeatToggle span {
   padding: 2px 6px;
   color: #315d48;
@@ -65,13 +121,34 @@
   margin-top: -10px;
 }
 @media (max-width: 885px) {
-  .editorFields:has(> .repeatTools)
-    > :is(.regionHeading, .manageNav, .repeatType, .repeatTools, .linkSummary, .repeatBox) {
-    order: -1;
+  .editorFields .regionHeading label > span {
+    display: none;
+  }
+  .editorFields > .preview {
+    order: 1;
+  }
+  .regionModes button {
+    padding: 6px 9px;
+    min-height: 48px;
+    font-size: 14px;
+    gap: 7px;
   }
   .repeatTools button {
     padding-inline: 8px;
     font-size: 13px;
+  }
+}
+@media (max-width: 370px) {
+  .regionModes button {
+    gap: 5px;
+    padding-inline: 7px;
+  }
+  .regionModes button > svg:first-child {
+    width: 18px;
+    height: 18px;
+  }
+  .regionModes small {
+    font-size: 11px;
   }
 }
 .repeatPicker {
