@@ -25,6 +25,7 @@ import { getFont, type AppFont } from './fonts'
 import { demo } from './sample'
 import { validLog } from './log'
 import { pauseTimer, validTime } from './workTime'
+import { timerSession } from './timerSession'
 import { photoIds, photoError, photoLimit, verifyPhoto, type PhotoFiles } from './photos'
 export { digest } from './photos'
 
@@ -37,6 +38,8 @@ const appPath = new URL('./', location.href).pathname
 // Keep the original Pages library and pending edits across the repository rename.
 // Local previews and other deployments retain their own storage namespaces.
 const dbName = 'knit:' + (appPath.toLowerCase() === '/dangalpi/' ? '/knitting-companion/' : appPath)
+const timers = timerSession(dbName)
+export const watchTimer = timers.watch
 export const syncKey = (folder: string) => dbName + ':drive-sync:' + folder
 // Device-only reminders. Never include these in a book, duplicate or Drive payload.
 type HistoryField = 'file' | 'drive' | 'later' | 'resume'
@@ -248,7 +251,7 @@ export async function releasePhotos(candidates: string[]) {
 }
 export async function library() {
   const db = await database
-  return (await db.getAll('books')).sort((a, b) => b.updated - a.updated)
+  return (await db.getAll('books')).map((book) => timers.read(book)).sort((a, b) => b.updated - a.updated)
 }
 
 // Keep calendar filters local to this library. Do not mark the projects as edited.
@@ -309,7 +312,12 @@ export async function bookshelf(change?: FolderChange) {
       tx.done,
     ])
   }
-  return { books, folders: [...folders].sort((a, b) => a.localeCompare(b, language())), changed, sort }
+  return {
+    books: books.map((book) => timers.read(book)),
+    folders: [...folders].sort((a, b) => a.localeCompare(b, language())),
+    changed,
+    sort,
+  }
 }
 export async function saveLibrarySort(order: string) {
   await (await database).put('settings', order, 'librarySort')
@@ -325,7 +333,7 @@ export async function markBooks(ids: string[], mark: ShelfMark) {
     return { ...book, ...mark }
   })
   await Promise.all([...updated.map((book) => tx.store.put(book, book.id)), tx.done])
-  return updated
+  return updated.map((book) => timers.read(book))
 }
 // Copy the file and the saved progress together, without switching the reader's last book.
 export async function duplicateBook(id: string, titles: string[]) {
@@ -336,7 +344,7 @@ export async function duplicateBook(id: string, titles: string[]) {
   if (!source) throw Error(tr('도안 목록이 바뀌었어요. 내 도안을 다시 열어 주세요.'))
   if (!file && (source.kind === 'pdf' || source.kind === 'image'))
     throw Error(tr('원본을 찾을 수 없어 사본을 만들지 못했어요.'))
-  const copy = snapshot(source)
+  const copy = snapshot(timers.read(source))
   copy.id = crypto.randomUUID()
   copy.updated = Date.now()
   const base = tr('{0} 사본', source.title)
@@ -358,7 +366,7 @@ export async function start() {
   }
   const id = await db.get('settings', 'last')
   const book = id && (await db.get('books', id))
-  if (book) return { initial: book, firstVisit: false }
+  if (book) return { initial: timers.read(book, true), firstVisit: false }
   const existing = (await library())[0]
   const first = existing ?? demo()
   await save(first)
@@ -420,6 +428,7 @@ export async function remove(id: string) {
     tx.objectStore('settings').delete('revisions:' + id),
     tx.done,
   ])
+  timers.forget(id)
   try {
     localStorage.removeItem(historyKey(id))
   } catch {
@@ -473,7 +482,7 @@ export async function replaceProgress(
   if (!current || current.updated !== before.updated || before.id !== after.id || !valid()) return false
   const snapshots: Book[] = raw ? JSON.parse(raw) : []
   await Promise.all([
-    prefs.put(JSON.stringify([snapshot(current), ...snapshots].slice(0, 8)), key),
+    prefs.put(JSON.stringify([snapshot(timers.read(current)), ...snapshots].slice(0, 8)), key),
     ...Array.from(photos ?? [], ([sha, blob]) => tx.objectStore('files').put(blob, photoKey(sha))),
     items.put(after, after.id),
     tx.done,
@@ -481,7 +490,10 @@ export async function replaceProgress(
   releaseOldPhotos(snapshots, current)
   return true
 }
-export const find = async (id: string) => (await database).get('books', id)
+export async function find(id: string) {
+  const book = await (await database).get('books', id)
+  return book && timers.read(book)
+}
 export function checkBook(b: Book) {
   const page = (n: number) => Number.isInteger(n) && n >= 0 && n < b.pages
   const wrong = () => {

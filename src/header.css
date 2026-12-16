@@ -120,11 +120,60 @@
   padding-inline: 10px;
   font-weight: 600;
 }
-.workShortcuts .timing {
+.logControls {
+  display: flex;
+  align-items: center;
+  border-radius: 11px;
+  background: var(--tint);
+}
+.logControls .timerToggle {
+  position: relative;
+  padding: 0;
   color: var(--green);
+  border-radius: 11px 0 0 11px;
+}
+.timerToggle svg {
+  width: 16px;
+  height: 16px;
+}
+.timerToggle::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  width: 1px;
+  height: 18px;
+  background: #47371821;
+}
+.logControls .logButton {
+  border-radius: 0 11px 11px 0;
+}
+.logControls[data-state='running'] {
   background: var(--mint);
+}
+.logControls[data-state='running'] .timerToggle {
+  background: var(--green);
+  color: #fff;
+}
+.logControls[data-state='running'] .timerToggle::after {
+  display: none;
+}
+.logControls[data-state='paused'] .timerToggle {
+  color: var(--accent);
+}
+.logControls[data-state='running'] .timing {
+  color: var(--green);
+}
+.logControls .timing {
   font-variant-numeric: tabular-nums;
+  font-family: Pretendard, sans-serif;
   font-size: 13px;
+  letter-spacing: 0;
+}
+@media (hover: hover) {
+  header .logControls[data-state='running'] .timerToggle:hover {
+    background: #356148;
+    color: #fff;
+  }
 }
 .viewControls::before {
   content: '';
@@ -308,12 +357,12 @@
     overflow: hidden;
   }
 }
-@media (min-width: 430px) and (max-width: 620px) {
+@media (min-width: 470px) and (max-width: 620px) {
   html:lang(ko) .workShortcuts button span {
     display: inline;
   }
 }
-@media (min-width: 470px) and (max-width: 620px) {
+@media (min-width: 520px) and (max-width: 620px) {
   .workShortcuts button span {
     display: inline;
   }
@@ -324,18 +373,25 @@
     padding-inline: 12px;
   }
 }
-@media (max-width: 440px) {
+@media (max-width: 469px) {
   .workShortcuts .timing svg {
     display: none;
   }
   .workShortcuts .timing {
-    padding: 0 4px;
+    padding: 0 3px;
     font-size: 12px;
   }
 }
-@media (max-width: 355px) {
+@media (max-width: 379px) {
+  .app > header:not(.editingHeader) {
+    padding-inline: 4px;
+  }
+  .headerActions {
+    gap: 2px;
+  }
   .viewControls button,
   .workShortcuts button {
-    min-width: 38px;
+    min-width: clamp(33px, calc(16.6667vw - 20px), 40px);
+    padding-inline: 4px;
   }
 }

@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowRight, BookOpen, CalendarDays, Maximize, ScanLine, Scan } from 'lucide-react'
+import { ArrowRight, BookOpen, CalendarDays, Maximize, ScanLine, Scan, Timer } from 'lucide-react'
 import { language, tr } from './i18n'
 
 // Bump this only when publishing new notes. A background app rebuild isn't news.
-const edition = '2026-12-16.3'
+const edition = '2026-12-16.4'
 const seenKey = 'dangalpi.news.seen'
 const highlights = [
+  [
+    Timer,
+    '작업 타이머',
+    '상단 ▶로 시작하고 Ⅱ로 잠시 멈추세요. 다른 앱이나 탭을 보는 동안에도 시간이 흐르고, 단갈피 탭을 닫으면 일시정지돼요.',
+  ],
   [
     CalendarDays,
     '뜨개 결산',

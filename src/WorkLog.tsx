@@ -14,7 +14,6 @@ import {
   Play,
   Pause,
   Square,
-  Timer,
   Plus,
   RotateCcw,
   Trash2,
@@ -53,35 +52,51 @@ import type { ProjectDay } from './calendar'
 import { useNow } from './useNow'
 import './log.css'
 
-function Clock({ b }: { b: Book }) {
-  const running = b.workTime?.since !== undefined
+export function LogControls({ b, edit, open }: { b: Book; edit: Edit; open: () => void }) {
+  const work = b.workTime
+  const running = work?.since !== undefined
+  const active = work?.elapsed !== undefined
   const now = useNow(running)
+  const time = clockTime(elapsed(work, now))
+  const action = tr(running ? '타이머 일시정지' : active ? '타이머 재개' : '타이머 시작')
+  const Toggle = running ? Pause : Play
   return (
-    <>
-      {running ? <Timer /> : <Pause />}
-      <b>{clockTime(elapsed(b.workTime, now))}</b>
-    </>
-  )
-}
-
-export function LogButton({ b, open }: { b: Book; open: () => void }) {
-  const active = b.workTime?.elapsed !== undefined
-  return (
-    <button
-      className={'logButton' + (active ? ' timing' : '')}
-      aria-label={tr('작업 로그')}
-      title={tr('작업 로그 및 타이머')}
-      onClick={open}
+    <div
+      className="logControls"
+      data-state={running ? 'running' : active ? 'paused' : 'idle'}
+      role="group"
+      aria-label={tr('작업 로그 및 타이머')}
     >
-      {active ? (
-        <Clock b={b} />
-      ) : (
-        <>
-          <History size={19} />
-          <span>{tr('작업 로그')}</span>
-        </>
-      )}
-    </button>
+      <button
+        className="timerToggle"
+        type="button"
+        title={action}
+        aria-label={action}
+        onKeyDown={(e) => {
+          if (e.key !== ' ' && e.key !== 'Enter') return
+          e.stopPropagation()
+          if (e.repeat) e.preventDefault()
+        }}
+        onClick={(e) => {
+          // Pointer users can go straight back to the Space shortcut for rows.
+          if (e.detail) e.currentTarget.blur()
+          edit(running ? pauseTimer : startTimer)
+        }}
+      >
+        <Toggle fill="currentColor" aria-hidden="true" />
+      </button>
+      <button
+        className={'logButton' + (active ? ' timing' : '')}
+        aria-label={tr('작업 로그')}
+        aria-description={active ? tr(running ? '작업 중' : '일시정지 중') + ' · ' + time : undefined}
+        aria-haspopup="dialog"
+        title={tr('작업 로그 및 타이머')}
+        onClick={open}
+      >
+        <History size={19} />
+        {active ? <b>{time}</b> : <span>{tr('작업 로그')}</span>}
+      </button>
+    </div>
   )
 }
 

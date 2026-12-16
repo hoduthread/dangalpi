@@ -571,6 +571,13 @@ export const messages: Record<string, readonly [string, string, string, string]>
   '의견 보내기': ['Send feedback', 'フィードバックを送る', '发送反馈', 'Enviar comentarios'],
   '소식과 의견': ['News & feedback', 'お知らせとご意見', '动态与反馈', 'Novedades y comentarios'],
   '업데이트 소식': ['What’s new', '更新情報', '更新动态', 'Novedades'],
+  '상단 ▶로 시작하고 Ⅱ로 잠시 멈추세요. 다른 앱이나 탭을 보는 동안에도 시간이 흐르고, 단갈피 탭을 닫으면 일시정지돼요.':
+    [
+      'Use ▶ in the top bar to start and Ⅱ to pause. The timer keeps running in other apps or tabs and pauses when you close the Dangalpi tab.',
+      '上部の▶で開始、Ⅱで一時停止できます。別のアプリやタブを開いても計測は続き、Dangalpiのタブを閉じると一時停止します。',
+      '点击顶部的 ▶ 开始计时，点击 Ⅱ 暂停。切换应用或标签页时仍会计时，关闭 Dangalpi 标签页时自动暂停。',
+      'Pulsa ▶ en la barra superior para empezar y Ⅱ para pausar. El tiempo sigue contando si cambias de aplicación o pestaña y se pausa al cerrar la pestaña de Dangalpi.',
+    ],
   '작업 로그 → 뜨개 결산에서 ‘계절별’을 골라 보세요. 겨울에는 12월부터 다음 해 2월까지 뜬 단수를 한눈에 볼 수 있어요.':
     [
       'Select Season in Work log → Knitting recap. The winter card shows the rows you knit from December through February.',
@@ -1376,12 +1383,15 @@ export const messages: Record<string, readonly [string, string, string, string]>
       'Añade contadores en Gestionar. Usa + y − o toca el valor para editarlo. Muestra uno u ocúltalos todos. Deshacer o restaurar no los modifica.',
     ],
   '작업 로그': ['Work log', '作業ログ', '编织日志', 'Diario'],
-  '타이머를 시작하면 창을 닫아도 시간이 흐릅니다. 쉴 때는 일시정지를 누르세요. 다른 도안을 열면 자동으로 일시정지됩니다. 오늘의 요약에서 단수와 시간, 메모를 확인하고 복사할 수 있어요.':
+  '타이머 시작': ['Start timer', 'タイマーを開始', '开始计时', 'Iniciar temporizador'],
+  '타이머 일시정지': ['Pause timer', 'タイマーを一時停止', '暂停计时', 'Pausar temporizador'],
+  '타이머 재개': ['Resume timer', 'タイマーを再開', '继续计时', 'Reanudar temporizador'],
+  '상단 ▶로 시작하거나 재개하고 Ⅱ로 잠시 멈추세요. 다른 앱을 보거나 화면을 잠가도 시간은 계속 쌓여요. 탭을 닫거나 다른 도안을 열면 일시정지돼요. 시간을 누르면 작업 로그에서 종료할 수 있어요.':
     [
-      'The timer keeps running when closed. Pause for breaks. Opening another project pauses it. Copy your daily rows, time and notes from the summary.',
-      '閉じてもタイマーは動きます。休憩中は一時停止し、別の作品を開くと自動停止します。今日の段数、時間、メモをコピーできます。',
-      '关闭窗口后计时继续。休息时请暂停，打开其他作品会自动暂停。可复制当天行数、时间和笔记。',
-      'El reloj sigue al cerrar. Páusalo al descansar. Se pausa al abrir otro proyecto. Copia vueltas, tiempo y notas del resumen.',
+      'Use ▶ to start or resume and Ⅱ to pause. The timer keeps running in other apps or with the screen locked. Closing the tab or opening another project pauses it. Tap the time to end the session in the work log.',
+      '上部の▶で開始・再開し、Ⅱで一時停止します。別のアプリを開いたり画面をロックしたりしても計測は続きます。タブを閉じるか、別の作品を開くと一時停止します。時間を押すと作業ログで終了できます。',
+      '点击顶部的 ▶ 开始或继续计时，点击 Ⅱ 暂停。切换应用或锁屏时仍会计时，关闭标签页或打开其他作品时自动暂停。点击时间可在编织日志中结束计时。',
+      'Pulsa ▶ para iniciar o reanudar y Ⅱ para pausar. El tiempo sigue contando si cambias de aplicación o bloqueas la pantalla. Al cerrar la pestaña o abrir otro proyecto se pausa. Toca el tiempo para finalizar la sesión en el diario.',
     ],
   '단수 변경과 되돌림은 자동으로 기록돼요. 글을 덧붙이거나 날짜별 기록을 복사할 수 있어요. 기록을 눌러 그때의 진행 상태로 돌아가도 필기와 메모는 유지됩니다.':
     [

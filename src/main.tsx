@@ -47,7 +47,7 @@ import { FontPicker } from './FontPicker'
 import { fontLabel, getFont, fontStyle } from './fonts'
 import './fonts.css'
 import { CounterEditor } from './Counters'
-import { WorkLog, LogButton } from './WorkLog'
+import { WorkLog, LogControls } from './WorkLog'
 import { photoIds, type PhotoFiles } from './photos'
 import { RegionPreview } from './RegionSummary'
 import { pauseTimer } from './workTime'
@@ -108,6 +108,7 @@ import {
   saveAppFont,
   savePanelLeft,
   start,
+  watchTimer,
   type AdvanceCheck,
   type Legacy,
 } from './storage'
@@ -132,6 +133,8 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
   }, [choice])
   const [b, set] = useState(initial),
     latest = useRef(b)
+  const since = b.workTime?.since
+  useLayoutEffect(() => watchTimer(b.id, since), [b.id, since])
   const [dialog, show] = useState<Dialog | undefined>(firstVisit ? { name: 'welcome' } : undefined),
     [tool, setTool] = useState<Tool>('pan')
   const [chartPreview, setChartPreview] = useState<Region>()
@@ -1458,7 +1461,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             </p>
             <p>
               {tr(
-                '타이머를 시작하면 창을 닫아도 시간이 흐릅니다. 쉴 때는 일시정지를 누르세요. 다른 도안을 열면 자동으로 일시정지됩니다. 오늘의 요약에서 단수와 시간, 메모를 확인하고 복사할 수 있어요.',
+                '상단 ▶로 시작하거나 재개하고 Ⅱ로 잠시 멈추세요. 다른 앱을 보거나 화면을 잠가도 시간은 계속 쌓여요. 탭을 닫거나 다른 도안을 열면 일시정지돼요. 시간을 누르면 작업 로그에서 종료할 수 있어요.',
               )}
             </p>
             <p>
@@ -1600,7 +1603,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
         <div className="headerActions">
           {!editing && (
             <div className="workShortcuts" inert={locked}>
-              <LogButton b={b} open={() => open({ name: 'log' })} />
+              <LogControls b={b} edit={edit} open={() => open({ name: 'log' })} />
               <button
                 className="toolsButton"
                 title={tr('뜨개 도구')}
