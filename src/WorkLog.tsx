@@ -47,6 +47,8 @@ import { WorkCalendar } from './WorkCalendar'
 import { PhotoPicker, PhotoStrip, PhotoGallery, emptyPhotos } from './WorkPhotos'
 import type { PhotoFiles } from './photos'
 import { LogCopy } from './LogCopy'
+import { CardButton, RecordCard } from './RecordCard'
+import type { ProjectDay } from './calendar'
 import { useNow } from './useNow'
 import './log.css'
 
@@ -82,7 +84,7 @@ export function LogButton({ b, open }: { b: Book; open: () => void }) {
   )
 }
 
-function Today({ b, edit, summary }: { b: Book; edit: Edit; summary: () => void }) {
+function Today({ b, edit, summary, card }: { b: Book; edit: Edit; summary: () => void; card: () => void }) {
   const work = b.workTime
   const running = work?.since !== undefined,
     active = work?.elapsed !== undefined
@@ -130,6 +132,7 @@ function Today({ b, edit, summary }: { b: Book; edit: Edit; summary: () => void 
         <small>
           {tr('누적')} {duration(worked(work, now))}
         </small>
+        <CardButton open={card} />
         <button className="link" onClick={summary}>
           {tr('오늘 요약 복사')} <ChevronRight size={16} />
         </button>
@@ -148,6 +151,7 @@ type Props = {
 }
 export function WorkLog({ b, edit, close, restored, saveRecord }: Props) {
   const [view, setView] = useState<View>('list')
+  const [card, setCard] = useState<{ at: number; project: ProjectDay }>()
   const [date, setDate] = useState('')
   const [mine, setMine] = useState(false)
   const [limit, setLimit] = useState(50)
@@ -160,6 +164,7 @@ export function WorkLog({ b, edit, close, restored, saveRecord }: Props) {
   const entries = b.log ?? []
   const entry = entries[selected]
   const back = () => setView('list')
+  if (card) return <RecordCard {...card} close={() => setCard(undefined)} />
   const tabs = (
     <div className="manageNav logTabs">
       <button aria-pressed={view === 'list'} onClick={back}>
@@ -382,6 +387,20 @@ export function WorkLog({ b, edit, close, restored, saveRecord }: Props) {
       <Today
         b={b}
         edit={edit}
+        card={() => {
+          const at = Date.now(),
+            start = dayStart(at)
+          setCard({
+            at,
+            project: {
+              id: b.id,
+              title: b.title,
+              rows: rowsToday(entries, at),
+              ms: worked(b.workTime, at, start),
+              entries: entries.filter((e) => e.at >= start && e.at <= at),
+            },
+          })
+        }}
         summary={() => {
           setDraft(todayText(b))
           setView('summary')

@@ -33,6 +33,25 @@ const appPath = new URL('./', location.href).pathname
 // Local previews and other deployments retain their own storage namespaces.
 const dbName = 'knit:' + (appPath.toLowerCase() === '/dangalpi/' ? '/knitting-companion/' : appPath)
 export const syncKey = (folder: string) => dbName + ':drive-sync:' + folder
+// Device-only reminders. Never include these in a book, duplicate or Drive payload.
+type HistoryField = 'file' | 'drive' | 'later' | 'resume'
+export type WorkHistory = Partial<Record<HistoryField, number>>
+const historyKey = (id: string) => dbName + ':history:' + id
+export function readHistory(id: string): WorkHistory {
+  try {
+    return JSON.parse(localStorage.getItem(historyKey(id)) || '{}') ?? {}
+  } catch {
+    return {}
+  }
+}
+export function recordHistory(id: string, field: HistoryField, at = Date.now()) {
+  try {
+    localStorage.setItem(historyKey(id), JSON.stringify({ ...readHistory(id), [field]: at }))
+    window.dispatchEvent(new Event('dangalpi-history'))
+  } catch {
+    // An unavailable reminder must not turn a successful export into a failure.
+  }
+}
 export function lastFolder(id?: string | null) {
   try {
     const key = dbName + ':drive-folder'
@@ -277,6 +296,11 @@ export async function remove(id: string) {
     tx.objectStore('settings').delete('revisions:' + id),
     tx.done,
   ])
+  try {
+    localStorage.removeItem(historyKey(id))
+  } catch {
+    // Storage may be disabled.
+  }
   if (book)
     void releasePhotos([
       ...photoIds(book),
@@ -470,6 +494,7 @@ export async function backup(b: Book) {
   )
   a.download = b.title + '.knit.zip'
   a.click()
+  recordHistory(b.id, 'file')
   setTimeout(() => URL.revokeObjectURL(a.href), 30000)
 }
 export async function restore(file: File) {

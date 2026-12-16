@@ -1964,13 +1964,22 @@ footer .primary {
 .libraryItem.selected {
   background: var(--pale);
 }
+.patternPickers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
 .fileDrop {
   border: 1.5px dashed #d5b7a7;
   padding: 25px 10px;
   background: #fff9f4;
   flex-direction: column;
   border-radius: 14px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
+.patternPickers .fileDrop + .fileDrop { background: var(--tint); border-color: #d6d0c3; }
+.patternPickers .fileDrop + .fileDrop svg { color: var(--green); }
 .fileDrop svg {
   width: 34px;
   height: 34px;

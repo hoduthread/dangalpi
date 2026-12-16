@@ -17,6 +17,7 @@ import {
   ChevronRight,
   CircleHelp,
   FolderOpen,
+  FileText,
   HardDrive,
   ImagePlus,
   MessageSquareText,
@@ -101,6 +102,7 @@ import {
 import './style.css'
 import './saveStatus.css'
 import { Welcome, Tour } from './Tour'
+import { BrowserHint, WorkHints } from './WorkHints'
 import { Modal, type Dialog, type Edit } from './ui'
 const format = { pdf: 'PDF', image: '사진', text: '글 도안', demo: '예시' }
 const accept = '.pdf,.png,.jpg,.jpeg,application/pdf,image/jpeg,image/png'
@@ -135,7 +137,8 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
   const [follow, scroll] = useState(0)
   const timer = useRef(0),
     serial = useRef(0)
-  const fileInput = useRef<HTMLInputElement>(null),
+  const pdfInput = useRef<HTMLInputElement>(null),
+    photoInput = useRef<HTMLInputElement>(null),
     backupInput = useRef<HTMLInputElement>(null)
   const r = current(b),
     p = b.pieces[b.active]
@@ -320,8 +323,11 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
   }
   async function upload(f: File, old?: NonNullable<Legacy['pdfs']>[number]) {
     await run(tr('도안을 여는 중…'), async () => {
-      const pdf = /\.pdf$/i.test(f.name)
-      if (!pdf && !/\.(png|jpe?g)$/i.test(f.name)) throw Error(tr('PDF, JPG, PNG 파일을 선택하세요.'))
+      // Mobile file providers sometimes omit extensions and MIME metadata.
+      const pdf =
+        /\.pdf$/i.test(f.name) || f.type === 'application/pdf' || (await f.slice(0, 5).text()) === '%PDF-'
+      if (!pdf && !/\.(png|jpe?g)$/i.test(f.name) && !/^image\/(png|jpeg)$/.test(f.type))
+        throw Error(tr('PDF, JPG, PNG 파일을 선택하세요.'))
       const id = await digest(f)
       if (old && id !== old.hash) throw Error(tr('기존 기록과 파일 내용이 달라요. 같은 원본을 선택하세요.'))
       const prior = await find(id)
@@ -562,17 +568,33 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
         return popup(
           tr('도안 추가'),
           <>
+            <BrowserHint />
             {d.folder && (
               <small>
                 {tr('저장할 폴더 ·')} {d.folder}
               </small>
             )}
-            <button className="fileDrop" onClick={() => fileInput.current?.click()}>
-              <ImagePlus size={34} />
-              <b>{tr('PDF 또는 사진 열기')}</b>
-              <span>{tr('파일을 선택하거나 여기에 끌어다 놓으세요.')}</span>
-              <small>PDF · JPG · PNG</small>
-            </button>
+            <div className="patternPickers">
+              <button
+                className="fileDrop"
+                aria-label={tr('PDF 열기')}
+                onClick={() => pdfInput.current?.click()}
+              >
+                <FileText size={34} />
+                <b>{tr('PDF 열기')}</b>
+                <span>{tr('파일 · 다운로드')}</span>
+              </button>
+              <button
+                className="fileDrop"
+                aria-label={tr('사진 열기')}
+                onClick={() => photoInput.current?.click()}
+              >
+                <ImagePlus size={34} />
+                <b>{tr('사진 열기')}</b>
+                <span>JPG · PNG</span>
+              </button>
+            </div>
+            <small>{tr('PDF가 안 보이면 Safari나 Chrome에서 단갈피를 열고 파일을 선택하세요.')}</small>
             <button className="menuItem" onClick={() => open({ name: 'text', folder: d.folder })}>
               <Text />
               <b>{tr('글 도안 입력')}</b>
@@ -1347,10 +1369,22 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
     >
       <input
         type="file"
-        ref={fileInput}
+        ref={pdfInput}
         hidden
-        accept={accept}
+        accept="application/pdf"
         aria-label={tr('도안 파일')}
+        onChange={(e) => {
+          const f = e.target.files?.[0]
+          if (f) upload(f)
+          e.target.value = ''
+        }}
+      />
+      <input
+        type="file"
+        ref={photoInput}
+        hidden
+        accept="image/jpeg,image/png"
+        aria-label={tr('도안 사진')}
         onChange={(e) => {
           const f = e.target.files?.[0]
           if (f) upload(f)
@@ -1508,7 +1542,26 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             editingIndex={dialog?.name === 'region' ? dialog.index : b.index}
           />
         )}
-        {editing && dialog ? dialogUI(dialog) : <Progress {...panel} />}
+        {editing && dialog ? (
+          dialogUI(dialog)
+        ) : (
+          <Progress
+            {...panel}
+            intro={
+              !locked &&
+              b.kind !== 'demo' && (
+                <WorkHints
+                  key={b.id}
+                  b={b}
+                  open={open}
+                  go={go}
+                  synced={sync?.synced(b.id)}
+                  syncing={!!sync?.enabled(b.id)}
+                />
+              )
+            }
+          />
+        )}
       </main>
       {dialog && !editing && dialogUI(dialog)}
       {dialog && document.getElementById('modalFeedback') && (busy || toast) ? (

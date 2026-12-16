@@ -31,6 +31,43 @@ function pdf(lines: string[]) {
 }
 const btn = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 
+test('mobile pattern pickers request PDFs and images separately in an embedded browser', async ({
+  browser,
+}, info) => {
+  const p = await browser.newPage({
+    viewport: { width: 360, height: 790 },
+    hasTouch: true,
+    locale: 'ko-KR',
+    userAgent: 'Mozilla/5.0 (Linux; Android 13; Mobile; wv) AppleWebKit/537.36 Threads 345.0',
+  })
+  await p.goto(info.project.use.baseURL!)
+  await expect(p.locator('.browserHint')).toBeVisible()
+  await btn(p, '여기서 계속하기').tap()
+  await btn(p, '내 도안 불러오기').tap()
+  await expect(p.locator('.browserHint')).toHaveCount(0)
+  await p.screenshot({ path: info.outputPath('mobile-add.png') })
+  const choose = async (label: string) => {
+    const pending = p.waitForEvent('filechooser')
+    await btn(p, label).tap()
+    return await pending
+  }
+  const pdfPicker = await choose('PDF 열기')
+  expect(await pdfPicker.element().getAttribute('accept')).toBe('application/pdf')
+  await pdfPicker.setFiles({
+    name: 'Pattern',
+    mimeType: 'application/octet-stream',
+    buffer: pdf(['Row 1: knit.']),
+  })
+  await btn(p, '도안 열기').tap()
+  await expect(p.locator('.page canvas')).toBeVisible()
+  await btn(p, '도안 추가').tap()
+  const photoPicker = await choose('사진 열기')
+  expect(await photoPicker.element().getAttribute('accept')).toBe('image/jpeg,image/png')
+  await photoPicker.setFiles('public/icon-192.png')
+  await expect(p.locator('.bookName')).toContainText('icon-192')
+  await p.close()
+})
+
 test('paper menu on a PDF keeps reading progress independent from reusable boxes, marks, pins and notes', async ({
   page: p,
 }, info) => {

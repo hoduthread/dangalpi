@@ -24,7 +24,7 @@ const stamp = () =>
   })
 const finished = (r: Region, n: number) => (n ? tr('{0}단까지 완료', r.first + n - 1) : tr('구간 시작 전'))
 const atEnd = (r: Region) => !openEnd(r) && r.done === limit(r)
-function nextLabel(r: Region) {
+export function nextLabel(r: Region) {
   if (atEnd(r)) return tr('구간 끝')
   const { row, delta } = status(r)
   const step = repeatStep(r, r.done)

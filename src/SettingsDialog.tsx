@@ -4,6 +4,7 @@ import { useState, type ReactNode } from 'react'
 import { DrivePanel, type DriveProps } from './DrivePanel'
 import { rowProgress } from './model'
 import { Modal, type SettingsSection } from './ui'
+import { BackupHistory } from './WorkHints'
 
 const sections = [
   ['screen', '화면 설정', Monitor],
@@ -74,6 +75,7 @@ export function SettingsDialog({
               <button className="primary" onClick={download}>
                 <Download /> {tr('현재 도안 백업')}
               </button>
+              <BackupHistory key={book.id} id={book.id} synced={sync?.synced(book.id)} />
             </div>
             <button className="soft" onClick={restore}>
               <Upload /> {tr('백업 불러오기')}

@@ -17,6 +17,7 @@ import { Reader, type Tool } from './Reader'
 import { Progress } from './Progress'
 import { Icon, Modal, type Edit } from './ui'
 import './tour.css'
+import { BrowserHint } from './WorkHints'
 
 type Actions = { close: () => void; add: () => void }
 
@@ -25,6 +26,7 @@ export function Welcome({ close, practice, add }: Actions & { practice: () => vo
     <Modal title={tr('단갈피에 오신 걸 환영해요!')} close={close}>
       <div className="welcome">
         <p>{tr('뜨던 단과 코를 기억해 주는 도안 작업실이에요.')}</p>
+        <BrowserHint />
         <button className="primary" data-initial-focus onClick={practice}>
           <PlayCircle /> {tr('예시 도안으로 둘러보기')}
         </button>

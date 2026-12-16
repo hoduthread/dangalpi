@@ -47,6 +47,7 @@ import { Counters } from './Counters'
 import { Resume } from './RegionSummary'
 import { hasPartial, repeatStep } from './repeats'
 type Props = Base & {
+  intro?: ReactNode
   practiceStep?: number
   locked: boolean
   advance: (action: 1 | 0 | -1) => void
@@ -294,6 +295,7 @@ export function Progress(props: Props) {
       aria-label={tr('현재 작업')}
       inert={!!props.practiceStep && props.practiceStep !== 2}
     >
+      {props.intro}
       <div className={free ? 'meter freeMeter' : 'meter'}>
         {hasSections && !locked && (
           <SectionBar key={b.id + ':' + b.index} b={b} open={open}>

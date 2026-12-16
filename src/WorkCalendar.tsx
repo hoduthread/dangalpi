@@ -24,11 +24,12 @@ import { dayStart } from './workTime'
 import { library, readCalendarExclusions, saveCalendarExclusions } from './storage'
 import { Icon, Modal } from './ui'
 import { LogCopy } from './LogCopy'
+import { CardButton, RecordCard } from './RecordCard'
 import { Photo, PhotoStrip } from './WorkPhotos'
 import { useNow } from './useNow'
 import './calendar.css'
 
-function ProjectRecord({ project }: { project: ProjectDay }) {
+function ProjectRecord({ project, card }: { project: ProjectDay; card: () => void }) {
   const { title, rows, ms, entries } = project
   const [expanded, expand] = useState(false)
   const headline = (
@@ -72,6 +73,7 @@ function ProjectRecord({ project }: { project: ProjectDay }) {
           <PhotoStrip title={title} entries={entries} />
         </>
       )}
+      <CardButton open={card} />
     </article>
   )
 }
@@ -93,6 +95,7 @@ export function WorkCalendar({ b, tabs, close }: { b: CalendarBook; tabs: ReactN
   const [filters, showFilters] = useState(false)
   const [date, select] = useState<number>()
   const [draft, preview] = useState<string>()
+  const [card, setCard] = useState<{ at: number; project: ProjectDay }>()
   useEffect(() => {
     let cancelled = false
     library()
@@ -139,6 +142,7 @@ export function WorkCalendar({ b, tabs, close }: { b: CalendarBook; tabs: ReactN
     select(next === monthStart(today) ? undefined : next)
   }
 
+  if (card) return <RecordCard {...card} close={() => setCard(undefined)} />
   if (draft !== undefined)
     return (
       <LogCopy
@@ -325,7 +329,11 @@ export function WorkCalendar({ b, tabs, close }: { b: CalendarBook; tabs: ReactN
                   {tr('작품 {0}개', day.projects.length)} · {rowTotal(day.rows)} · {calendarTime(day.ms)}
                 </p>
                 {day.projects.map((project) => (
-                  <ProjectRecord project={project} key={project.id} />
+                  <ProjectRecord
+                    project={project}
+                    key={project.id}
+                    card={() => setCard({ at: selected, project })}
+                  />
                 ))}
               </>
             ) : (

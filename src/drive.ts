@@ -1,7 +1,7 @@
 import { tr } from './i18n.ts'
 import { authOrigin, loadSession, storeSession } from './driveSession'
 import { rowProgress, type Book } from './model'
-import { checkBook, digest, fileFor, photoFor, snapshot, lastFolder } from './storage'
+import { checkBook, digest, fileFor, photoFor, snapshot, lastFolder, recordHistory } from './storage'
 import { photoIds, photoError, verifyPhoto, type PhotoFiles } from './photos'
 import { inspect } from './render'
 import type { Clock } from './projects'
@@ -464,7 +464,7 @@ export class Drive {
     const payload = new Blob([JSON.stringify({ version: 1, book, original, photos })], {
       type: 'application/json',
     })
-    return this.upload(
+    const uploaded = await this.upload(
       folder,
       (slot ? tr('[자동]') + ' ' : '') + book.title + '.dangalpi.json',
       payload,
@@ -484,6 +484,8 @@ export class Drive {
       prior?.id,
       cancelled,
     )
+    if (uploaded && !cancelled()) recordHistory(book.id, 'drive')
+    return uploaded
   }
   async receive(folder: string, id: string, localId?: string) {
     if (!validId(id) || !validId(folder)) throw Error(tr('선택한 기록을 확인하세요.'))
