@@ -1,0 +1,111 @@
+import type { Bookmark, Box, Point, Region } from './model.ts'
+import { projection, validCorners } from './photoScan.ts'
+
+// Keep the original drag rectangle so reset, switching modes and cancelling a draft are lossless.
+// Saved corners are page coordinates. A small margin lets handles reach beyond the initial drag.
+export function chartView([x, y, w, h]: Box): Box {
+  const left = Math.max(0, x - w * 0.12),
+    top = Math.max(0, y - h * 0.12)
+  return [left, top, Math.min(1, x + w * 1.12) - left, Math.min(1, y + h * 1.12) - top]
+}
+export function cornersOf([x, y, w, h]: Box): Point[] {
+  return [
+    [x, y],
+    [x + w, y],
+    [x + w, y + h],
+    [x, y + h],
+  ]
+}
+export function inView([x, y, w, h]: Box, points: Point[]): Point[] {
+  return points.map(([a, b]) => [(a - x) / w, (b - y) / h])
+}
+export function fromView([x, y, w, h]: Box, points: Point[]): Point[] {
+  return points.map(([a, b]) => [Math.min(1, x + a * w), Math.min(1, y + b * h)])
+}
+export function validGrid(points: Point[]) {
+  if (!validCorners(points)) return false
+  const [a, b, c, d] = points
+  return b[0] - a[0] > 0.12 && c[0] - d[0] > 0.12 && d[1] - a[1] > 0.12 && c[1] - b[1] > 0.12
+}
+export function validChartCorners(r: Region) {
+  const p = r.chartCorners
+  if (p === undefined) return true
+  if (
+    r.mode !== 5 ||
+    !Array.isArray(p) ||
+    p.length !== 4 ||
+    !p.every(
+      (pair) =>
+        Array.isArray(pair) &&
+        pair.length === 2 &&
+        pair.every((v) => Number.isFinite(v) && v >= 0 && v <= 1),
+    )
+  )
+    return false
+  const local = inView(chartView(r.rect), p)
+  // Allow roundoff when a handle is exactly on the crop boundary.
+  return (
+    local.every((pair) => pair.every((v) => v >= -1e-8 && v <= 1 + 1e-8)) &&
+    validGrid(local.map(([x, y]) => [unit(x), unit(y)]))
+  )
+}
+export const fitted = (r?: Region): r is Region & { chartCorners: Point[] } =>
+  r?.mode === 5 && !!r.chartCorners
+const unit = (v: number) => Math.max(0, Math.min(v, 1))
+export function bounds(points: Point[]): Box {
+  const xs = points.map((p) => p[0]),
+    ys = points.map((p) => p[1])
+  const x = Math.min(...xs),
+    y = Math.min(...ys)
+  return [x, y, Math.max(...xs) - x, Math.max(...ys) - y]
+}
+export function gridMap(points: Point[]) {
+  const { ax, ay, bx, by, dx, dy, g, k } = projection(points, 1, 1)
+  function at(u: number, v: number): Point {
+    const z = 1 + g * u + k * v
+    return [(ax + bx * u + dx * v) / z, (ay + by * u + dy * v) / z]
+  }
+  function inverse([x, y]: Point): Point {
+    const a = bx - g * x,
+      b = dx - k * x,
+      c = by - g * y,
+      d = dy - k * y
+    const det = a * d - b * c
+    if (Math.abs(det) < 1e-14) return [-1, -1]
+    return [((x - ax) * d - (y - ay) * b) / det, ((y - ay) * a - (x - ax) * c) / det]
+  }
+  function area(start: number, end: number, left = 0, right = 1) {
+    return [at(left, start), at(right, start), at(right, end), at(left, end)]
+  }
+  return { at, inverse, area }
+}
+export function gridContains(r: Region, p: Point) {
+  if (fitted(r))
+    return gridMap(r.chartCorners)
+      .inverse(p)
+      .every((v) => v >= -1e-9 && v <= 1 + 1e-9)
+  const [x, y, w, h] = r.rect
+  return p[0] >= x && p[0] <= x + w && p[1] >= y && p[1] <= y + h
+}
+export function gridBounds(r: Region, first = 0, last = r.rows): Box {
+  return fitted(r) ? bounds(gridMap(r.chartCorners).area(first / r.rows, last / r.rows)) : r.rect
+}
+// Pin rectangles stay compatible with older backups. Recover the column from its
+// x position on the midline only if the saved bounds match an actual chart row.
+export function gridPin(r: Region | undefined, pin: Bookmark | undefined) {
+  if (!pin || !fitted(r)) return
+  const map = gridMap(r.chartCorners)
+  const [x, y, w, h] = pin.rect
+  const i = Math.floor(map.inverse([x + w / 2, y + h / 2])[1] * r.rows)
+  if (i < 0 || i >= r.rows) return
+  const top = i / r.rows,
+    bottom = (i + 1) / r.rows,
+    mid = (top + bottom) / 2
+  const row = map.area(top, bottom)
+  if (!bounds(row).every((v, j) => Math.abs(v - pin.rect[j]) < 1e-8)) return
+  const a = map.at(0, mid),
+    b = map.at(1, mid)
+  const f = unit((pin.x - a[0]) / (b[0] - a[0]))
+  const u = map.inverse([a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1])])[0]
+  return { row, mid, map, u, column: [map.at(u, 0), map.at(u, 1)], dot: map.at(u, bottom) }
+}

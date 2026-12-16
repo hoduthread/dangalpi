@@ -1,0 +1,113 @@
+import { test, expect, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+import { unzipSync, strFromU8 } from 'fflate'
+import { openWorkspace } from './openWorkspace'
+const btn = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
+const upload = (p: Page) =>
+  p.getByLabel('도안 사진').setInputFiles(['public/icon-192.png', 'public/icon-512.png'])
+test('correct a single page, compare, persist original bytes, restore from backup and reset', async ({
+  page: p,
+}, info) => {
+  await p.setViewportSize({ width: 375, height: 812 })
+  await openWorkspace(p, '/')
+  const click = (name: string) => btn(p, name).click()
+  await upload(p)
+  await click('도안 열기')
+  await click('다음 쪽')
+  await click('사진 스캔 보정')
+  const c = p.locator('.scanSheet > canvas')
+  await expect(c).toHaveAttribute('width', '512')
+  const r = (await c.boundingBox())!
+  for (const [i, x] of [
+    [0, 0.15],
+    [1, 0.91],
+    [2, 0.95],
+    [3, 0.06],
+  ]) {
+    const h = (await p.locator('.scanHandle').nth(i).boundingBox())!
+    await p.mouse.move(h.x + h.width / 2, h.y + h.height / 2)
+    await p.mouse.down()
+    await p.mouse.move(r.x + r.width * x, r.y + r.height * (i < 2 ? 0.1 : 0.9), { steps: 4 })
+    await expect(p.locator('.scanLoupe')).toBeVisible()
+    await p.mouse.up()
+  }
+  await click('보정 미리보기')
+  await expect(c).toHaveAttribute('width', /^45[3-9]$/)
+  const width = await c.getAttribute('width')
+  await p.getByRole('slider', { name: '글자 선명도' }).press('End')
+  await click('원본 보기')
+  await expect(c).toHaveAttribute('width', '512')
+  await click('보정 결과')
+  await expect(c).toHaveAttribute('width', width!)
+  await click('적용')
+  const paper = p.locator('.page canvas').first()
+  await expect(paper).toHaveAttribute('width', width!)
+  await p.reload()
+  await expect(paper).toHaveAttribute('width', width!)
+  await click('이전 쪽')
+  await expect(paper).toHaveAttribute('width', '192')
+  await expect(btn(p, '사진 스캔 보정')).toHaveAttribute('aria-pressed', 'false')
+  await click('다음 쪽')
+  await click('설정 및 백업')
+  await click('백업 및 복원')
+  const pending = p.waitForEvent('download')
+  await click('현재 도안 백업')
+  const path = info.outputPath('scan.knit.zip')
+  await (await pending).saveAs(path)
+  const data = unzipSync(readFileSync(path))
+  expect(Buffer.from(unzipSync(data.original)['00002.png'])).toEqual(readFileSync('public/icon-512.png'))
+  expect(JSON.parse(strFromU8(data['book.json'])).book.scans[1].sharp).toBe(100)
+  await p.keyboard.press('Escape')
+  await p.getByLabel('백업 파일').setInputFiles(path)
+  await expect(p.locator('.toast')).toContainText('사본으로 복원')
+  await expect(paper).toHaveAttribute('width', width!)
+  await click('사진 스캔 보정')
+  await click('원본으로')
+  await click('적용')
+  await expect(paper).toHaveAttribute('width', '512')
+  await expect(btn(p, '사진 스캔 보정')).toHaveAttribute('aria-pressed', 'false')
+})
+test('a new frame preserves marked source, while tone changes stay in place', async ({ page: p }) => {
+  await openWorkspace(p, '/')
+  const click = (name: string) => btn(p, name).click()
+  const single = () => p.getByLabel('도안 사진').setInputFiles('public/icon-512.png')
+  await single()
+  await click('책갈피')
+  await p.locator('.page').click({ position: { x: 130, y: 120 } })
+  await click('사진 스캔 보정')
+  await click('추천 보정')
+  await click('적용')
+  await expect(btn(p, '책갈피 관리')).toBeVisible()
+  await click('사진 스캔 보정')
+  await click('90° 회전')
+  await btn(p, '왼쪽 위').press('ArrowRight')
+  await click('보정 미리보기')
+  await expect(p.locator('.scanWarning')).toBeVisible()
+  await click('새 도안으로 열기')
+  await expect(p.locator('.bookName')).toContainText('사본')
+  await expect(btn(p, '책갈피 관리')).toHaveCount(0)
+  await single()
+  await expect(btn(p, '책갈피 관리')).toBeVisible()
+  await click('사진 스캔 보정')
+  await expect(p.locator('.scanWarning')).toHaveCount(0)
+  await click('원본으로')
+  await click('취소')
+  await expect(btn(p, '사진 스캔 보정')).toHaveAttribute('aria-pressed', 'true')
+})
+test('scan fits small phones in five languages', async ({ page: p }) => {
+  await p.setViewportSize({ width: 320, height: 740 })
+  await openWorkspace(p, '/')
+  await p.getByLabel('도안 사진').setInputFiles('public/icon-192.png')
+  await expect(p.locator('.scanButton')).toBeVisible()
+  for (const lang of ['en', 'ja', 'zh-Hans', 'es', 'ko']) {
+    await p.locator('.openSettings').click()
+    await p.locator('.languageChoice select').selectOption(lang)
+    await p.locator('dialog .modalHead .ico').click()
+    await p.locator('.scanButton').click()
+    await expect(p.locator('.scanHandle')).toHaveCount(4)
+    const d = p.locator('dialog[open]')
+    if (lang !== 'ko') await expect(d).not.toContainText(/[가-힣]/)
+    expect(await d.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await p.keyboard.press('Escape')
+  }
+})

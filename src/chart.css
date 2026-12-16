@@ -6,6 +6,105 @@
   padding: 12px;
   grid-template-columns: minmax(0, 1fr);
 }
+.preview .chartGrid,
+.page > .chartOverlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.chartOverlay :is(polygon, line, polyline) {
+  vector-effect: non-scaling-stroke;
+}
+.chartOverlay .chartStripe {
+  fill: #ff965432;
+  stroke: #dd653c;
+  stroke-width: 1.75;
+}
+.chartOverlay .chartOutline {
+  fill: none;
+  stroke: var(--green);
+  stroke-dasharray: 4 3;
+}
+.chartOverlay .gridMotif {
+  fill: #49b89942;
+  stroke: #15765f;
+  stroke-width: 2;
+}
+.chartOverlay .gridCell {
+  fill: #16806654;
+  stroke: #085843;
+}
+.chartOverlay .gridColumn {
+  stroke: #2869a4;
+  stroke-width: 2.5;
+}
+.chartOverlay .gridBookmark {
+  fill: #40bf9e22;
+  stroke: #168066;
+  stroke-width: 1.5;
+}
+dialog.wide:has(.chartFit) {
+  width: min(880px, calc(100% - 20px));
+  max-height: 96dvh;
+}
+.modal:has(> .chartFit) {
+  padding: 16px;
+  gap: 10px;
+}
+.chartFit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.chartFit .scanStage {
+  --scan-height: clamp(185px, calc(94dvh - 290px), 65dvh);
+}
+.chartFit .spread > label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+}
+.chartFit .spread input[type='checkbox'] {
+  margin: 0;
+  width: 19px;
+  min-height: 0;
+  height: 19px;
+  accent-color: var(--green);
+}
+.chartFit .spread button {
+  font-size: 13px;
+  padding: 6px 10px;
+  min-height: 40px;
+}
+.chartFit small {
+  line-height: 1.5;
+}
+.chartFit .scanSheet > svg {
+  overflow: visible;
+}
+.chartFit .scanHandle {
+  background: none;
+}
+.repeatTools .fitEntry svg {
+  flex: none;
+}
+@media (max-width: 480px) {
+  .chartFit .spread {
+    flex-wrap: wrap;
+  }
+  .chartFit .scanStage {
+    --scan-height: clamp(180px, calc(94dvh - 340px), 56dvh);
+    height: auto;
+    min-height: 170px;
+  }
+  .repeatBox > .repeatTools .fitEntry {
+    padding-inline: 8px;
+  }
+}
 .chartFlow {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);

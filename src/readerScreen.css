@@ -1,0 +1,314 @@
+.toast.screenHint {
+  top: calc(60px + env(safe-area-inset-top));
+  bottom: auto;
+  padding: 11px 16px;
+  line-height: 1.5;
+  text-align: center;
+}
+.screenHint kbd {
+  display: inline-block;
+  margin-inline: 2px;
+  padding: 1px 6px;
+  border: 1px solid #ffffff70;
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  color: white;
+  background: #ffffff18;
+  font:
+    650 13px/1.4 system-ui,
+    sans-serif;
+}
+.screenToggle {
+  min-width: 36px;
+  min-height: 36px;
+  border-radius: 9px;
+  padding: 0 11px;
+  margin-left: 6px;
+  font-size: 14px;
+  background: var(--mint);
+  color: #315d48;
+  white-space: nowrap;
+  flex: none;
+}
+.screenToggle:hover,
+.fullReader .screenToggle[aria-pressed='true'] {
+  background: #315d48;
+  color: white;
+}
+.readerBar:has(.screenToggle) .zoom {
+  position: static;
+  transform: none;
+}
+.readerBar:has(.screenToggle) {
+  gap: 4px;
+}
+.readerBar:has(.screenToggle) > .row {
+  flex: none;
+}
+.readerBar:has(.screenToggle) > .readerActions {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.readerActions .readerExtras {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.readerActions .focusBtn {
+  flex: none;
+}
+.app.fullReader .readerBar .toolsToggle {
+  flex: none;
+}
+.textDesk article > .spread h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.textDesk article > .spread button {
+  flex: none;
+}
+.app.fullReader > header {
+  display: none;
+}
+.app.fullReader main {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  max-width: none;
+  gap: 0;
+  background-color: #eae9e3;
+  background-image: radial-gradient(#d7d6ce 0.85px, transparent 0.85px);
+  background-size: 15px 15px;
+}
+.fullReader main > :is(.workspace, .textDesk) {
+  flex: 1;
+  border: 0;
+  border-radius: 0;
+  min-height: 0;
+  background: transparent;
+}
+.fullReader .readerBar {
+  height: 48px;
+  padding-inline: 12px;
+}
+.fullReader .readerBar .toolsToggle {
+  margin-left: 5px;
+}
+.fullReader .toolsToggle[aria-expanded='true'] {
+  color: var(--accent);
+  background: var(--pale);
+}
+.fullReader .desk {
+  background: transparent;
+}
+.fullReader .centering {
+  padding: 10px 12px 12px;
+}
+.fullReader .centering.focused {
+  padding-block: 12px 64px;
+}
+.fullReader .textDesk article {
+  max-width: 1100px;
+}
+.fullReader .textDesk article > .spread {
+  position: sticky;
+  top: 0;
+  background: #fffefa;
+  padding-block: 6px;
+}
+.fullDock {
+  flex: none;
+  align-self: center;
+  max-width: calc(100% - 16px);
+  margin: 3px auto calc(10px + env(safe-area-inset-bottom));
+  background: #fffefa;
+  padding: 6px;
+  border-radius: 18px;
+  box-shadow:
+    0 2px 7px #34261112,
+    0 0 0 1px #302e2212;
+  font-variant-numeric: tabular-nums;
+}
+.fullDock .actions {
+  margin: 0;
+  gap: 5px;
+}
+.fullDock .actions .ico {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 0;
+  color: var(--ink);
+}
+.fullDock .actions .ico:disabled {
+  opacity: 0.3;
+}
+.fullDock .dockLock[aria-pressed='true'] {
+  color: white;
+  background: var(--green);
+}
+.fullDock .actions .primary {
+  min-height: 46px;
+  height: auto;
+  padding: 6px 21px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+  min-width: 140px;
+  flex: 1 1 auto;
+}
+.dockCount {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  max-width: 185px;
+  width: clamp(116px, 14vw, 185px);
+  padding: 1px 14px;
+  border-left: 1px solid var(--edge);
+  border-radius: 0;
+}
+.dockCount small,
+.dockAlert {
+  display: block;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: var(--muted);
+}
+.dockCount small em {
+  color: #a94026;
+  font-style: normal;
+}
+.dockCount b {
+  font-size: 17px;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.dockCount b span {
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--muted);
+}
+.dockAlert {
+  color: #a94026;
+  max-width: min(400px, 85vw);
+  padding: 1px 7px 5px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-height: 48px;
+  overflow: auto;
+}
+.fullDock :is(.across, .manualTools) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  flex-wrap: wrap;
+  padding: 5px 7px;
+  margin: 0 0 5px;
+  background: var(--mint);
+  border-radius: 12px;
+}
+.fullDock .manualTools button {
+  min-height: 36px;
+}
+@media (max-width: 660px), (min-width: 886px) and (max-width: 1080px) {
+  .screenToggle {
+    width: 36px;
+    padding: 0;
+  }
+  .screenToggle span {
+    display: none;
+  }
+}
+@media (max-width: 660px) {
+  .readerBar:has(.screenToggle) {
+    gap: 2px;
+    padding: 0 5px;
+  }
+  .screenToggle,
+  .fullReader .readerBar .toolsToggle {
+    margin-left: 2px;
+  }
+  .fullReader .centering {
+    padding: 6px;
+  }
+  .fullReader .centering.focused {
+    padding-bottom: 64px;
+  }
+  .fullReader .desk:not(:has(.toolbox)) .windows {
+    bottom: 8px;
+  }
+  .fullReader .desk:has(.toolbox) .centering {
+    padding-bottom: 65px;
+  }
+  .fullReader .desk:has(.toolbox) .centering.focused {
+    padding-bottom: 115px;
+  }
+  .fullDock {
+    max-width: calc(100% - 12px);
+    padding: 4px;
+    border-radius: 15px;
+    margin-bottom: calc(6px + env(safe-area-inset-bottom));
+  }
+  .fullDock .actions .primary {
+    flex: 1 1 auto;
+    min-width: 96px;
+    padding-inline: 11px;
+    font-size: 15px;
+  }
+  .fullDock .actions .ico {
+    width: 39px;
+  }
+  .fullDock .actions {
+    gap: 2px;
+  }
+  .dockCount {
+    width: clamp(80px, 26vw, 120px);
+    padding-inline: 8px;
+  }
+  .dockCount b {
+    font-size: 15px;
+  }
+  .dockCount b span {
+    font-size: 12px;
+  }
+  .textDesk article > .spread {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 440px) {
+  .readerBar:has(.screenToggle):has(.readerExtras > :nth-child(2)) .pagePick span {
+    display: none;
+  }
+  .readerBar:has(.screenToggle) .pagePick {
+    min-width: 26px;
+  }
+  .readerBar .screenToggle {
+    width: 32px;
+    min-width: 32px;
+  }
+  .readerBar:has(.screenToggle) .zoom button:not(.ico) {
+    min-width: 34px;
+  }
+  .fullReader .readerBar:has(.readerExtras > :nth-child(3)) > .row:first-child .ico {
+    display: none;
+  }
+}
+@media (max-height: 510px) {
+  .fullReader .readerBar {
+    height: 40px;
+  }
+  .fullDock {
+    margin-block: 2px;
+    padding: 3px;
+  }
+  .fullDock .actions .primary,
+  .fullDock .actions .ico {
+    min-height: 38px;
+    height: auto;
+  }
+}

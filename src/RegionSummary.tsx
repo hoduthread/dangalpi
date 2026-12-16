@@ -12,6 +12,7 @@ import {
   type Region,
 } from './model'
 import { useCanvas } from './render'
+import { gridBounds } from './chartGeometry'
 import { hasPartial, repeatStep } from './repeats'
 import './RegionSummary.css'
 
@@ -84,13 +85,13 @@ export function Resume({ b }: { b: Book }) {
 }
 
 export function RegionPreview({ b, r }: { b: Book; r: Region }) {
-  const { canvas, error } = useCanvas(b, r.page)
+  const { canvas, error } = useCanvas(b, r.page, 'crop')
   const ref = useRef<HTMLCanvasElement>(null)
   const [zoomed, zoom] = useState(false)
   useEffect(() => {
     if (!canvas || !ref.current) return
     const target = ref.current
-    const [x, y, w, h] = r.rect
+    const [x, y, w, h] = gridBounds(r)
     target.width = Math.max(1, Math.round(w * canvas.width))
     target.height = Math.max(1, Math.round(h * canvas.height))
     target

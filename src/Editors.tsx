@@ -1,4 +1,6 @@
 import { ChartOptions } from './ChartTools'
+import { ChartCorners, ChartGrid } from './ChartCorners'
+import { fitted, inView } from './chartGeometry'
 import { LengthFields } from './GaugeControls'
 import { decimal } from './gauge'
 import { RowLinks } from './RowLinks'
@@ -36,7 +38,10 @@ function Preview({ src, r }: { src: string; r: Region }) {
     <div className="preview">
       <div>
         <img src={src} alt={tr('선택한 구간 미리보기')} />
-        {count > 0 &&
+        {fitted(r) && count > 0 ? (
+          <ChartGrid r={r} points={inView(r.rect, r.chartCorners)} />
+        ) : (
+          count > 0 &&
           count < 201 &&
           Number.isInteger(count) &&
           Array.from({ length: count }, (_, i) => {
@@ -51,7 +56,8 @@ function Preview({ src, r }: { src: string; r: Region }) {
                 }}
               />
             )
-          })}
+          })
+        )}
       </div>
     </div>
   )
@@ -209,6 +215,7 @@ function RegionModes({
 }
 
 function RepeatSetup({
+  book,
   showRepeats,
   r,
   change,
@@ -218,6 +225,7 @@ function RepeatSetup({
   at,
   seek,
 }: {
+  book: Book
   pending: (v: boolean) => void
   showRepeats?: boolean
   connect: () => void
@@ -228,6 +236,7 @@ function RepeatSetup({
   perRow: boolean
 }) {
   const chart = r.mode === 5
+  const [align, aligning] = useState(false)
   const [expanded, expand] = useState(!!showRepeats)
   const plan = repeatPlan(r)
   const partial = hasPartial(r)
@@ -297,7 +306,33 @@ function RepeatSetup({
             />
           </div>
         )}
-        {chart && <div className="repeatTools">{ranges}</div>}
+        {chart && (
+          <div className="repeatTools">
+            <button
+              type="button"
+              className="fitEntry"
+              aria-haspopup="dialog"
+              disabled={!r.rows}
+              onClick={() => aligning(true)}
+            >
+              <Scan size={16} />
+              {tr('네 모서리 맞춤')}
+              {r.chartCorners ? <Check size={16} /> : <ArrowRight size={16} />}
+            </button>
+            {ranges}
+          </div>
+        )}
+        {align && chart && (
+          <ChartCorners
+            book={book}
+            r={at === undefined ? r : { ...r, done: at }}
+            close={() => aligning(false)}
+            apply={(chartCorners) => {
+              change({ chartCorners })
+              aligning(false)
+            }}
+          />
+        )}
         {expanded && (
           <RepeatPicker
             key={r.rows}
@@ -563,6 +598,7 @@ export function RegionEditor({
       ...prev,
       page: initial.page,
       rect: initial.rect,
+      chartCorners: undefined,
       bands: [],
       cursor: prev.mode === 5 ? prev.cursor : 0,
     }))
@@ -583,6 +619,7 @@ export function RegionEditor({
     ...r,
     across,
     reverseChart: r.mode === 5 ? r.reverseChart : undefined,
+    chartCorners: r.mode === 5 ? r.chartCorners : undefined,
     cursor: r.mode === 5 ? (gridChanged || initial.mode !== 5 ? 0 : initial.cursor) : r.cursor,
     targetCm: r.mode === 3 ? decimal(length) : undefined,
     startCm: r.mode === 3 ? decimal(startCm) : undefined,
@@ -772,6 +809,7 @@ export function RegionEditor({
             {repeatable && (
               <RepeatSetup
                 key={goal}
+                book={book}
                 showRepeats={showRepeats}
                 pending={setPendingRepeat}
                 r={r}

@@ -1,4 +1,5 @@
 import { ChartArrow, AcrossControls } from './ChartTools'
+import { ScreenButton, type ReaderScreen } from './ReaderScreen'
 import { LengthProgress } from './GaugeControls'
 import { tr, logLabel, language } from './i18n.ts'
 import {
@@ -12,6 +13,8 @@ import {
   Copy,
   Ellipsis,
   Layers,
+  LockKeyhole,
+  LockKeyholeOpen,
   NotebookPen,
   Plus,
   Repeat2,
@@ -47,6 +50,8 @@ import { Counters } from './Counters'
 import { Resume } from './RegionSummary'
 import { hasPartial, repeatStep } from './repeats'
 type Props = Base & {
+  full?: boolean
+  toggleLock?: () => void
   intro?: ReactNode
   practiceStep?: number
   locked: boolean
@@ -264,8 +269,43 @@ export function Progress(props: Props) {
       <Ellipsis size={18} /> {tr('작업 관리')}
     </button>
   )
+  const manualTools = r && openEnd(r) && (
+    <div className="row manualTools" inert={locked}>
+      {r.mode === 3 && <LengthProgress r={r} gauge={b.gauge} />}
+      {r.mode === 4 && (
+        <>
+          <Icon
+            icon={ChevronUp}
+            label={tr('이전 줄')}
+            onClick={() => edit((d) => (current(d)!.cursor = Math.max(0, r.cursor - 1)))}
+          />
+          {r.cursor + 1} / {r.rows}
+          {tr('줄')}
+          <Icon
+            icon={ChevronDown}
+            label={tr('다음 줄')}
+            onClick={() => edit((d) => (current(d)!.cursor = Math.min(r.cursor + 1, r.rows - 1)))}
+          />
+        </>
+      )}
+      <button onClick={() => advance(0)}>
+        {tr('구간 종료')} <ChevronRight />
+      </button>
+    </div>
+  )
+  const compactTask = taskNames && taskNames.length <= 8 ? taskNames : undefined
+  const dockAlert = [compactTask ? '' : taskNames, nowNote].filter(Boolean).join(' · ')
   const rowActions = (
     <div className="actions">
+      {props.full && (
+        <Icon
+          className="dockLock"
+          icon={locked ? LockKeyhole : LockKeyholeOpen}
+          label={tr(locked ? '도안 잠금 해제' : '도안 잠금')}
+          aria-pressed={locked}
+          onClick={props.toggleLock}
+        />
+      )}
       <Icon
         icon={RotateCcw}
         size={21}
@@ -273,6 +313,24 @@ export function Progress(props: Props) {
         disabled={prevDisabled || !!props.practiceStep}
         onClick={() => advance(-1)}
       />
+      {props.full && (
+        <button
+          className="dockCount"
+          title={r ? tr('현재 단으로 이동') : undefined}
+          onClick={go}
+          disabled={locked || !r}
+        >
+          <small>{compactTask ? <em>{compactTask}</em> : (r?.title ?? p?.name ?? tr('현재 작업'))}</small>
+          <b>
+            {complete
+              ? tr('완성!')
+              : p && state !== 'row'
+                ? tr('누적 {0}단 완료', done)
+                : tr('{0}단', r || p ? n : done + 1)}
+            {!complete && max > 0 && !offset && (!p || state === 'row') && <span> / {max}</span>}
+          </b>
+        </button>
+      )}
       <button
         className="primary"
         disabled={complete || !advanceLabel(b)}
@@ -289,6 +347,15 @@ export function Progress(props: Props) {
   )
   const free = freeReading(b)
   const reading = b.readingLine
+  if (props.full)
+    return (
+      <aside className="fullDock" aria-label={tr('현재 작업')}>
+        {dockAlert && <div className="dockAlert">{dockAlert}</div>}
+        {r?.across && <AcrossControls r={r} edit={edit} locked={locked} />}
+        {manualTools}
+        {rowActions}
+      </aside>
+    )
   return (
     <aside
       className="progressPane"
@@ -494,30 +561,7 @@ export function Progress(props: Props) {
                 )}
               </div>
             )}
-            {r && openEnd(r) && (
-              <div className="row manualTools" inert={locked}>
-                {r.mode === 3 && <LengthProgress r={r} gauge={b.gauge} />}
-                {r.mode === 4 && (
-                  <>
-                    <Icon
-                      icon={ChevronUp}
-                      label={tr('이전 줄')}
-                      onClick={() => edit((d) => (current(d)!.cursor = Math.max(0, r.cursor - 1)))}
-                    />
-                    {r.cursor + 1} / {r.rows}
-                    {tr('줄')}
-                    <Icon
-                      icon={ChevronDown}
-                      label={tr('다음 줄')}
-                      onClick={() => edit((d) => (current(d)!.cursor = Math.min(r.cursor + 1, r.rows - 1)))}
-                    />
-                  </>
-                )}
-                <button onClick={() => advance(0)}>
-                  {tr('구간 종료')} <ChevronRight />
-                </button>
-              </div>
-            )}
+            {manualTools}
           </>
         ) : (
           <div className="first freeCounter">
@@ -665,7 +709,7 @@ export function WorkManager({
     </Modal>
   )
 }
-export function TextReader({ b, open, locked }: Base & { locked: boolean }) {
+export function TextReader({ b, open, locked, screen }: Base & { locked: boolean; screen: ReaderScreen }) {
   const p = b.pieces[b.active],
     now = phase(p),
     row = p.completed_rows + 1
@@ -674,7 +718,8 @@ export function TextReader({ b, open, locked }: Base & { locked: boolean }) {
     <section className="textDesk">
       <article>
         <div className="spread">
-          <h2>{p.name}</h2>
+          <h2 className="grow">{p.name}</h2>
+          {!locked && <ScreenButton screen={screen} />}
           <button className="soft" disabled={locked} onClick={() => open({ name: 'measure' })}>
             {tr('코 수 실측')}
           </button>

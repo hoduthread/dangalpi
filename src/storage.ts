@@ -1,6 +1,7 @@
 import { tr, language } from './i18n.ts'
 import { validBox } from './links.ts'
 import { validPlaces } from './places.ts'
+import { validScans } from './photoScan.ts'
 import { validGauge } from './gauge.ts'
 import { validMaterials } from './materials.ts'
 import type { KitItem } from './kit.ts'
@@ -488,6 +489,7 @@ export function checkBook(b: Book) {
   }
   if (
     !['pdf', 'image', 'demo', 'text'].includes(b.kind) ||
+    (b.scans !== undefined && (b.kind !== 'image' || !validScans(b.scans, b.pages))) ||
     (b.gauge !== undefined && !validGauge(b.gauge)) ||
     (b.materials !== undefined && !validMaterials(b.materials)) ||
     (b.sizeChoice !== undefined && !validSize(b.sizeChoice)) ||

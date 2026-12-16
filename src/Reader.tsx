@@ -1,4 +1,7 @@
 import { AcrossBand } from './ChartTools'
+import { ScreenButton, type ReaderScreen } from './ReaderScreen'
+import { ChartOverlay, ChartPin, ChartOutline } from './ChartOverlay'
+import { fitted, gridBounds, gridContains, gridMap, gridPin } from './chartGeometry'
 import { acrossProgress, chartDirection } from './chart'
 import { tr } from './i18n.ts'
 import { inPassage } from './links'
@@ -17,23 +20,26 @@ import {
   EyeOff,
   Hand,
   Highlighter,
-  Maximize2,
-  Minimize2,
+  Rows3,
+  FileText,
   Minus,
   PanelRightOpen,
   PenLine,
+  PencilRuler,
   Plus,
   Redo2,
   Square,
   SquareCheck,
   StickyNote,
   SunMedium,
+  ScanLine,
   Target,
   Undo2,
   Trash2,
   X,
 } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
+import { originalScan, sameFrame, type Scan } from './photoScan'
 import { ContextMenu, type MenuAnchor, type MenuAction } from './ContextMenu'
 import {
   band,
@@ -78,6 +84,7 @@ type ToolbarTool = keyof typeof tools
 export type Tool = ToolbarTool | 'select' | 'reference'
 type Action = Tool | 'column'
 type Props = Base & {
+  screen?: ReaderScreen
   symbols?: boolean
   toggleSymbols?: () => void
   practiceStep?: number
@@ -314,8 +321,14 @@ type Drag = {
   moved?: boolean
 }
 export function Reader(props: Props) {
+  const full = !!props.screen?.full
+  const [showTools, toolsOpen] = useState(false)
+  useEffect(() => {
+    if (!full) toolsOpen(false)
+    else if (props.tool !== 'pan') toolsOpen(true)
+  }, [full, props.tool])
   const { b, edit, open, notice, tool, setTool, follow, editing, editingIndex } = props
-  const { canvas, error, sizeMarks } = useCanvas(b, b.page)
+  const { canvas, error, sizeMarks } = useCanvas(b, b.page, 'reader')
   const [browsing, setBrowsing] = useState(false)
   const [managing, setManaging] = useState<false | 'list' | 'removePin'>(false)
   const [addingPin, setAddingPin] = useState(false)
@@ -337,8 +350,12 @@ export function Reader(props: Props) {
   const pointers = useRef(new Map<number, Point>()),
     drag = useRef<Drag | null>(null),
     pinch = useRef(0)
-  const histories = useRef(new Map<number, { undo: Stroke[][]; redo: Stroke[][] }>())
-  if (!histories.current.has(b.page)) histories.current.set(b.page, { undo: [], redo: [] })
+  // Never redo an erased stroke in a different page coordinate system.
+  const histories = useRef(new Map<number, { undo: Stroke[][]; redo: Stroke[][]; frame: Scan }>())
+  const frame = b.scans?.[b.page] ?? originalScan()
+  const previous = histories.current.get(b.page)
+  if (!previous || !sameFrame(previous.frame, frame))
+    histories.current.set(b.page, { undo: [], redo: [], frame })
   const hist = histories.current.get(b.page)!,
     inks = b.ink[b.page] || []
   const r = current(b),
@@ -352,6 +369,7 @@ export function Reader(props: Props) {
     setShowWithPartner(false)
   }, [b.id, b.index])
   const guide = !editing && b.pin?.page === b.page ? b.pin : undefined
+  const projectedPin = gridPin(here, guide)
   const reading = !editing && freeReading(b) && b.readingLine?.page === b.page ? b.readingLine : undefined
   const strip = b.focus ? crop(b) : undefined
   const focus = !!strip
@@ -392,12 +410,15 @@ export function Reader(props: Props) {
   const percent = b[zoomKey] ?? 100
   const ratio = canvas ? canvas.height / canvas.width : 1.3
   const mobile = window.matchMedia('(max-width:660px)').matches
+  const gutter = full ? (mobile ? 12 : 24) : mobile ? 16 : editing ? 24 : 105
   const base = focus
     ? Math.min(
-        (space.w - (mobile ? 16 : 102)) / strip[2],
+        (space.w - (full ? gutter : mobile ? 16 : 102)) / strip[2],
         Math.max((space.h - 55) / (strip[3] * ratio), (space.w * 0.75) / strip[2]),
       )
-    : Math.min(space.w - (mobile ? 16 : editing ? 24 : 146), 790)
+    : full
+      ? space.w - gutter
+      : Math.min(space.w - (mobile ? 16 : editing ? 24 : 146), 790)
   const width = (Math.max(80, base) * percent) / 100,
     height = width * ratio
   const pagePoint = (event: PointerEvent): Point => {
@@ -427,7 +448,35 @@ export function Reader(props: Props) {
     setMenu({ x, y, point, trigger: page.current })
   }
   const zoomAnchor = useRef<Point | undefined>(undefined)
-  const beforeFocus = useRef<{ page: number; left: number; top: number } | null>(null)
+  // Anchors use page coordinates because the same zoom percentage fits a different
+  // number of pixels after widening the reader or rotating the tablet.
+  function position() {
+    const el = page.current,
+      view = scroll.current
+    if (!el || !view) return
+    const p = el.getBoundingClientRect(),
+      v = view.getBoundingClientRect()
+    return {
+      page: b.page,
+      focus,
+      full,
+      left: view.scrollLeft,
+      top: view.scrollTop,
+      w: v.width,
+      h: v.height,
+      width: p.width,
+      height: p.height,
+      x: (v.left + v.width / 2 - p.left) / p.width,
+      y: (v.top + v.height / 2 - p.top) / p.height,
+    }
+  }
+  const beforeFocus = useRef<ReturnType<typeof position>>(undefined)
+  const anchor = useRef<ReturnType<typeof position>>(undefined)
+  function remember() {
+    const view = scroll.current
+    if (view && Math.abs(view.clientWidth - space.w) < 1 && Math.abs(view.clientHeight - space.h) < 1)
+      anchor.current = position()
+  }
   function selectPreview(area: Box) {
     if (!canvas) return
     const [x, y, w, h] = area
@@ -484,14 +533,8 @@ export function Reader(props: Props) {
   useLayoutEffect(() => {
     if (!canvas || !page.current) return
     const view = scroll.current!
-    // Restore the original pan before checking whether the current row needs to scroll into view.
-    if (!editing && !focus && beforeFocus.current) {
-      const saved = beforeFocus.current
-      beforeFocus.current = null
-      if (saved.page === b.page) view.scrollTo(saved.left, saved.top)
-    }
-    const p = page.current.getBoundingClientRect(),
-      v = view.getBoundingClientRect()
+    let p = page.current.getBoundingClientRect()
+    const v = view.getBoundingClientRect()
     const key = [
       b.page,
       r?.page,
@@ -512,6 +555,28 @@ export function Reader(props: Props) {
       view.scrollLeft += p.x + x * p.width - v.x - v.width / 2
       view.scrollTop += p.y + y * p.height - v.y - v.height / 2
     }
+    const saved = anchor.current
+    const resized =
+      saved &&
+      saved.page === b.page &&
+      saved.focus === focus &&
+      (saved.full !== full ||
+        (full &&
+          !props.locked &&
+          (Math.abs(saved.w - v.width) > 1 ||
+            Math.abs(saved.h - v.height) > 1 ||
+            Math.abs(saved.width - p.width) > 1)))
+    if (!editing && !focus && beforeFocus.current) {
+      const original = beforeFocus.current
+      beforeFocus.current = undefined
+      if (original.page === b.page) {
+        if (original.width === p.width && original.w === v.width && original.h === v.height)
+          view.scrollTo(original.left, original.top)
+        else center(original.x, original.y)
+        // Row visibility below must use the restored original position, not the focused strip.
+        p = page.current.getBoundingClientRect()
+      }
+    }
     if (guide && lastJump.current !== pinJump) {
       lastJump.current = pinJump
       last.current = key
@@ -519,13 +584,30 @@ export function Reader(props: Props) {
     } else if (zoomAnchor.current) {
       center(...zoomAnchor.current)
       zoomAnchor.current = undefined
+    } else if (resized && !editing && key === last.current) {
+      const target = here ? band(here) : (reading?.rect ?? guide?.rect)
+      let centerY = saved.y
+      let keepTop = !focus && saved.top === 0
+      if (!focus && target) {
+        const y = target[1] + target[3] / 2
+        const fromCenter = ((y - saved.y) * saved.height) / saved.h
+        // A visible guide can move offscreen when the page grows to the width of a tablet.
+        // Preserve the same relative height, without pulling back someone reading elsewhere.
+        if (Math.abs(fromCenter) <= 0.5) {
+          centerY = y - (clamp(fromCenter, -0.39, 0.39) * v.height) / p.height
+          keepTop = false
+        }
+      }
+      center(saved.x, centerY)
+      if (keepTop) view.scrollTop = 0
     } else if (key !== last.current) {
       const isFirst = !last.current
       last.current = key
       if (editing && editing.page === b.page) {
         // Keep both ends of a short chart visible. At high zoom follow the active row.
-        const fits = editing.rect[3] * p.height + 32 <= v.height
-        const [x, y, w, h] = visibleRow && !fits ? band(visibleRow) : editing.rect
+        const outline = gridBounds(visibleRow ?? editing)
+        const fits = outline[3] * p.height + 32 <= v.height
+        const [x, y, w, h] = visibleRow && !fits ? band(visibleRow) : outline
         center(x + w / 2, y + (fits ? h / 2 : Math.min(h / 2, (v.height * 0.38) / p.height)))
       } else if (focus) {
         const [x, y, w, h] = here ? band(here) : strip
@@ -561,12 +643,18 @@ export function Reader(props: Props) {
         // Follow the next stitch only when it would be hidden at the current zoom.
         const [x, , w] = here.rect
         const origin = page.current.getBoundingClientRect().x
-        const next = origin + (x + w * (across.x + across.cell / 2)) * p.width - v.x
+        const col = across.x + across.cell / 2
+        const centerX = fitted(here)
+          ? gridMap(here.chartCorners).at(col, (line(here) + 0.5) / here.rows)[0]
+          : x + w * col
+        const next = origin + centerX * p.width - v.x
         if (next < (mobile ? 8 : 60) || next > v.width - 12) view.scrollLeft += next - v.width / 2
       }
       lastFollow.current = follow
     }
+    remember()
   }, [
+    full,
     canvas,
     width,
     height,
@@ -650,7 +738,7 @@ export function Reader(props: Props) {
         e.preventDefault()
         if (!e.repeat) undo(e.shiftKey || e.key.toLowerCase() === 'y')
       }
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !full) {
         clearDrag()
         if (stickyMode) {
           if (connecting) connect(false)
@@ -711,7 +799,12 @@ export function Reader(props: Props) {
       action === 'stitch' &&
       guide &&
       b.stitch &&
-      Math.abs(p[0] - guide.x) * width < 10 &&
+      Math.abs(
+        p[0] -
+          (projectedPin ? projectedPin.map.at(projectedPin.u, projectedPin.map.inverse(p)[1])[0] : guide.x),
+      ) *
+        width <
+        10 &&
       Math.abs(p[1] - guide.rect[1]) * height > 18
     )
       action = 'column'
@@ -846,7 +939,7 @@ export function Reader(props: Props) {
       }
       const bands = detect(canvas, area)
       const draft = editing
-        ? { ...editing, page: b.page, rect: area, bands: [] }
+        ? { ...editing, page: b.page, rect: area, bands: [], chartCorners: undefined }
         : {
             ...region(b.page, area, tr('구간') + ' ' + (b.regions.length + 1), Math.max(1, bands.length)),
             bands,
@@ -875,7 +968,9 @@ export function Reader(props: Props) {
       } else createNote(p)
     } else if (d.action === 'column' && guide) {
       edit((v) => {
-        v.pin!.x = p[0]
+        v.pin!.x = projectedPin
+          ? projectedPin.map.at(clamp(projectedPin.map.inverse(p)[0], 0, 1), projectedPin.mid)[0]
+          : p[0]
       })
     } else if (d.action === 'pan') {
       if (!editing && tool === 'pan' && tap && e.button === 0) {
@@ -898,7 +993,7 @@ export function Reader(props: Props) {
   }
   function bookmarkAt(p: Point, stitch: boolean, add: boolean) {
     if (!canvas) return
-    const inGrid = here && inside(p, here.rect)
+    const inGrid = here && gridContains(here, p)
     const pair =
       !inGrid && detect(canvas, [0, 0, 1, 1]).find(([a, z]) => p[1] >= a && p[1] <= z && z - a < 0.05)
     const i = here ? locate(here, p[1], p[0]) : 0
@@ -908,7 +1003,9 @@ export function Reader(props: Props) {
         ? [0, pair[0], 1, pair[1] - pair[0]]
         : [0, clamp(p[1] - 0.008, 0, 0.984), 1, 0.016]
     edit((v) => {
-      placeBookmark(v, { page: v.page, x: p[0], rect: target }, add)
+      const map = inGrid && fitted(here) ? gridMap(here.chartCorners) : null
+      const x = map && here ? map.at(clamp(map.inverse(p)[0], 0, 1), (i + 0.5) / here.rows)[0] : p[0]
+      placeBookmark(v, { page: v.page, x, rect: target }, add)
       if (inGrid && here.mode === 4) v.regions[v.index].cursor = i
       v.stitch = stitch
     })
@@ -957,7 +1054,13 @@ export function Reader(props: Props) {
     const p = anchor.point
     const index = checkAt(p)
     const mark = inks[index]
-    const onPin = guide && inside(p, guide.rect)
+    const onPin =
+      guide &&
+      (projectedPin
+        ? gridMap(projectedPin.row)
+            .inverse(p)
+            .every((n) => n >= 0 && n <= 1)
+        : inside(p, guide.rect))
     type Choice = 'pin' | 'removePin' | 'note' | 'box' | 'check' | 'removeCheck'
     const actions: MenuAction<Choice>[] = [
       onPin ? ['removePin', '책갈피 지우기', BookmarkMinus] : ['pin', '책갈피 추가', BookmarkPlus],
@@ -1068,44 +1171,59 @@ export function Reader(props: Props) {
             onClick={() => zoom(percent + 10)}
           />
         </div>
-        <div className="row">
-          {b.kind === 'image' && (
-            <Icon
-              icon={SunMedium}
-              label={tr('사진 대비 보정')}
-              aria-pressed={b.contrast}
-              onClick={() => edit((d) => (d.contrast = !d.contrast))}
-            />
-          )}
-          {!editing && (b.pin || b.reference) && (
-            <Icon
-              label={tr(b.pin ? '책갈피 관리' : '참고 자료 관리')}
-              title={tr('책갈피와 참고 자료')}
-              aria-haspopup="dialog"
-              icon={BookmarkCheck}
-              onClick={() => {
-                setTool('pan')
-                setManaging('list')
-              }}
-              aria-pressed={!!guide}
-            />
-          )}
-          {partner && (
-            <Icon
-              label={tr('참고 창')}
-              icon={PanelRightOpen}
-              aria-pressed={!hidePartner}
-              onClick={() => setHidePartner(!hidePartner)}
-            />
-          )}
-          {!editing && !partner && b.reference && (
-            <Icon
-              label={tr('참고 창')}
-              icon={PanelRightOpen}
-              aria-pressed={b.reference.expanded}
-              onClick={() => edit((d) => (d.reference!.expanded = !d.reference!.expanded))}
-            />
-          )}
+        <div className="row readerActions">
+          <div className="row readerExtras">
+            {b.kind === 'image' && !editing && (
+              <Icon
+                className="scanButton"
+                icon={ScanLine}
+                label={tr('사진 스캔 보정')}
+                aria-haspopup="dialog"
+                aria-pressed={!!b.scans?.[b.page]}
+                onClick={() => {
+                  setTool('pan')
+                  open({ name: 'scan' })
+                }}
+              />
+            )}
+            {b.kind === 'image' && (
+              <Icon
+                icon={SunMedium}
+                label={tr('사진 대비 보정')}
+                aria-pressed={b.contrast}
+                onClick={() => edit((d) => (d.contrast = !d.contrast))}
+              />
+            )}
+            {!editing && (b.pin || b.reference) && (
+              <Icon
+                label={tr(b.pin ? '책갈피 관리' : '참고 자료 관리')}
+                title={tr('책갈피와 참고 자료')}
+                aria-haspopup="dialog"
+                icon={BookmarkCheck}
+                onClick={() => {
+                  setTool('pan')
+                  setManaging('list')
+                }}
+                aria-pressed={!!guide}
+              />
+            )}
+            {partner && (
+              <Icon
+                label={tr('참고 창')}
+                icon={PanelRightOpen}
+                aria-pressed={!hidePartner}
+                onClick={() => setHidePartner(!hidePartner)}
+              />
+            )}
+            {!editing && !partner && b.reference && (
+              <Icon
+                label={tr('참고 창')}
+                icon={PanelRightOpen}
+                aria-pressed={b.reference.expanded}
+                onClick={() => edit((d) => (d.reference!.expanded = !d.reference!.expanded))}
+              />
+            )}
+          </div>
           {editing ? (
             <button
               className="focusBtn"
@@ -1123,6 +1241,7 @@ export function Reader(props: Props) {
             <button
               className="focusBtn"
               aria-pressed={focus}
+              title={focus ? tr('원문 보기') : tr('집중 모드')}
               disabled={!!props.practiceStep && props.practiceStep !== 3}
               aria-label={focus ? tr('원문 보기') : tr('집중 모드')}
               onClick={() => {
@@ -1137,7 +1256,7 @@ export function Reader(props: Props) {
                 }
                 const view = scroll.current
                 if (!focus && view) {
-                  beforeFocus.current = { page: b.page, left: view.scrollLeft, top: view.scrollTop }
+                  beforeFocus.current = position()
                 }
                 edit((d) => {
                   d.focus = !focus
@@ -1146,23 +1265,40 @@ export function Reader(props: Props) {
                 setTool('pan')
               }}
             >
-              {focus ? <Minimize2 /> : <Maximize2 />}
+              {focus ? <FileText /> : <Rows3 />}
               <span>{focus ? tr('원문 보기') : tr('집중 모드')}</span>
             </button>
           )}
+          {full && (
+            <Icon
+              icon={PencilRuler}
+              className="toolsToggle"
+              label={tr(showTools ? '도구 모음 접기' : '도구 모음 펼치기')}
+              aria-expanded={showTools}
+              onClick={() => {
+                if (showTools) {
+                  closeNote()
+                  if (props.symbols) props.toggleSymbols?.()
+                }
+                toolsOpen(!showTools)
+              }}
+            />
+          )}
+          {!editing && props.screen && <ScreenButton screen={props.screen} />}
         </div>
       </div>
       <div className="desk" inert={props.locked}>
         <div
           className="paperScroll"
           ref={scroll}
+          onScroll={remember}
           onClick={(e) => {
             if (selectedNote && !connecting && !(e.target as Element).closest('.page')) closeNote()
           }}
         >
           <div
             className={'centering ' + (focus ? 'focused' : '')}
-            style={{ minWidth: width * clip[2] + (mobile ? 16 : editing ? 24 : 105) }}
+            style={{ minWidth: width * clip[2] + gutter }}
           >
             <div className="crop" style={{ width: width * clip[2], height: height * clip[3] }}>
               {canvas && (
@@ -1207,7 +1343,7 @@ export function Reader(props: Props) {
                         : undefined
                     }
                   />
-                  {editing && editing.page === b.page && (
+                  {editing && editing.page === b.page && !fitted(visibleRow) && (
                     <div className="editingBand" data-preview={!!visibleRow} style={rect(editing.rect)} />
                   )}
                   {reading && (
@@ -1217,15 +1353,19 @@ export function Reader(props: Props) {
                       style={rect(reading.rect)}
                     />
                   )}
-                  {visibleRow && (
-                    <div
-                      className="rowBand"
-                      data-direction={chartDirection(visibleRow) ?? undefined}
-                      style={rect(readingBand(visibleRow))}
-                      data-testid="active-row"
-                    >
-                      {visibleRow.across && <AcrossBand r={visibleRow} />}
-                    </div>
+                  {fitted(visibleRow) ? (
+                    <ChartOverlay r={visibleRow} width={width} height={height} editing={!!editing} />
+                  ) : (
+                    visibleRow && (
+                      <div
+                        className="rowBand"
+                        data-direction={chartDirection(visibleRow) ?? undefined}
+                        style={rect(readingBand(visibleRow))}
+                        data-testid="active-row"
+                      >
+                        {visibleRow.across && <AcrossBand r={visibleRow} />}
+                      </div>
+                    )
                   )}
                   {!editing &&
                     !focus &&
@@ -1240,22 +1380,26 @@ export function Reader(props: Props) {
                           />
                         ),
                     )}
-                  {guide && (
-                    <>
-                      <div className="pin" style={rect(guide.rect)}>
-                        {!b.stitch && (
-                          <i style={{ left: (100 * (guide.x - guide.rect[0])) / guide.rect[2] + '%' }} />
-                        )}
-                      </div>
-                      {b.stitch && (
-                        <div
-                          className="column"
-                          style={{ left: 100 * guide.x + '%', top: 100 * guide.rect[1] + '%' }}
-                        >
-                          <i />
+                  {projectedPin ? (
+                    <ChartPin pin={projectedPin} width={width} height={height} stitch={b.stitch} />
+                  ) : (
+                    guide && (
+                      <>
+                        <div className="pin" style={rect(guide.rect)}>
+                          {!b.stitch && (
+                            <i style={{ left: (100 * (guide.x - guide.rect[0])) / guide.rect[2] + '%' }} />
+                          )}
                         </div>
-                      )}
-                    </>
+                        {b.stitch && (
+                          <div
+                            className="column"
+                            style={{ left: 100 * guide.x + '%', top: 100 * guide.rect[1] + '%' }}
+                          >
+                            <i />
+                          </div>
+                        )}
+                      </>
+                    )
                   )}
                   {pageNotes?.map((note) => (
                     <PageNote
@@ -1283,7 +1427,13 @@ export function Reader(props: Props) {
                   {tool === 'select' &&
                     b.regions
                       .filter((v) => v.page === b.page)
-                      .map((v, i) => <div className="outline" key={i} style={rect(v.rect)} />)}
+                      .map((v, i) =>
+                        fitted(v) ? (
+                          <ChartOutline key={i} points={v.chartCorners} />
+                        ) : (
+                          <div className="outline" key={i} style={rect(v.rect)} />
+                        ),
+                      )}
                 </div>
               )}
             </div>
@@ -1301,7 +1451,7 @@ export function Reader(props: Props) {
             connect={connect}
           />
         )}
-        {!editing && (
+        {!editing && (!full || showTools) && (
           <div className="toolbox" inert={!!props.practiceStep && props.practiceStep !== 4}>
             {(Object.keys(tools) as ToolbarTool[]).flatMap((t) => [
               <Icon

@@ -6,6 +6,7 @@ import { hasSizeList } from './patternSize'
 import { markBoxes, type SizeRun } from './sizeHighlights'
 import { fileFor } from './storage'
 import { inspectPages, isPagePack, unpackPages } from './photoPages'
+import { applyScan, drawSource } from './photoScan'
 import { sheet } from './sample'
 import { clamp, type Book, type Box, type Point } from './model'
 const root = new URL(import.meta.env.DEV ? './node_modules/pdfjs-dist/' : './pdf/', document.baseURI).href
@@ -167,12 +168,9 @@ async function renderPage(
         im.src = url
         await im.decode()
         if (signal.aborted) return
-        const ratio = Math.min(1, (cover ? 400 : 4096) / Math.max(im.width, im.height))
-        canvas.width = Math.max(1, Math.round(im.width * ratio))
-        canvas.height = Math.max(1, Math.round(im.height * ratio))
-        ctx.fillStyle = 'white'
-        ctx.fillRect(0, 0, canvas.width, canvas.height)
-        ctx.drawImage(im, 0, 0, canvas.width, canvas.height)
+        const scan = b.scans?.[page]
+        drawSource(canvas, im, scan?.turn ?? 0, cover ? 400 : 4096)
+        if (scan) await applyScan(canvas, scan, signal)
         if (!cover && b.contrast) enhance(canvas)
       } finally {
         URL.revokeObjectURL(url)
@@ -253,14 +251,23 @@ export function renderCover(book: Book, signal: AbortSignal) {
   return result
 }
 
-export function useCanvas(b: Book, page: number) {
+// Read-only chart crops can draw from the mounted page. A second Surface would
+// reparent that DOM canvas, so ordinary readers must always get their own.
+let readerSource: { key: string; canvas: HTMLCanvasElement } | undefined
+export function useCanvas(b: Book, page: number, usage: 'reader' | 'crop' | 'surface' = 'surface') {
   useEffect(
     () => () => {
       if (activePhotos?.id === b.id) activePhotos = undefined
     },
     [b.id],
   )
-  const key = [b.id, page, b.contrast, b.kind === 'demo' ? language() : ''].join(':')
+  const key = [
+    b.id,
+    page,
+    b.contrast,
+    JSON.stringify(b.scans?.[page]),
+    b.kind === 'demo' ? language() : '',
+  ].join(':')
   const sizeKey =
     b.kind === 'pdf' && hasSizeList(b.sizeChoice) && b.sizeChoice.highlight !== false
       ? JSON.stringify(b.sizeChoice)
@@ -274,6 +281,10 @@ export function useCanvas(b: Book, page: number) {
   }>({ key: '' })
   useEffect(() => {
     if (page < 0 || b.kind === 'text') return
+    if (usage === 'crop' && readerSource?.key === key) {
+      set({ key, canvas: readerSource.canvas, sizeKey })
+      return
+    }
     const controller = new AbortController()
     const { signal } = controller
     renderPage(b, page, signal)
@@ -284,12 +295,20 @@ export function useCanvas(b: Book, page: number) {
         if (!signal.aborted) set({ key, error: tr('이 쪽을 표시할 수 없어요. 원본 파일을 확인하세요.') })
       })
     return () => controller.abort()
-  }, [key, sizeKey])
+  }, [key, sizeKey, usage])
+  useEffect(() => {
+    if (usage !== 'reader' || !state.canvas || state.key !== key) return
+    const source = { key, canvas: state.canvas }
+    readerSource = source
+    return () => {
+      if (readerSource === source) readerSource = undefined
+    }
+  }, [key, state, usage])
   if (state.key !== key) return { key }
   return state.sizeKey === sizeKey ? state : { ...state, sizeMarks: undefined }
 }
 // Normalize uneven lighting with a local estimate of paper brightness.
-function enhance(canvas: HTMLCanvasElement) {
+export function enhance(canvas: HTMLCanvasElement) {
   const w = canvas.width,
     h = canvas.height,
     ctx = canvas.getContext('2d')!

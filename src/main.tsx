@@ -79,8 +79,11 @@ import { useDriveSession } from './useDriveSession'
 import { SaveStatus } from './SaveStatus'
 import { useAppUpdate } from './useAppUpdate'
 import { ScreenTools } from './ScreenTools'
+import { ScreenHint, useReaderScreen } from './ReaderScreen'
 import { inspect, inspectFile } from './render'
 import { PhotoSetup } from './PhotoSetup'
+import { PhotoScanDialog } from './PhotoScanDialog'
+import { needsCopy, setScan } from './photoScan'
 import { isPhotoFile, packPages } from './photoPages'
 import { demo } from './sample'
 import {
@@ -88,6 +91,7 @@ import {
   checkBook,
   clearJournal,
   digest,
+  fileFor,
   find,
   journal,
   library,
@@ -153,6 +157,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
   const r = current(b),
     p = b.pieces[b.active]
   const editing = dialog?.name === 'region' ? dialog.draft : dialog?.name === 'tasks' ? r : undefined
+  const screen = useReaderScreen(!!editing)
   const left = editing ? editorLeft : panelLeft
   // Reader navigation while editing should not overwrite the saved reading position.
   const readerBook = editing ? { ...b, ...editView, focus: false } : b
@@ -244,6 +249,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
   }
   function open(d: Dialog) {
     if (d.name === 'region' || d.name === 'tasks') {
+      screen.leave()
       if (!editing) {
         const section = d.name === 'region' ? d.draft : r!
         setEditView({ page: section.page, zoom: b.zoom, contrast: b.contrast })
@@ -819,6 +825,39 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             </a>
           </SettingsDialog>
         )
+      case 'scan':
+        return (
+          <PhotoScanDialog
+            key={b.id + ':' + b.page}
+            book={b}
+            close={close}
+            busy={!!busy}
+            save={(scan) =>
+              run(tr('도안을 여는 중…'), async () => {
+                if (needsCopy(b, scan)) {
+                  const file = await fileFor(b.id)
+                  if (!file) throw Error(tr('원본을 찾을 수 없어 사본을 만들지 못했어요.'))
+                  const next = makeBook(
+                    crypto.randomUUID(),
+                    tr('{0} 사본', b.title),
+                    'image',
+                    b.file,
+                    b.pages,
+                  )
+                  next.folder = b.folder
+                  next.page = b.page
+                  next.contrast = b.contrast
+                  next.scans = structuredClone(b.scans)
+                  setScan(next, scan)
+                  await activate(next, file)
+                  return
+                }
+                await saveRecord((next) => setScan(next, scan), new Map())
+                close()
+              })
+            }
+          />
+        )
       case 'photoSetup':
         return (
           <PhotoSetup
@@ -1275,7 +1314,18 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
                 '내 도안에서 표지를 눌러 이어 뜨세요. 새 폴더를 만들고 선택 → 폴더 이동으로 여러 도안을 한꺼번에 정리할 수 있어요. 표지를 폴더로 끌어 놓아도 돼요. 터치 화면에서는 표지를 길게 누른 뒤 끌어 보세요. 폴더를 삭제하면 도안은 미분류로 이동해요. 사진은 햇빛 아이콘으로 대비를 높일 수 있습니다.',
               )}
             </p>
+            <h3>{tr('사진 스캔 보정')}</h3>
+            <p>
+              {tr(
+                '사진을 연 뒤 햇빛 왼쪽의 스캔 버튼을 눌러요. 네 모서리를 맞추고 밝기와 선명도를 조절하세요. 원본으로 → 적용을 누르면 이 쪽의 보정을 지울 수 있어요.',
+              )}
+            </p>
             <h3>{tr('화면 설정')}</h3>
+            <p>
+              {tr(
+                '전체화면 버튼을 누르면 브라우저 탭과 주소창은 그대로 두고 도안을 창 너비로 넓혀요. 단갈피 화면은 전체화면 종료 또는 Esc로 되돌려요. Windows에서는 F11로 브라우저 전체화면을 켜고 끌 수 있어요.',
+              )}
+            </p>
             <p>
               {tr(
                 '설정 및 백업 → 화면 설정에서 화면 글꼴과 단 완료 확인 방식을 바꿀 수 있어요. 도안과 작업 패널이 나란히 보이면 작업 패널 위치도 고를 수 있어요. 이 설정은 같은 브라우저의 모든 도안에 적용됩니다. PDF와 사진 속 글자는 그대로예요.',
@@ -1422,7 +1472,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
   const expandedText = useRef(false)
   return (
     <div
-      className={locked ? 'app locked' : 'app'}
+      className={['app', locked ? 'locked' : '', screen.full ? 'fullReader' : ''].filter(Boolean).join(' ')}
       data-font={font}
       style={fontStyle(font)}
       onDragOver={(e) => e.preventDefault()}
@@ -1433,6 +1483,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
           editing ||
           dialog?.name === 'pdfSetup' ||
           dialog?.name === 'photoSetup' ||
+          dialog?.name === 'scan' ||
           dialog?.name === 'update' ||
           dialog?.name === 'tour'
         )
@@ -1590,7 +1641,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
           )}
         </div>
       </header>
-      {update.announce && !locked && !dialog && !busy && tool === 'pan' && (
+      {update.announce && !screen.full && !locked && !dialog && !busy && tool === 'pan' && (
         <div className="updateBanner">
           <span role="status">
             <RefreshCw size={16} />
@@ -1613,10 +1664,11 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
       )}
       <main ref={workspace} className={[left ? 'panelLeft' : '', editing ? 'editing' : ''].join(' ')}>
         {p ? (
-          <TextReader {...props} locked={locked} />
+          <TextReader {...props} screen={screen} locked={locked} />
         ) : (
           <Reader
             {...props}
+            screen={screen}
             key={b.id}
             locked={locked}
             tool={tool}
@@ -1636,6 +1688,8 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
         ) : (
           <Progress
             {...panel}
+            full={screen.full}
+            toggleLock={toggleLock}
             intro={
               !locked &&
               b.kind !== 'demo' && (
@@ -1667,6 +1721,8 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
         <div className="toast" role="status">
           {toast}
         </div>
+      ) : screen.showHint && !dialog ? (
+        <ScreenHint />
       ) : null}
     </div>
   )

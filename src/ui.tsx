@@ -18,6 +18,7 @@ export type Dialog =
         | 'tasks'
         | 'rename'
         | 'measure'
+        | 'scan'
         | 'pattern'
         | 'projectInfo'
         | 'kit'

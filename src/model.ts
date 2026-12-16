@@ -1,4 +1,5 @@
 import { validAcross, setChartRow, undoChartRow, type Across } from './chart.ts'
+import { fitted, gridBounds, gridMap, gridContains, validChartCorners } from './chartGeometry.ts'
 import { tr } from './i18n.ts'
 import { positive, type Gauge } from './gauge.ts'
 import { inPassage, validLinks, type Links } from './links.ts'
@@ -37,6 +38,7 @@ export type Region = {
   cursor: number
   face: number
   reverseChart?: boolean
+  chartCorners?: Point[]
   across?: Across
   bands: Point[]
   links?: Links
@@ -118,6 +120,7 @@ export type Book = {
   pieces: Piece[]
   active: number
   contrast: boolean
+  scans?: Record<number, import('./photoScan.ts').Scan>
 }
 export const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n))
 export function makeBook(id: string, title: string, kind: Book['kind'], file = '', pages = 1): Book {
@@ -243,6 +246,7 @@ export const box = ([a, b]: Point, [x, y]: Point): Box => [
   Math.abs(b - y),
 ]
 export function band(r: Region, i = line(r)): Box {
+  if (fitted(r)) return gridBounds(r, i, i + 1)
   if ([1, 3].includes(r.mode)) return r.rect
   if (r.links?.rows[i]) return inPassage(r.rect, r.links.rows[i])
   const [x, y, w, h] = r.rect
@@ -263,6 +267,10 @@ export function readingBand(r: Region, i = line(r)): Box {
   return [x, y - above, w, h + above + below]
 }
 export function locate(r: Region, y: number, x?: number) {
+  if (fitted(r)) {
+    const v = gridMap(r.chartCorners).inverse([x ?? r.rect[0] + r.rect[2] / 2, y])[1]
+    return clamp(Math.floor(v * r.rows), 0, r.rows - 1)
+  }
   if (r.links) {
     let best = 0,
       distance = Infinity
@@ -288,11 +296,17 @@ export function locate(r: Region, y: number, x?: number) {
 
 // A fixed area can contain a whole paragraph. Only use row-based regions as guides.
 export function markedRow(b: Book, p: Point): Point | undefined {
-  const matches = (r: Region) => r.page === b.page && ![1, 3].includes(r.mode) && inside(p, r.rect)
+  const matches = (r: Region) => r.page === b.page && ![1, 3].includes(r.mode) && gridContains(r, p)
   const active = current(b)
   const r = active && matches(active) ? active : b.regions.find(matches)
   if (!r) return
-  const [, top, , height] = band(r, locate(r, p[1], p[0]))
+  const index = locate(r, p[1], p[0])
+  if (fitted(r)) {
+    const map = gridMap(r.chartCorners)
+    const u = map.inverse(p)[0]
+    return [map.at(u, index / r.rows)[1], map.at(u, (index + 1) / r.rows)[1]]
+  }
+  const [, top, , height] = band(r, index)
   return [top, top + height]
 }
 
@@ -324,6 +338,12 @@ export function crop(b: Book): Box | undefined {
     return [0, top, 1, Math.min(1, y + (1 + b.window) * h) - top]
   }
   if (!r || b.page !== r.page) return b.pin?.page === b.page ? b.pin.rect : undefined
+  if (fitted(r)) {
+    const i = line(r)
+    return b.window === 3
+      ? gridBounds(r)
+      : gridBounds(r, Math.max(0, i - b.window), Math.min(r.rows, i + b.window + 1))
+  }
   if ([1, 3].includes(r.mode) || (b.window === 3 && r.mode === 5)) return r.rect
   if (r.links) {
     // Keep the physical context around a reused instruction, even across columns.
@@ -414,6 +434,7 @@ export function validateRegion(r: Region, completed = false) {
   )
     return tr('반복할 단의 범위를 확인하세요.')
   if (!validLinks(r)) return tr('연결한 단과 마지막 반복 단수를 확인하세요.')
+  if (!validChartCorners(r)) return tr('차트의 네 모서리를 확인하세요.')
   if (r.targetCm !== undefined && (!Number.isFinite(r.targetCm) || r.targetCm <= 0))
     return tr('목표 길이는 0보다 큰 숫자로 입력하거나 비워 두세요.')
   if (r.rowGauge != null && !positive(r.rowGauge)) return tr('10cm당 단수는 0보다 큰 숫자로 입력하세요.')
