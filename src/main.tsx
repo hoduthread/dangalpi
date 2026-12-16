@@ -73,7 +73,8 @@ import { Reader, type Tool } from './Reader'
 import { LibraryDialog } from './LibraryDialog'
 import { SettingsDialog } from './SettingsDialog'
 import { Support } from './Support'
-import { FeedbackDialog, feedbackEnabled } from './Feedback'
+import { NewsDialog, feedbackEnabled } from './Feedback'
+import { useNews } from './News'
 import { useDriveSync } from './useDriveSync'
 import { useDriveSession } from './useDriveSession'
 import { SaveStatus } from './SaveStatus'
@@ -123,6 +124,7 @@ const output = createRoot(document.getElementById('root')!)
 
 function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
   const update = useAppUpdate()
+  const news = useNews()
   const [choice, setChoice] = useState(getLanguageChoice)
   useEffect(() => {
     document.documentElement.lang = language()
@@ -677,8 +679,15 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             }}
           />
         )
+      case 'news':
       case 'feedback':
-        return <FeedbackDialog close={() => open({ name: 'settings' })} />
+        return (
+          <NewsDialog
+            {...news}
+            direct={d.name === 'feedback'}
+            close={d.name === 'feedback' ? () => open({ name: 'settings' }) : close}
+          />
+        )
       case 'update': {
         const defer = () => {
           if (update.applying) return
@@ -800,15 +809,6 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             <button className="settingsHelp" onClick={() => open({ name: 'help' })}>
               <CircleHelp size={18} /> {tr('단갈피 사용법')} <ChevronRight size={16} />
             </button>
-            {feedbackEnabled && (
-              <button
-                className="settingsHelp"
-                aria-haspopup="dialog"
-                onClick={() => open({ name: 'feedback' })}
-              >
-                <MessageSquareText size={18} /> {tr('의견 보내기')} <ChevronRight size={16} />
-              </button>
-            )}
             {update.enabled && !update.available && (
               <button
                 className="settingsHelp"
@@ -820,9 +820,21 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
               </button>
             )}
             <Support />
-            <a className="link" href="./privacy.html" target="_blank" rel="noopener">
-              {tr('개인정보 처리 안내')}
-            </a>
+            <div className="settingsLinks">
+              {feedbackEnabled && (
+                <button
+                  type="button"
+                  className="link"
+                  aria-haspopup="dialog"
+                  onClick={() => open({ name: 'feedback' })}
+                >
+                  {tr('의견 보내기')}
+                </button>
+              )}
+              <a className="link" href="./privacy.html" target="_blank" rel="noopener">
+                {tr('개인정보 처리 안내')}
+              </a>
+            </div>
           </SettingsDialog>
         )
       case 'scan':
@@ -1612,6 +1624,21 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
               <ArrowLeftRight />
             </button>
             <ScreenTools editing={!!editing} locked={locked} toggleLock={toggleLock} notice={notice} />
+            {!editing && (
+              <button
+                type="button"
+                className="openNews"
+                disabled={locked}
+                aria-haspopup="dialog"
+                title={tr(feedbackEnabled ? '소식과 의견' : '업데이트 소식')}
+                aria-label={tr(feedbackEnabled ? '소식과 의견' : '업데이트 소식')}
+                aria-description={news.unread ? tr('읽지 않은 소식이 있어요.') : undefined}
+                onClick={() => open({ name: 'news' })}
+              >
+                <MessageSquareText size={20} />
+                {news.unread && <i className="newsDot" aria-hidden="true" />}
+              </button>
+            )}
             {!editing && (
               <button
                 className="openSettings"

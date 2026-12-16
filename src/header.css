@@ -308,7 +308,7 @@
     overflow: hidden;
   }
 }
-@media (min-width: 366px) and (max-width: 620px) {
+@media (min-width: 430px) and (max-width: 620px) {
   html:lang(ko) .workShortcuts button span {
     display: inline;
   }
@@ -324,12 +324,18 @@
     padding-inline: 12px;
   }
 }
-@media (max-width: 405px) {
+@media (max-width: 440px) {
   .workShortcuts .timing svg {
     display: none;
   }
   .workShortcuts .timing {
     padding: 0 4px;
     font-size: 12px;
+  }
+}
+@media (max-width: 355px) {
+  .viewControls button,
+  .workShortcuts button {
+    min-width: 38px;
   }
 }

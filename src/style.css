@@ -1365,11 +1365,6 @@ form,
 .settingsBody > * {
   flex: none;
 }
-.settingsBody > a.link {
-  align-self: flex-start;
-  color: var(--muted);
-  font-size: 13px;
-}
 @media (max-width: 380px) {
   .settingsNav button {
     font-size: 13px;

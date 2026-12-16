@@ -26,6 +26,7 @@ export type Dialog =
         | 'size'
         | 'fonts'
         | 'feedback'
+        | 'news'
         | 'update'
         | 'legacy'
         | 'manage'

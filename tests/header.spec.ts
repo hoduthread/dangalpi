@@ -20,7 +20,9 @@ test('header keeps the title and controls separate across languages, timer and l
     await page.evaluate((lang) => localStorage.setItem('dangalpi.language', lang), lang)
     await page.reload()
     await expect(header.locator('.timing')).toBeVisible()
-    for (const width of [320, 370, 390, 470, 620, 621, 800, 801, 820, 886, 980, 1024, 1161, 1360]) {
+    for (const width of [
+      320, 356, 370, 390, 406, 430, 441, 470, 620, 621, 800, 801, 820, 886, 980, 1024, 1161, 1360,
+    ]) {
       await page.setViewportSize({ width, height: 810 })
       const issues = await header.evaluate((el) => {
         const buttons = Array.from(el.querySelectorAll('button'), (b) => b.getBoundingClientRect()).filter(
