@@ -13,6 +13,11 @@
   font-size: 26px;
   letter-spacing: -0.03em;
 }
+.estimateHint {
+  display: block;
+  margin-top: 8px;
+  line-height: 1.5;
+}
 .today .row {
   gap: 6px;
 }

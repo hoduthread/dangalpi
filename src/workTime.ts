@@ -4,6 +4,8 @@ import type { LogEntry } from './log'
 
 export type WorkTime = {
   spans: [number, number][]
+  estimated?: [number, number][]
+  pace?: number[]
   since?: number
   elapsed?: number
 }
@@ -11,13 +13,70 @@ export type WorkTime = {
 export function validTime(work?: WorkTime) {
   if (work === undefined) return true
   const valid = (t: number) => Number.isSafeInteger(t) && t >= 0 && t <= 8640000000000000
+  const spans = (list: [number, number][]) =>
+    Array.isArray(list) &&
+    list.every((s) => Array.isArray(s) && s.length === 2 && s.every(valid) && s[1] >= s[0])
   return (
     !!work &&
-    Array.isArray(work.spans) &&
-    work.spans.every((s) => Array.isArray(s) && s.length === 2 && s.every(valid) && s[1] >= s[0]) &&
+    spans(work.spans) &&
+    (work.estimated === undefined || spans(work.estimated)) &&
+    (work.pace === undefined ||
+      (Array.isArray(work.pace) && work.pace.length <= 5 && work.pace.every((t) => valid(t) && t > 0))) &&
     (work.elapsed === undefined || valid(work.elapsed)) &&
     (work.since === undefined || (work.elapsed !== undefined && valid(work.since)))
   )
+}
+
+// The open interval belongs to this tab only. Only confirmed spans and the
+// project's recent row durations travel with the book.
+export type Estimate = { since: number; elapsed: number; partial: number; limit: number }
+const minute = 60000
+export function estimateLimit(pace: number[] = []) {
+  if (pace.length < 5) return 30 * minute
+  const median = [...pace].sort((a, b) => a - b)[2]
+  return Math.max(15 * minute, Math.min(120 * minute, median * 3))
+}
+
+function credit(b: Book, since: number, end: number) {
+  if (end <= since) return 0
+  const work: WorkTime = (b.workTime ??= { spans: [] })
+  const spans = (work.estimated ??= [])
+  const last = spans.at(-1)
+  if (last && last[1] === since) last[1] = end
+  else spans.push([since, end])
+  return end - since
+}
+
+// Confirm only the time visible on the stopped clock. Do not learn a partial
+// row as if it were a separate, unusually quick row.
+export function resumeEstimate(b: Book, timer: Estimate, now = Date.now()) {
+  const stop = timer.since + timer.limit
+  if (now < stop || b.workTime?.elapsed !== undefined) return timer
+  const ms = credit(b, timer.since, stop)
+  return { ...timer, since: now, elapsed: timer.elapsed + ms, partial: timer.partial + ms }
+}
+
+export function rowCompleted(b: Book, timer: Estimate | undefined, now: number): Estimate | undefined {
+  if (b.workTime?.elapsed !== undefined) return
+  if (timer && now === timer.since) return timer
+  let elapsed = 0
+  if (timer && now > timer.since) {
+    const gap = now - timer.since
+    if (gap < timer.limit) elapsed = timer.elapsed + credit(b, timer.since, now)
+    // Long rows still teach us the knitter's pace. Ignore overnight gaps.
+    const sample = gap + timer.partial
+    if (sample <= 120 * minute) {
+      const work: WorkTime = (b.workTime ??= { spans: [] })
+      work.pace = [...(work.pace ?? []), sample].slice(-5)
+    }
+  }
+  return { since: now, elapsed, partial: 0, limit: estimateLimit(b.workTime?.pace) }
+}
+
+export function startManual(b: Book, timer?: Estimate, now = Date.now()) {
+  if (timer && b.workTime?.elapsed === undefined && now < timer.since + timer.limit)
+    credit(b, timer.since, now)
+  startTimer(b, now)
 }
 
 export function startTimer(b: Book, now = Date.now()) {
@@ -46,10 +105,18 @@ export function dayStart(now: number) {
   return date.getTime()
 }
 
-export function worked(work: WorkTime | undefined, now: number, start = 0) {
+export function timeTotals(work: WorkTime | undefined, now: number, start = 0) {
   const overlap = (a: number, b: number) => Math.max(0, Math.min(now, b) - Math.max(start, a))
-  if (!work) return 0
-  return work.spans.reduce((sum, [a, b]) => sum + overlap(a, b), 0) + overlap(work.since ?? now, now)
+  const sum = (spans?: [number, number][]) =>
+    spans?.reduce((total, [a, b]) => total + overlap(a, b), 0) ?? 0
+  const auto = sum(work?.estimated)
+  return { ms: auto + sum(work?.spans) + overlap(work?.since ?? now, now), approximate: auto > 0 }
+}
+export function worked(work: WorkTime | undefined, now: number, start = 0) {
+  return timeTotals(work, now, start).ms
+}
+export function timeLabel(text: string, approximate = false) {
+  return approximate ? tr('약 {0}', text) : text
 }
 
 export function clockTime(ms: number) {

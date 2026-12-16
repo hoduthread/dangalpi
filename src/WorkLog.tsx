@@ -13,6 +13,7 @@ import {
   Pencil,
   Play,
   Pause,
+  Timer,
   Square,
   Plus,
   RotateCcw,
@@ -38,8 +39,10 @@ import {
   elapsed,
   pauseTimer,
   rowsToday,
-  startTimer,
-  worked,
+  startManual,
+  timeLabel,
+  timeTotals,
+  type Estimate,
 } from './workTime'
 import type { Book } from './model'
 import { Icon, Modal, type Edit } from './ui'
@@ -52,18 +55,46 @@ import type { ProjectDay } from './calendar'
 import { useNow } from './useNow'
 import './log.css'
 
-export function LogControls({ b, edit, open }: { b: Book; edit: Edit; open: () => void }) {
+type TimerProps = { b: Book; edit: Edit; estimate?: Estimate; resumeAuto: () => void }
+
+function useClock({ b, edit, estimate, resumeAuto }: TimerProps) {
   const work = b.workTime
   const running = work?.since !== undefined
   const active = work?.elapsed !== undefined
-  const now = useNow(running)
-  const time = clockTime(elapsed(work, now))
-  const action = tr(running ? '타이머 일시정지' : active ? '타이머 재개' : '타이머 시작')
-  const Toggle = running ? Pause : Play
+  const now = useNow(running || !!estimate)
+  const gap = estimate ? Math.max(0, now - estimate.since) : 0
+  const stopped = !!estimate && gap >= estimate.limit
+  const time = clockTime(estimate ? estimate.elapsed + Math.min(gap, estimate.limit) : elapsed(work, now))
+  const status = estimate
+    ? tr(stopped ? '자동 일시정지' : '시간 추정 중')
+    : tr(running ? '작업 중' : active ? '일시정지 중' : '작업 타이머')
+  const action = estimate
+    ? tr(stopped ? '추정 타이머 재개' : '수동 타이머 시작')
+    : tr(running ? '타이머 일시정지' : active ? '타이머 재개' : '타이머 시작')
+  const toggle = stopped
+    ? resumeAuto
+    : () => edit(running ? pauseTimer : (book) => startManual(book, estimate))
+  return { now, running, active, stopped, time, status, action, toggle }
+}
+
+export function LogControls({ open, ...props }: TimerProps & { open: () => void }) {
+  const { running, active, stopped, time, status, action, toggle } = useClock(props)
+  const timing = active || !!props.estimate
+  const Toggle = running || stopped ? Pause : props.estimate ? Timer : Play
   return (
     <div
       className="logControls"
-      data-state={running ? 'running' : active ? 'paused' : 'idle'}
+      data-state={
+        stopped
+          ? 'expired'
+          : props.estimate
+            ? 'estimating'
+            : running
+              ? 'running'
+              : active
+                ? 'paused'
+                : 'idle'
+      }
       role="group"
       aria-label={tr('작업 로그 및 타이머')}
     >
@@ -80,44 +111,50 @@ export function LogControls({ b, edit, open }: { b: Book; edit: Edit; open: () =
         onClick={(e) => {
           // Pointer users can go straight back to the Space shortcut for rows.
           if (e.detail) e.currentTarget.blur()
-          edit(running ? pauseTimer : startTimer)
+          toggle()
         }}
       >
-        <Toggle fill="currentColor" aria-hidden="true" />
+        <Toggle fill={Toggle === Timer ? 'none' : 'currentColor'} aria-hidden="true" />
       </button>
       <button
-        className={'logButton' + (active ? ' timing' : '')}
+        className={'logButton' + (timing ? ' timing' : '')}
         aria-label={tr('작업 로그')}
-        aria-description={active ? tr(running ? '작업 중' : '일시정지 중') + ' · ' + time : undefined}
+        aria-description={timing ? status + ' · ' + time : undefined}
         aria-haspopup="dialog"
-        title={tr('작업 로그 및 타이머')}
+        title={props.estimate ? status + ' · ' + tr('작업 로그') : tr('작업 로그 및 타이머')}
         onClick={open}
       >
         <History size={19} />
-        {active ? <b>{time}</b> : <span>{tr('작업 로그')}</span>}
+        {timing ? <b>{time}</b> : <span>{tr('작업 로그')}</span>}
       </button>
     </div>
   )
 }
 
-function Today({ b, edit, summary, card }: { b: Book; edit: Edit; summary: () => void; card: () => void }) {
+function Today({ summary, card, ...props }: TimerProps & { summary: () => void; card: () => void }) {
+  const { b, edit, estimate } = props
   const work = b.workTime
-  const running = work?.since !== undefined,
-    active = work?.elapsed !== undefined
-  const now = useNow(running),
-    start = dayStart(now)
+  const { now, running, active, stopped, time, status, toggle } = useClock(props)
+  const today = timeTotals(work, now, dayStart(now))
+  const total = timeTotals(work, now)
   const count = logCount(position(b))
   return (
     <section className="today" aria-label={tr('오늘의 작업량')}>
       <div className="spread">
         <div className="timerFace">
-          <small>{running ? tr('작업 중') : active ? tr('일시정지 중') : tr('작업 타이머')}</small>
-          <strong>{clockTime(elapsed(work, now))}</strong>
+          <small>{status}</small>
+          <strong className={stopped ? 'timerPulse' : undefined}>{time}</strong>
         </div>
         <div className="row">
-          <button className="primary" onClick={() => edit(running ? pauseTimer : startTimer)}>
+          <button className="primary" onClick={toggle}>
             {running ? <Pause size={16} /> : <Play size={16} />}
-            {running ? tr('일시정지') : active ? tr('재개') : tr('시작')}
+            {running
+              ? tr('일시정지')
+              : active || stopped
+                ? tr('재개')
+                : estimate
+                  ? tr('수동 시작')
+                  : tr('시작')}
           </button>
           {active && (
             <button className="timerStop" onClick={() => edit(finishTimer)}>
@@ -127,6 +164,16 @@ function Today({ b, edit, summary, card }: { b: Book; edit: Edit; summary: () =>
           )}
         </div>
       </div>
+      {estimate && (
+        <small className="estimateHint">
+          {stopped
+            ? tr('재개하면 멈춘 시점까지 기록해요. 바로 다음 단을 완료하면 이번 간격은 건너뛰어요.')
+            : tr(
+                '다음 단을 완료하면 작업 시간에 더해요. {0} 동안 단 완료가 없으면 자동으로 멈춰요.',
+                duration(estimate.limit),
+              )}
+        </small>
+      )}
       <div className="todayStats">
         <div>
           <small>{tr('오늘 뜬 단수')}</small>
@@ -141,12 +188,12 @@ function Today({ b, edit, summary, card }: { b: Book; edit: Edit; summary: () =>
         </div>
         <div>
           <small>{tr('오늘 작업 시간')}</small>
-          <b>{clockTime(worked(work, now, start))}</b>
+          <b>{timeLabel(clockTime(today.ms), today.approximate)}</b>
         </div>
       </div>
       <div className="spread">
         <small>
-          {tr('누적')} {duration(worked(work, now))}
+          {tr('누적')} {timeLabel(duration(total.ms), total.approximate)}
         </small>
         <CardButton open={card} />
         <button className="link" onClick={summary}>
@@ -158,14 +205,12 @@ function Today({ b, edit, summary, card }: { b: Book; edit: Edit; summary: () =>
 }
 
 type View = 'list' | 'calendar' | 'photos' | 'write' | 'copy' | 'restore' | 'delete' | 'summary'
-type Props = {
-  b: Book
-  edit: Edit
+type Props = TimerProps & {
   close: () => void
   restored: () => void
   saveRecord: (change: (b: Book) => void, files: PhotoFiles) => Promise<void>
 }
-export function WorkLog({ b, edit, close, restored, saveRecord }: Props) {
+export function WorkLog({ b, edit, estimate, resumeAuto, close, restored, saveRecord }: Props) {
   const [view, setView] = useState<View>('list')
   const [recap, showRecap] = useState(false)
   const [card, setCard] = useState<{ at: number; project: ProjectDay }>()
@@ -408,6 +453,8 @@ export function WorkLog({ b, edit, close, restored, saveRecord }: Props) {
       </div>
       <Today
         b={b}
+        estimate={estimate}
+        resumeAuto={resumeAuto}
         edit={edit}
         card={() => {
           const at = Date.now(),
@@ -418,7 +465,7 @@ export function WorkLog({ b, edit, close, restored, saveRecord }: Props) {
               id: b.id,
               title: b.title,
               rows: rowsToday(entries, at),
-              ms: worked(b.workTime, at, start),
+              ...timeTotals(b.workTime, at, start),
               entries: entries.filter((e) => e.at >= start && e.at <= at),
             },
           })

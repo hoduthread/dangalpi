@@ -37,7 +37,7 @@ function ProjectRecord({ project, card }: { project: ProjectDay; card: () => voi
     <span>
       <b>{title}</b>
       <small>
-        {rowTotal(rows)} · {calendarTime(ms)}
+        {rowTotal(rows)} · {calendarTime(ms, project.approximate)}
       </small>
     </span>
   )
@@ -262,14 +262,14 @@ export function WorkCalendar({
               </div>
               <div>
                 <small>{tr('작업 시간')}</small>
-                <b>{calendarTime(data.ms)}</b>
+                <b>{calendarTime(data.ms, data.approximate)}</b>
               </div>
             </div>
             <div className="calGrid">
               {Array.from({ length: 7 }, (_, i) => (
                 <small key={i}>{weekday.format(new Date(2023, 0, 1 + i))}</small>
               ))}
-              {data.days.map(({ at, projects, rows, ms }, i) => {
+              {data.days.map(({ at, projects, rows, ms, approximate }, i) => {
                 const count = projects.length
                 const first = projects[0]
                 const label = [
@@ -277,7 +277,7 @@ export function WorkCalendar({
                   first?.title,
                   count > 1 ? tr('외 {0}개', count - 1) : '',
                   first && rowTotal(rows),
-                  first && calendarTime(ms),
+                  first && calendarTime(ms, approximate),
                 ]
                   .filter(Boolean)
                   .join(' · ')
@@ -341,7 +341,8 @@ export function WorkCalendar({
             {day.projects.length ? (
               <>
                 <p>
-                  {tr('작품 {0}개', day.projects.length)} · {rowTotal(day.rows)} · {calendarTime(day.ms)}
+                  {tr('작품 {0}개', day.projects.length)} · {rowTotal(day.rows)} ·{' '}
+                  {calendarTime(day.ms, day.approximate)}
                 </p>
                 {day.projects.map((project) => (
                   <ProjectRecord

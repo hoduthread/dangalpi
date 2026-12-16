@@ -186,7 +186,7 @@ export function RecordCard({ at, project, close }: { at: number; project: Projec
   const title = name.trim() || tr('뜨개 기록')
   const date = logDay(at),
     rows = rowTotal(project.rows),
-    time = calendarTime(project.ms)
+    time = calendarTime(project.ms, project.approximate)
   useEffect(() => {
     let active = true,
       url = ''

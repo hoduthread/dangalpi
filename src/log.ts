@@ -12,7 +12,7 @@ import {
   type Book,
   type Piece,
 } from './model'
-import { dailyRows, dayStart, duration, pauseTimer, rowsToday, worked } from './workTime'
+import { dailyRows, dayStart, duration, pauseTimer, rowsToday, timeLabel, timeTotals } from './workTime'
 import { photoId } from './photos'
 
 // Only progress is rewindable. Keep annotations, notes, and the pattern itself live.
@@ -120,7 +120,8 @@ export function todayText(b: Book, now = Date.now()) {
   ]
   const count = logCount(current)
   if (count) lines.push(tr('현재 코 수') + '  ' + count)
-  lines.push(tr('작업 시간') + '  ' + duration(worked(b.workTime, now, start)))
+  const today = timeTotals(b.workTime, now, start)
+  lines.push(tr('작업 시간') + '  ' + timeLabel(duration(today.ms), today.approximate))
   if (notes.length) lines.push('', ...notes.map((n) => n!))
   return lines.join('\n')
 }

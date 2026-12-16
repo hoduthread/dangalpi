@@ -50,7 +50,7 @@ import { CounterEditor } from './Counters'
 import { WorkLog, LogControls } from './WorkLog'
 import { photoIds, type PhotoFiles } from './photos'
 import { RegionPreview } from './RegionSummary'
-import { pauseTimer } from './workTime'
+import { pauseTimer, resumeEstimate, rowCompleted, type Estimate } from './workTime'
 import { clearChartOffsets, sectionChanged, track } from './log'
 import { partialRanges } from './repeats'
 import {
@@ -135,6 +135,12 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
     latest = useRef(b)
   const since = b.workTime?.since
   useLayoutEffect(() => watchTimer(b.id, since), [b.id, since])
+  const [estimate, setEstimate] = useState<Estimate>()
+  useEffect(() => {
+    const leave = () => setEstimate(undefined)
+    window.addEventListener('pagehide', leave)
+    return () => window.removeEventListener('pagehide', leave)
+  }, [])
   const [dialog, show] = useState<Dialog | undefined>(firstVisit ? { name: 'welcome' } : undefined),
     [tool, setTool] = useState<Tool>('pan')
   const [chartPreview, setChartPreview] = useState<Region>()
@@ -189,6 +195,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
       (latest.current.id !== book.id || latest.current.updated === book.updated),
     received: (before, after) => {
       if (latest.current.id === before.id && latest.current.updated === before.updated) {
+        setEstimate(undefined)
         replace(after)
         scroll((i) => i + 1)
         notice(tr('다른 기기의 기록을 이어서 열었어요.'))
@@ -270,8 +277,14 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
     set(next)
   }
   const edit: Edit = (change) => {
-    const copy = structuredClone(latest.current)
+    const before = latest.current
+    const copy = structuredClone(before)
     change(copy)
+    const entry = (copy.log?.length ?? 0) > (before.log?.length ?? 0) ? copy.log!.at(-1) : undefined
+    if (copy.workTime?.elapsed !== undefined || before.workTime?.elapsed !== undefined)
+      setEstimate(undefined)
+    else if (entry && /^\d+단 완료$/.test(entry.action)) setEstimate(rowCompleted(copy, estimate, entry.at))
+    else if (entry && ['되돌림', '단수 변경', '시점 복원'].includes(entry.action)) setEstimate(undefined)
     copy.updated = Date.now()
     replace(copy)
     const key = ++serial.current
@@ -289,6 +302,9 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
       .finally(() => {
         if (key === serial.current) pending(false)
       })
+  }
+  function resumeAuto() {
+    if (estimate) edit((book) => setEstimate(resumeEstimate(book, estimate)))
   }
   // Keep the editor and its draft intact if the combined photo/log transaction fails.
   async function saveRecord(change: (b: Book) => void, photos: PhotoFiles, kit?: KitItem[]) {
@@ -319,6 +335,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
     clearJournal()
     pending(false)
     fail('')
+    setEstimate(undefined)
     replace(updated)
     setTool('pan')
     close()
@@ -544,6 +561,8 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
         return (
           <WorkLog
             b={b}
+            estimate={estimate}
+            resumeAuto={resumeAuto}
             saveRecord={saveRecord}
             edit={edit}
             close={close}
@@ -1461,7 +1480,12 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             </p>
             <p>
               {tr(
-                '상단 ▶로 시작하거나 재개하고 Ⅱ로 잠시 멈추세요. 다른 앱을 보거나 화면을 잠가도 시간은 계속 쌓여요. 탭을 닫거나 다른 도안을 열면 일시정지돼요. 시간을 누르면 작업 로그에서 종료할 수 있어요.',
+                '첫 단을 완료하면 다음 단부터 시간을 추정해요. 처음에는 30분, 이후에는 도안별 최근 5단의 속도에 따라 15분~2시간 뒤에 멈춰요. 주황색 Ⅱ를 누르면 멈춘 시점까지 기록하고 이어서 재요. 그대로 다음 단을 완료하면 이번 간격은 제외돼요.',
+              )}
+            </p>
+            <p>
+              {tr(
+                '상단 ▶나 초록색 시계를 누르면 수동으로 시간을 재요. 다른 앱을 보거나 화면을 잠가도 계속 흐르고, Ⅱ를 누르거나 탭을 닫거나 다른 도안을 열면 일시정지돼요. 시간을 눌러 작업 로그에서 종료하면 다음 단부터 다시 자동으로 추정해요.',
               )}
             </p>
             <p>
@@ -1603,7 +1627,13 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
         <div className="headerActions">
           {!editing && (
             <div className="workShortcuts" inert={locked}>
-              <LogControls b={b} edit={edit} open={() => open({ name: 'log' })} />
+              <LogControls
+                b={b}
+                edit={edit}
+                estimate={estimate}
+                resumeAuto={resumeAuto}
+                open={() => open({ name: 'log' })}
+              />
               <button
                 className="toolsButton"
                 title={tr('뜨개 도구')}

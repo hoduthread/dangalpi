@@ -52,7 +52,7 @@ function periodLabel(first: number, end: number, p: Period) {
 export function summarize(books: CalendarBook[], at: number, p: Period, now: number) {
   const first = periodStart(at, p),
     end = periodStart(at, p, 1)
-  const { days, rows, ms, count } = calendarRange(books, first, end, now)
+  const { days, rows, ms, count, approximate } = calendarRange(books, first, end, now)
   const projects = new Set<string>()
   let streak = 0,
     run = 0,
@@ -94,7 +94,7 @@ export function summarize(books: CalendarBook[], at: number, p: Period, now: num
     peak,
     values: {
       rows: rowTotal(rows),
-      ms: calendarTime(ms),
+      ms: calendarTime(ms, approximate),
       projects: projects.size.toLocaleString(language()),
       count: tr('{0}일', count),
       streak: tr('{0}일', streak),

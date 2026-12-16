@@ -134,7 +134,7 @@ test('calendar follows a live timer across local midnight and agrees with the li
   await openWorkspace(p, '/')
   await button(p, '12단 완료').click()
   await button(p, '작업 로그').click()
-  await button(p, '시작').click()
+  await button(p, '수동 시작').click()
   await button(p, '달력').click()
   await expect(p.locator('.calStats b').nth(1)).toHaveText('1단')
   await p.clock.fastForward(65000)

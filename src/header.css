@@ -147,7 +147,8 @@
 .logControls .logButton {
   border-radius: 0 11px 11px 0;
 }
-.logControls[data-state='running'] {
+.logControls[data-state='running'],
+.logControls[data-state='estimating'] {
   background: var(--mint);
 }
 .logControls[data-state='running'] .timerToggle {
@@ -160,8 +161,24 @@
 .logControls[data-state='paused'] .timerToggle {
   color: var(--accent);
 }
-.logControls[data-state='running'] .timing {
+.logControls[data-state='running'] .timing,
+.logControls[data-state='estimating'] .timing {
   color: var(--green);
+}
+.logControls[data-state='expired'] :is(.timerToggle, .timing),
+.timerFace .timerPulse {
+  color: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .logControls[data-state='expired'] .timing b,
+  .timerFace .timerPulse {
+    animation: timerPulse 2.4s ease-in-out infinite;
+  }
+}
+@keyframes timerPulse {
+  50% {
+    opacity: 0.52;
+  }
 }
 .logControls .timing {
   font-variant-numeric: tabular-nums;
