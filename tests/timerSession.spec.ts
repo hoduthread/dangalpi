@@ -8,6 +8,24 @@ async function visit(p: Page, minutes: number) {
   await p.clock.setFixedTime(time(minutes))
   await openWorkspace(p, '/')
 }
+test('late visibility events cannot replace a manual timer reload checkpoint', async ({ page }) => {
+  await visit(page, 0)
+  await button(page, '타이머 시작').click()
+  await page.clock.setFixedTime(time(5))
+  await page.evaluate(() => window.dispatchEvent(new Event('pagehide')))
+  await page.clock.setFixedTime(time(6))
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  const checkpoint = () =>
+    page.evaluate(() => {
+      const key = Object.keys(localStorage).find((k) => k.endsWith(':timer:sample'))!
+      return JSON.parse(localStorage.getItem(key)!).at
+    })
+  expect(await checkpoint()).toBe(time(5).getTime())
+  await page.evaluate(() => window.dispatchEvent(new Event('pageshow')))
+  expect(await checkpoint()).toBe(time(6).getTime())
+  await page.reload()
+  await expect(button(page, '타이머 일시정지')).toBeVisible()
+})
 test('background time counts but eight hours after tab close do not enter the timer, calendar or log', async ({
   page,
   context,

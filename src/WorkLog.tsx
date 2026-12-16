@@ -37,6 +37,8 @@ import {
   dayStart,
   duration,
   elapsed,
+  finishEstimate,
+  pauseEstimate,
   pauseTimer,
   rowsToday,
   startManual,
@@ -59,45 +61,51 @@ type TimerProps = { b: Book; edit: Edit; estimate?: Estimate; resumeAuto: () => 
 
 function useClock({ b, edit, estimate, resumeAuto }: TimerProps) {
   const work = b.workTime
-  const running = work?.since !== undefined
-  const active = work?.elapsed !== undefined
-  const now = useNow(running || !!estimate)
+  const paused = work?.pausedEstimate
+  const manual = work?.elapsed !== undefined
+  const now = useNow(work?.since !== undefined || !!estimate)
   const gap = estimate ? Math.max(0, now - estimate.since) : 0
   const stopped = !!estimate && gap >= estimate.limit
-  const time = clockTime(estimate ? estimate.elapsed + Math.min(gap, estimate.limit) : elapsed(work, now))
-  const status = estimate
-    ? tr(stopped ? '자동 일시정지' : '시간 추정 중')
-    : tr(running ? '작업 중' : active ? '일시정지 중' : '작업 타이머')
-  const action = estimate
-    ? tr(stopped ? '추정 타이머 재개' : '수동 타이머 시작')
-    : tr(running ? '타이머 일시정지' : active ? '타이머 재개' : '타이머 시작')
-  const toggle = stopped
-    ? resumeAuto
-    : () => edit(running ? pauseTimer : (book) => startManual(book, estimate))
-  return { now, running, active, stopped, time, status, action, toggle }
+  const time = clockTime(
+    estimate ? estimate.elapsed + Math.min(gap, estimate.limit) : (paused?.elapsed ?? elapsed(work, now)),
+  )
+  const state = estimate
+    ? stopped
+      ? 'expired'
+      : 'estimating'
+    : work?.since !== undefined
+      ? 'running'
+      : manual || paused
+        ? 'paused'
+        : 'idle'
+  const running = state === 'estimating' || state === 'running'
+  const status = tr(
+    {
+      expired: '자동 일시정지',
+      estimating: '시간 추정 중',
+      running: '작업 중',
+      paused: '일시정지 중',
+      idle: '작업 타이머',
+    }[state],
+  )
+  const action =
+    stopped || paused
+      ? tr('추정 타이머 재개')
+      : tr(running ? '타이머 일시정지' : manual ? '타이머 재개' : '타이머 시작')
+  function toggle() {
+    if (stopped || paused) resumeAuto()
+    else if (estimate) edit((book) => pauseEstimate(book, estimate))
+    else edit(running ? pauseTimer : (book) => startManual(book))
+  }
+  return { now, state, manual, paused, running, stopped, time, status, action, toggle }
 }
 
 export function LogControls({ open, ...props }: TimerProps & { open: () => void }) {
-  const { running, active, stopped, time, status, action, toggle } = useClock(props)
-  const timing = active || !!props.estimate
-  const Toggle = running || stopped ? Pause : props.estimate ? Timer : Play
+  const { state, running, stopped, time, status, action, toggle } = useClock(props)
+  const timing = state !== 'idle'
+  const Toggle = running || stopped ? Pause : Play
   return (
-    <div
-      className="logControls"
-      data-state={
-        stopped
-          ? 'expired'
-          : props.estimate
-            ? 'estimating'
-            : running
-              ? 'running'
-              : active
-                ? 'paused'
-                : 'idle'
-      }
-      role="group"
-      aria-label={tr('작업 로그 및 타이머')}
-    >
+    <div className="logControls" data-state={state} role="group" aria-label={tr('작업 로그 및 타이머')}>
       <button
         className="timerToggle"
         type="button"
@@ -114,7 +122,7 @@ export function LogControls({ open, ...props }: TimerProps & { open: () => void 
           toggle()
         }}
       >
-        <Toggle fill={Toggle === Timer ? 'none' : 'currentColor'} aria-hidden="true" />
+        <Toggle fill="currentColor" aria-hidden="true" />
       </button>
       <button
         className={'logButton' + (timing ? ' timing' : '')}
@@ -134,7 +142,7 @@ export function LogControls({ open, ...props }: TimerProps & { open: () => void 
 function Today({ summary, card, ...props }: TimerProps & { summary: () => void; card: () => void }) {
   const { b, edit, estimate } = props
   const work = b.workTime
-  const { now, running, active, stopped, time, status, toggle } = useClock(props)
+  const { now, state, running, manual, paused, stopped, time, status, toggle } = useClock(props)
   const today = timeTotals(work, now, dayStart(now))
   const total = timeTotals(work, now)
   const count = logCount(position(b))
@@ -148,30 +156,48 @@ function Today({ summary, card, ...props }: TimerProps & { summary: () => void; 
         <div className="row">
           <button className="primary" onClick={toggle}>
             {running ? <Pause size={16} /> : <Play size={16} />}
-            {running
-              ? tr('일시정지')
-              : active || stopped
-                ? tr('재개')
-                : estimate
-                  ? tr('수동 시작')
-                  : tr('시작')}
+            {tr(running ? '일시정지' : state === 'idle' ? '시작' : '재개')}
           </button>
-          {active && (
-            <button className="timerStop" onClick={() => edit(finishTimer)}>
+          {estimate && !stopped && (
+            <button
+              className="timerStop"
+              title={tr('수동 타이머 시작')}
+              onClick={() => edit((book) => startManual(book, estimate))}
+            >
+              <Timer size={16} />
+              {tr('수동 시작')}
+            </button>
+          )}
+          {(manual || paused) && (
+            <button className="timerStop" onClick={() => edit(paused ? finishEstimate : finishTimer)}>
               <Square size={16} />
               {tr('종료')}
             </button>
           )}
         </div>
       </div>
+      {paused && (
+        <small className="estimateHint">
+          {tr(
+            '여기까지 기록했어요. 단을 완료하면 한 단 시간에서 이미 잰 만큼을 빼고 더한 뒤 자동으로 재개해요.',
+          )}
+        </small>
+      )}
       {estimate && (
         <small className="estimateHint">
           {stopped
-            ? tr('재개하면 멈춘 시점까지 기록해요. 바로 다음 단을 완료하면 이번 간격은 건너뛰어요.')
+            ? tr(
+                '재개를 누르면 멈춘 시점까지 기록해요. 바로 단을 완료하면 평소 한 단 시간으로 추정하고 다시 시작해요.',
+              )
             : tr(
                 '다음 단을 완료하면 작업 시간에 더해요. {0} 동안 단 완료가 없으면 자동으로 멈춰요.',
                 duration(estimate.limit),
               )}
+        </small>
+      )}
+      {!work?.pace?.length && work?.rowEstimates?.some((row) => row.ms === undefined) && (
+        <small className="estimateHint">
+          {tr('아직 이 도안의 한 단 시간을 몰라요. 한 단을 온전히 재면 앞서 놓친 시간도 추정해서 더해요.')}
         </small>
       )}
       <div className="todayStats">

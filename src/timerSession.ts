@@ -12,7 +12,11 @@ export function timerSession(namespace: string) {
     if (since === undefined) return
     const current = { id, since }
     active = current
+    let departedAt: number | undefined
     function mark() {
+      // A late visibilitychange must not overwrite the pagehide checkpoint
+      // after its matching reload handoff has already been saved.
+      if (departedAt !== undefined) return departedAt
       const at = Date.now()
       try {
         localStorage.setItem(key(id), JSON.stringify({ since, at }))
@@ -24,22 +28,29 @@ export function timerSession(namespace: string) {
     function leaving() {
       // pagehide also fires on reload. Only this tab can claim that handoff.
       const at = mark()
+      departedAt = at
       try {
         sessionStorage.setItem(reloadKey, JSON.stringify({ id, since, at }))
       } catch {
         /* A reload without session storage will simply pause. */
       }
     }
+    function returning() {
+      departedAt = undefined
+      mark()
+    }
     mark()
     const interval = window.setInterval(mark, 10000)
     // Hidden can mean YouTube, another tab or a locked phone. It is not a stop.
     document.addEventListener('visibilitychange', mark)
     window.addEventListener('pagehide', leaving)
+    window.addEventListener('pageshow', returning)
     return () => {
       if (active === current) active = undefined
       window.clearInterval(interval)
       document.removeEventListener('visibilitychange', mark)
       window.removeEventListener('pagehide', leaving)
+      window.removeEventListener('pageshow', returning)
     }
   }
 

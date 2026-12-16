@@ -1407,11 +1407,11 @@ export const messages: Record<string, readonly [string, string, string, string]>
     'Iniciar temporizador manual',
   ],
   '수동 시작': ['Start manually', '手動で開始', '手动开始', 'Inicio manual'],
-  '재개하면 멈춘 시점까지 기록해요. 바로 다음 단을 완료하면 이번 간격은 건너뛰어요.': [
-    'Resume to save the time up to the pause. Completing the next row without resuming skips this interval.',
-    '再開すると停止時点までの時間を記録します。再開せずに次の段を完了すると、この間の時間は記録されません。',
-    '继续计时会记录暂停前的时间。若直接完成下一行，将跳过这段时间。',
-    'Al reanudar se guarda el tiempo hasta la pausa. Si completas la vuelta siguiente sin reanudar, se omite este intervalo.',
+  '재개를 누르면 멈춘 시점까지 기록해요. 바로 단을 완료하면 평소 한 단 시간으로 추정하고 다시 시작해요.': [
+    'Resume to count time up to the pause. Finish a row instead to use your usual row time and restart the timer.',
+    '再開すると停止時点までの時間を記録します。そのまま段を完了すると、いつもの1段分の時間で推定して計測を再開します。',
+    '点击继续会记录暂停前的时间。直接完成一行则按平时每行用时估算，并重新计时。',
+    'Pulsa Reanudar para registrar el tiempo hasta la pausa. Si completas una vuelta directamente, se estima su duración habitual y se reanuda el reloj.',
   ],
   '다음 단을 완료하면 작업 시간에 더해요. {0} 동안 단 완료가 없으면 자동으로 멈춰요.': [
     'Time is added when you finish the next row. The timer pauses after {0} without a completed row.',
@@ -1421,19 +1421,38 @@ export const messages: Record<string, readonly [string, string, string, string]>
   ],
   '타이머 일시정지': ['Pause timer', 'タイマーを一時停止', '暂停计时', 'Pausar temporizador'],
   '타이머 재개': ['Resume timer', 'タイマーを再開', '继续计时', 'Reanudar temporizador'],
-  '첫 단을 완료하면 다음 단부터 시간을 추정해요. 처음에는 30분, 이후에는 도안별 최근 5단의 속도에 따라 15분~2시간 뒤에 멈춰요. 주황색 Ⅱ를 누르면 멈춘 시점까지 기록하고 이어서 재요. 그대로 다음 단을 완료하면 이번 간격은 제외돼요.':
+  '도안을 연 뒤 첫 단이나 자동 타이머가 멈춘 동안 뜬 단을 완료하면, 이 도안에서 최근에 뜬 최대 5단의 시간 중 중앙값으로 한 단을 추정해요. 이미 잰 시간은 빼고 더해요. 처음엔 30분, 이후엔 뜨는 속도에 따라 15분~2시간 뒤에 자동으로 멈춰요.':
     [
-      'Time estimates start after your first completed row. The timer pauses after 30 minutes at first, then after 15 minutes to 2 hours based on your last five rows in this project. Tap the orange Ⅱ to save time up to the pause and resume. Completing the next row without resuming skips this interval.',
-      '最初の段を完了すると時間の推定が始まります。最初は30分、その後は作品ごとに直近5段のペースに合わせて15分〜2時間で一時停止します。オレンジ色のⅡを押すと停止時点までを記録して再開します。そのまま次の段を完了すると今回の時間は記録されません。',
-      '完成第一行后开始估算时间。起初 30 分钟后会暂停，之后会根据该作品最近 5 行的速度调整为 15 分钟至 2 小时。点击橙色 Ⅱ 可保存暂停前的时间并继续。若直接完成下一行，将跳过这段时间。',
-      'El tiempo se estima desde la primera vuelta completada. La pausa automática empieza a los 30 minutos y luego se ajusta entre 15 minutos y 2 horas según las últimas 5 vueltas del proyecto. Pulsa Ⅱ en naranja para guardar el tiempo hasta la pausa y reanudar. Si completas la siguiente vuelta sin reanudar, se omite el intervalo.',
+      'For the first row after opening a project or a row finished while the automatic timer is paused, we use the median of up to five recent row times. Time already counted is deducted. The timer pauses after 30 minutes at first, then after 15 minutes to 2 hours depending on your pace.',
+      '作品を開いた後の最初の段と、自動タイマーの一時停止中に完了した段は、直近最大5段の所要時間の中央値で推定し、記録済みの時間を差し引きます。最初は30分、その後はペースに応じて15分〜2時間で自動停止します。',
+      '打开作品后的第一行，以及自动计时器暂停时完成的行，按该作品最近最多 5 行用时的中位数估算，并扣除已记录的时间。初始自动暂停时间为 30 分钟，之后根据速度调整为 15 分钟至 2 小时。',
+      'Para la primera vuelta al abrir el proyecto o al completar una vuelta con el reloj automático en pausa, se usa la mediana de hasta cinco vueltas recientes y se descuenta el tiempo ya registrado. La pausa automática se ajusta de 30 minutos al principio a entre 15 minutos y 2 horas según tu ritmo.',
     ],
-  '상단 ▶나 초록색 시계를 누르면 수동으로 시간을 재요. 다른 앱을 보거나 화면을 잠가도 계속 흐르고, Ⅱ를 누르거나 탭을 닫거나 다른 도안을 열면 일시정지돼요. 시간을 눌러 작업 로그에서 종료하면 다음 단부터 다시 자동으로 추정해요.':
+  '여기까지 기록했어요. 단을 완료하면 한 단 시간에서 이미 잰 만큼을 빼고 더한 뒤 자동으로 재개해요.': [
+    'Your time is saved. Finishing a row adds the rest of your usual row time and resumes the timer.',
+    'ここまで記録しました。段を完了すると、いつもの1段分から記録済みの時間を差し引いて加算し、自動で再開します。',
+    '已保存当前用时。完成一行后，会按平时每行用时补上未记录的部分，并自动继续计时。',
+    'Se guardó tu tiempo. Al completar una vuelta se añade lo que falta de su duración habitual y se reanuda el reloj.',
+  ],
+  '아직 이 도안의 한 단 시간을 몰라요. 한 단을 온전히 재면 앞서 놓친 시간도 추정해서 더해요.': [
+    'Once we time a full row in this project, we’ll use it to fill in missed row times.',
+    'この作品で1段分の時間を計測できたら、それまでに計測できなかった段の時間も推定して加算します。',
+    '测得该作品完整一行的用时后，会据此估算并补上之前未计时的行。',
+    'Cuando se mida una vuelta completa de este proyecto, se usará para estimar el tiempo de las vueltas sin medir.',
+  ],
+  '상단의 초록색 Ⅱ를 누르면 그때까지의 시간을 기록하고 멈춰요. ▶를 누르면 이어서 재요. 자동 추정 중에 수동 타이머를 새로 시작하려면 시간을 눌러 작업 로그에서 수동 시작을 선택하세요.':
     [
-      'Tap ▶ or the green clock to start the manual timer. It keeps running in other apps or with the screen locked. Tap Ⅱ, close the tab or switch projects to pause. Tap the time and end the session in the work log to restart estimates from the next completed row.',
-      '上部の▶または緑の時計で手動計測を始めます。他のアプリの使用中や画面ロック中も計測は続きます。Ⅱを押すか、タブを閉じるか、別の作品を開くと一時停止します。時間を押して作業ログで終了すると次の段の完了から再び自動推定します。',
-      '点击顶部的 ▶ 或绿色时钟可手动计时。切换应用或锁屏时仍会计时。点击 Ⅱ、关闭标签页或打开其他作品时会暂停。点击时间，在编织日志中结束计时，完成下一行后将重新自动估算。',
-      'Pulsa ▶ o el reloj verde para iniciar el temporizador manual. Sigue contando al cambiar de aplicación o bloquear la pantalla. Pulsa Ⅱ, cierra la pestaña o cambia de proyecto para pausarlo. Toca el tiempo y finaliza la sesión en el diario para volver a estimar desde la próxima vuelta completada.',
+      'Tap the green Ⅱ to save your time and pause. Tap ▶ to resume. To start a new manual timer while estimating, tap the time and choose Start manually in the work log.',
+      '上部の緑のⅡを押すと、その時点までを記録して一時停止します。▶で再開します。自動推定中に手動タイマーを新しく始めるには、時間を押して作業ログで「手動で開始」を選びます。',
+      '点击顶部绿色的 Ⅱ 保存已用时间并暂停。点击 ▶ 继续。自动估算期间如需重新手动计时，点击时间，在编织日志中选择“手动开始”。',
+      'Pulsa el Ⅱ verde para guardar el tiempo y pausar. Pulsa ▶ para reanudar. Para iniciar un temporizador manual nuevo durante la estimación, toca el tiempo y elige Inicio manual en el diario.',
+    ],
+  '수동 타이머는 다른 앱을 보거나 화면을 잠가도 계속 흐르고 탭을 닫거나 다른 도안을 열면 멈춰요. 작업 로그에서 종료하면 다음 단을 완료할 때부터 다시 자동으로 추정해요.':
+    [
+      'The manual timer keeps running in other apps or with the screen locked. Closing the tab or switching projects pauses it. End the session in the work log to restart estimates from your next completed row.',
+      '手動タイマーは他のアプリの使用中や画面ロック中も動きます。タブを閉じるか別の作品を開くと一時停止します。作業ログで終了すると次の段の完了から自動推定に戻ります。',
+      '手动计时器在切换应用或锁屏时仍会计时，关闭标签页或打开其他作品时会暂停。在编织日志中结束计时后，完成下一行时将恢复自动估算。',
+      'El temporizador manual sigue contando al cambiar de aplicación o bloquear la pantalla. Se pausa al cerrar la pestaña o cambiar de proyecto. Finaliza la sesión en el diario para volver a estimar desde la próxima vuelta completada.',
     ],
   '단수 변경과 되돌림은 자동으로 기록돼요. 글을 덧붙이거나 날짜별 기록을 복사할 수 있어요. 기록을 눌러 그때의 진행 상태로 돌아가도 필기와 메모는 유지됩니다.':
     [

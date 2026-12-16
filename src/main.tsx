@@ -281,7 +281,11 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
     const copy = structuredClone(before)
     change(copy)
     const entry = (copy.log?.length ?? 0) > (before.log?.length ?? 0) ? copy.log!.at(-1) : undefined
-    if (copy.workTime?.elapsed !== undefined || before.workTime?.elapsed !== undefined)
+    if (copy.workTime?.pausedEstimate && !(entry && /^\d+단 완료$/.test(entry.action))) {
+      if (entry && ['되돌림', '단수 변경', '시점 복원'].includes(entry.action))
+        copy.workTime.pausedEstimate.skipPace = true
+      setEstimate(undefined)
+    } else if (copy.workTime?.elapsed !== undefined || before.workTime?.elapsed !== undefined)
       setEstimate(undefined)
     else if (entry && /^\d+단 완료$/.test(entry.action)) setEstimate(rowCompleted(copy, estimate, entry.at))
     else if (entry && (entry.action === '되돌림' || entry.action === '단수 변경')) {
@@ -307,7 +311,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
       })
   }
   function resumeAuto() {
-    if (estimate) edit((book) => setEstimate(resumeEstimate(book, estimate)))
+    edit((book) => setEstimate(resumeEstimate(book, estimate)))
   }
   // Keep the editor and its draft intact if the combined photo/log transaction fails.
   async function saveRecord(change: (b: Book) => void, photos: PhotoFiles, kit?: KitItem[]) {
@@ -1483,7 +1487,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             </p>
             <p>
               {tr(
-                '첫 단을 완료하면 다음 단부터 시간을 추정해요. 처음에는 30분, 이후에는 도안별 최근 5단의 속도에 따라 15분~2시간 뒤에 멈춰요. 주황색 Ⅱ를 누르면 멈춘 시점까지 기록하고 이어서 재요. 그대로 다음 단을 완료하면 이번 간격은 제외돼요.',
+                '도안을 연 뒤 첫 단이나 자동 타이머가 멈춘 동안 뜬 단을 완료하면, 이 도안에서 최근에 뜬 최대 5단의 시간 중 중앙값으로 한 단을 추정해요. 이미 잰 시간은 빼고 더해요. 처음엔 30분, 이후엔 뜨는 속도에 따라 15분~2시간 뒤에 자동으로 멈춰요.',
               )}
             </p>
             <p>
@@ -1493,7 +1497,12 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             </p>
             <p>
               {tr(
-                '상단 ▶나 초록색 시계를 누르면 수동으로 시간을 재요. 다른 앱을 보거나 화면을 잠가도 계속 흐르고, Ⅱ를 누르거나 탭을 닫거나 다른 도안을 열면 일시정지돼요. 시간을 눌러 작업 로그에서 종료하면 다음 단부터 다시 자동으로 추정해요.',
+                '상단의 초록색 Ⅱ를 누르면 그때까지의 시간을 기록하고 멈춰요. ▶를 누르면 이어서 재요. 자동 추정 중에 수동 타이머를 새로 시작하려면 시간을 눌러 작업 로그에서 수동 시작을 선택하세요.',
+              )}
+            </p>
+            <p>
+              {tr(
+                '수동 타이머는 다른 앱을 보거나 화면을 잠가도 계속 흐르고 탭을 닫거나 다른 도안을 열면 멈춰요. 작업 로그에서 종료하면 다음 단을 완료할 때부터 다시 자동으로 추정해요.',
               )}
             </p>
             <p>

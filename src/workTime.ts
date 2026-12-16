@@ -2,10 +2,16 @@ import { tr } from './i18n.ts'
 import type { Book } from './model'
 import type { LogEntry } from './log'
 
+type PausedEstimate = { elapsed: number; partial: number; skipPace?: boolean; pendingFrom?: number }
+type RowEstimate = { at: number; partial: number; available?: number; ms?: number }
+
 export type WorkTime = {
   spans: [number, number][]
   estimated?: [number, number][]
   pace?: number[]
+  limitPace?: number[]
+  rowEstimates?: RowEstimate[]
+  pausedEstimate?: PausedEstimate
   since?: number
   elapsed?: number
 }
@@ -13,6 +19,9 @@ export type WorkTime = {
 export function validTime(work?: WorkTime) {
   if (work === undefined) return true
   const valid = (t: number) => Number.isSafeInteger(t) && t >= 0 && t <= 8640000000000000
+  const pace = (values?: number[]) =>
+    values === undefined ||
+    (Array.isArray(values) && values.length <= 5 && values.every((t) => valid(t) && t > 0))
   const spans = (list: [number, number][]) =>
     Array.isArray(list) &&
     list.every((s) => Array.isArray(s) && s.length === 2 && s.every(valid) && s[1] >= s[0])
@@ -20,27 +29,65 @@ export function validTime(work?: WorkTime) {
     !!work &&
     spans(work.spans) &&
     (work.estimated === undefined || spans(work.estimated)) &&
-    (work.pace === undefined ||
-      (Array.isArray(work.pace) && work.pace.length <= 5 && work.pace.every((t) => valid(t) && t > 0))) &&
+    pace(work.pace) &&
+    pace(work.limitPace) &&
+    (work.rowEstimates === undefined ||
+      (Array.isArray(work.rowEstimates) &&
+        work.rowEstimates.every(
+          (row) =>
+            row &&
+            valid(row.at) &&
+            valid(row.partial) &&
+            (row.available === undefined || valid(row.available)) &&
+            (row.ms === undefined || (valid(row.ms) && row.ms <= 120 * minute)),
+        ))) &&
+    (work.pausedEstimate === undefined ||
+      (!!work.pausedEstimate &&
+        work.elapsed === undefined &&
+        valid(work.pausedEstimate.elapsed) &&
+        valid(work.pausedEstimate.partial) &&
+        (work.pausedEstimate.pendingFrom === undefined || valid(work.pausedEstimate.pendingFrom)) &&
+        work.pausedEstimate.partial <= work.pausedEstimate.elapsed &&
+        (work.pausedEstimate.skipPace === undefined ||
+          typeof work.pausedEstimate.skipPace === 'boolean'))) &&
     (work.elapsed === undefined || valid(work.elapsed)) &&
     (work.since === undefined || (work.elapsed !== undefined && valid(work.since)))
   )
 }
 
-// The open interval belongs to this tab only. Only confirmed spans and the
-// project's recent row durations travel with the book.
-export type Estimate = {
-  since: number
-  elapsed: number
-  partial: number
-  limit: number
-  afterRewind?: boolean
-}
+// The open interval belongs to this tab only. An explicit pause stores
+// durations, never a running clock that could count time while closed.
+export type Estimate = PausedEstimate & { since: number; limit: number }
 const minute = 60000
+function median(values: number[]) {
+  const sorted = [...values].sort((a, b) => a - b)
+  return Math.round(
+    (sorted[Math.floor((sorted.length - 1) / 2)] + sorted[Math.floor(sorted.length / 2)]) / 2,
+  )
+}
 export function estimateLimit(pace: number[] = []) {
   if (pace.length < 5) return 30 * minute
-  const median = [...pace].sort((a, b) => a - b)[2]
-  return Math.max(15 * minute, Math.min(120 * minute, median * 3))
+  return Math.max(15 * minute, Math.min(120 * minute, median(pace) * 3))
+}
+
+// Assign inferred work to the completed row's date. It has no known start
+// time, so inventing a span could overlap real work or cross midnight.
+function fillRow(row: RowEstimate, typical: number) {
+  row.ms = Math.max(0, Math.min(typical - row.partial, row.available ?? Infinity))
+  return row.ms
+}
+
+function addMissingRow(work: WorkTime, now: number, partial: number) {
+  const last = Math.max(
+    work.spans.at(-1)?.[1] ?? -1,
+    work.estimated?.at(-1)?.[1] ?? -1,
+    work.rowEstimates?.at(-1)?.at ?? -1,
+  )
+  const row: RowEstimate = { at: now, partial }
+  if (last >= 0) row.available = Math.max(0, now - last)
+  if (work.pace?.length) fillRow(row, Math.min(120 * minute, median(work.pace)))
+  ;(work.rowEstimates ??= []).push(row)
+  return row.ms
 }
 
 function credit(b: Book, since: number, end: number) {
@@ -53,13 +100,36 @@ function credit(b: Book, since: number, end: number) {
   return end - since
 }
 
-// Confirm only the time visible on the stopped clock. Do not learn a partial
-// row as if it were a separate, unusually quick row.
-export function resumeEstimate(b: Book, timer: Estimate, now = Date.now()) {
-  const stop = timer.since + timer.limit
-  if (now < stop || b.workTime?.elapsed !== undefined) return timer
-  const ms = credit(b, timer.since, stop)
-  return { ...timer, since: now, elapsed: timer.elapsed + ms, partial: timer.partial + ms }
+// Commit just the visible part. Multiple pauses in one row still produce
+// a single pace sample, with the actual breaks excluded.
+export function pauseEstimate(b: Book, timer: Estimate, now = Date.now()) {
+  const work: WorkTime = (b.workTime ??= { spans: [] })
+  if (work.elapsed !== undefined || work.pausedEstimate) return
+  const ms = credit(b, timer.since, Math.min(now, timer.since + timer.limit))
+  work.pausedEstimate = {
+    elapsed: timer.elapsed + ms,
+    partial: timer.partial + ms,
+    skipPace: timer.skipPace,
+    pendingFrom: timer.pendingFrom,
+  }
+}
+
+export function resumeEstimate(
+  b: Book,
+  timer: Estimate | undefined,
+  now = Date.now(),
+): Estimate | undefined {
+  if (b.workTime?.elapsed !== undefined) return
+  if (timer && now >= timer.since + timer.limit) pauseEstimate(b, timer, now)
+  const work = b.workTime
+  if (!work?.pausedEstimate) return timer
+  const paused = work.pausedEstimate
+  delete work.pausedEstimate
+  return { ...paused, since: now, limit: estimateLimit(work.limitPace ?? work.pace) }
+}
+
+export function finishEstimate(b: Book) {
+  if (b.workTime) delete b.workTime.pausedEstimate
 }
 
 function creditInterval(b: Book, timer: Estimate, now: number) {
@@ -70,24 +140,55 @@ function creditInterval(b: Book, timer: Estimate, now: number) {
 // A rewind can happen before or after unravelling. Credit both sides as work,
 // but neither is a reliable measurement of a complete row.
 export function rowRewound(b: Book, timer: Estimate | undefined, now: number): Estimate | undefined {
-  if (!timer || b.workTime?.elapsed !== undefined) return
+  if (!timer || b.workTime?.elapsed !== undefined || b.workTime?.pausedEstimate) return
   const elapsed = creditInterval(b, timer, now)
-  return { since: now, elapsed, partial: 0, limit: timer.limit, afterRewind: true }
+  return {
+    since: now,
+    elapsed,
+    partial: 0,
+    limit: timer.limit,
+    skipPace: true,
+    pendingFrom: timer.pendingFrom,
+  }
 }
 
 export function rowCompleted(b: Book, timer: Estimate | undefined, now: number): Estimate | undefined {
   if (b.workTime?.elapsed !== undefined) return
-  if (timer && !timer.afterRewind && now === timer.since) return timer
-  const elapsed = timer ? creditInterval(b, timer, now) : 0
-  if (timer && !timer.afterRewind && now > timer.since) {
-    // Long rows still teach us the knitter's pace. Ignore overnight gaps.
-    const sample = now - timer.since + timer.partial
-    if (sample <= 120 * minute) {
-      const work: WorkTime = (b.workTime ??= { spans: [] })
-      work.pace = [...(work.pace ?? []), sample].slice(-5)
+  if (timer && !timer.skipPace && now === timer.since) return timer
+  const work: WorkTime = (b.workTime ??= { spans: [] })
+  const previous = timer ?? work.pausedEstimate
+  delete work.pausedEstimate
+  let elapsed = previous?.elapsed ?? 0
+  let pendingFrom = previous?.pendingFrom
+  const gap = timer ? now - timer.since : 0
+  const missing = !timer || gap >= timer.limit
+  if (missing && !previous?.skipPace) {
+    const added = addMissingRow(work, now, previous?.partial ?? 0)
+    if (added === undefined) pendingFrom ??= now
+    else elapsed += added
+  }
+  if (timer && gap > 0) {
+    if (!missing) elapsed = creditInterval(b, timer, now)
+    const sample = gap + timer.partial
+    if (!timer.skipPace && sample <= 120 * minute) {
+      // Keep the old adaptive cutoff for slow knitters. Unconfirmed long
+      // gaps and inferred values never enter the typical row duration.
+      if (missing || work.limitPace)
+        work.limitPace = [...(work.limitPace ?? work.pace ?? []), sample].slice(-5)
+      if (!missing) {
+        if (!work.pace?.length) {
+          for (const row of work.rowEstimates ?? []) {
+            if (row.ms !== undefined) continue
+            const added = fillRow(row, sample)
+            if (pendingFrom !== undefined && row.at >= pendingFrom) elapsed += added
+          }
+          pendingFrom = undefined
+        }
+        work.pace = [...(work.pace ?? []), sample].slice(-5)
+      }
     }
   }
-  return { since: now, elapsed, partial: 0, limit: estimateLimit(b.workTime?.pace) }
+  return { since: now, elapsed, partial: 0, limit: estimateLimit(work.limitPace ?? work.pace), pendingFrom }
 }
 
 export function startManual(b: Book, timer?: Estimate, now = Date.now()) {
@@ -98,6 +199,7 @@ export function startManual(b: Book, timer?: Estimate, now = Date.now()) {
 
 export function startTimer(b: Book, now = Date.now()) {
   const work: WorkTime = (b.workTime ??= { spans: [] })
+  delete work.pausedEstimate
   work.since ??= now
   work.elapsed ??= 0
 }
@@ -122,11 +224,16 @@ export function dayStart(now: number) {
   return date.getTime()
 }
 
-export function timeTotals(work: WorkTime | undefined, now: number, start = 0) {
+export function timeTotals(work: WorkTime | undefined, now: number, start = 0, until = Infinity) {
   const overlap = (a: number, b: number) => Math.max(0, Math.min(now, b) - Math.max(start, a))
   const sum = (spans?: [number, number][]) =>
     spans?.reduce((total, [a, b]) => total + overlap(a, b), 0) ?? 0
-  const auto = sum(work?.estimated)
+  const inferred =
+    work?.rowEstimates?.reduce(
+      (total, row) => (row.at >= start && row.at <= now && row.at < until ? total + (row.ms ?? 0) : total),
+      0,
+    ) ?? 0
+  const auto = sum(work?.estimated) + inferred
   return { ms: auto + sum(work?.spans) + overlap(work?.since ?? now, now), approximate: auto > 0 }
 }
 export function worked(work: WorkTime | undefined, now: number, start = 0) {

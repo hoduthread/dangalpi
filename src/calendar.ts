@@ -47,7 +47,7 @@ export function calendarRange(books: CalendarBook[], first: number, end: number,
     for (const [i, day] of days.entries()) {
       if (day.at > now) break
       const until = days[i + 1]?.at ?? end
-      const { ms, approximate } = timeTotals(book.workTime, Math.min(until, now), day.at)
+      const { ms, approximate } = timeTotals(book.workTime, Math.min(until, now), day.at, until)
       const entries = logs[i]
       if (!entries.length && !ms) continue
       const rows = rowsToday(entries, Math.min(until - 1, now))

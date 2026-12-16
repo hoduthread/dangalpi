@@ -21,6 +21,10 @@
 .today .row {
   gap: 6px;
 }
+.today > .spread:first-child,
+.today > .spread:first-child .row {
+  flex-wrap: wrap;
+}
 .today .primary,
 .timerStop {
   font-size: 14px;

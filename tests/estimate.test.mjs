@@ -4,6 +4,8 @@ import {
   estimateLimit,
   rowCompleted,
   rowRewound,
+  pauseEstimate,
+  finishEstimate,
   resumeEstimate,
   startManual,
   pauseTimer,
@@ -17,6 +19,72 @@ import { summarize } from '../src/recapData.ts'
 const m = 60000
 const limit = (...minutes) => estimateLimit(minutes.map((t) => t * m)) / m
 
+test('first row and timeout use only the median of timed rows, without adding the idle gap', () => {
+  const pace = [7, 5, 9, 8, 20].map((n) => n * m)
+  const book = { workTime: { spans: [], pace: [...pace] } }
+  let timer = rowCompleted(book, undefined, 50 * m)
+  assert.equal(timer.elapsed, 8 * m)
+  timer = rowCompleted(book, timer, 160 * m)
+  assert.equal(timer.elapsed, 16 * m)
+  assert.equal(worked(book.workTime, 160 * m), 16 * m)
+  assert.deepEqual(book.workTime.pace, pace)
+  pauseEstimate(book, timer, 163 * m)
+  timer = rowCompleted(book, undefined, 300 * m)
+  assert.equal(timer.elapsed, 24 * m)
+  assert.equal(worked(book.workTime, 300 * m), 24 * m)
+  assert.deepEqual(book.workTime.pace, pace)
+  assert.equal(book.workTime.pausedEstimate, undefined)
+  timer = rowCompleted(book, timer, 307 * m)
+  assert.equal(timer.elapsed, 31 * m)
+  assert.deepEqual(book.workTime.pace, [...pace.slice(1), 7 * m])
+})
+
+test('deferred estimates survive reload and belong to the completion date, including midnight', () => {
+  const at = new Date(2026, 11, 14).getTime()
+  let book = { id: 'A', title: 'A' }
+  rowCompleted(book, undefined, at - 45 * m)
+  assert.equal(worked(book.workTime, at), 0)
+  book = JSON.parse(JSON.stringify(book))
+  let timer = rowCompleted(book, undefined, at)
+  timer = rowCompleted(book, timer, at + 5 * m)
+  assert.equal(timer.elapsed, 10 * m)
+  assert.deepEqual(book.workTime.pace, [5 * m])
+  assert.equal(worked(book.workTime, at + 5 * m), 15 * m)
+  const days = calendarMonth([book], at, at + 5 * m).days
+  assert.equal(days[12].ms, 5 * m)
+  assert.equal(days[13].ms, 10 * m)
+  rowCompleted(book, timer, at + 15 * m)
+  assert.equal(worked(book.workTime, at + 15 * m), 25 * m)
+  assert.equal(validTime(book.workTime), true)
+  assert.equal(validTime({ spans: [], rowEstimates: [{ at, partial: 0, ms: -1 }] }), false)
+})
+
+test('explicit pauses checkpoint the visible clock once and combine active parts of one row', () => {
+  let book = {}
+  let timer = rowCompleted(book, undefined, 0)
+  timer = rowCompleted(book, timer, 5 * m)
+  pauseEstimate(book, timer, 7 * m)
+  pauseEstimate(book, timer, 8 * m)
+  book = JSON.parse(JSON.stringify(book))
+  assert.equal(validTime(book.workTime), true)
+  assert.equal(book.workTime.pausedEstimate.elapsed, 12 * m)
+  assert.equal(worked(book.workTime, 50 * m), 12 * m)
+  timer = resumeEstimate(book, undefined, 50 * m)
+  assert.equal(timer.elapsed, 12 * m)
+  pauseEstimate(book, timer, 54 * m)
+  timer = resumeEstimate(book, undefined, 85 * m)
+  timer = rowCompleted(book, timer, 86 * m)
+  assert.deepEqual(book.workTime.pace, [5 * m, 7 * m])
+  assert.equal(timer.elapsed, 17 * m)
+  assert.equal(worked(book.workTime, 86 * m), 17 * m)
+  pauseEstimate(book, timer, 87 * m)
+  finishEstimate(book)
+  assert.equal(book.workTime.pausedEstimate, undefined)
+  assert.equal(worked(book.workTime, 90 * m), 18 * m)
+  assert.equal(validTime({ spans: [], pausedEstimate: { elapsed: 1, partial: 2 } }), false)
+  assert.equal(validTime({ spans: [], elapsed: 1, pausedEstimate: { elapsed: 1, partial: 0 } }), false)
+})
+
 test('time around repeated rewinds counts once without changing pace until the next full interval', () => {
   const pace = [5, 6, 7, 8, 9].map((n) => n * m)
   const book = { workTime: { spans: [], pace: [...pace] } }
@@ -24,7 +92,7 @@ test('time around repeated rewinds counts once without changing pace until the n
   timer = rowRewound(book, timer, 4 * m)
   timer = rowRewound(book, timer, 6 * m)
   timer = rowRewound(book, timer, 6 * m)
-  assert.equal(worked(book.workTime, 6 * m), 6 * m)
+  assert.equal(worked(book.workTime, 6 * m), 13 * m)
   timer = rowCompleted(book, timer, 24 * m)
   assert.deepEqual(book.workTime.estimated, [[0, 24 * m]])
   assert.deepEqual(book.workTime.pace, pace)
@@ -32,7 +100,7 @@ test('time around repeated rewinds counts once without changing pace until the n
   timer = rowCompleted(book, timer, 34 * m)
   assert.deepEqual(book.workTime.pace, [...pace.slice(1), 10 * m])
   assert.equal(timer.limit, 24 * m)
-  assert.equal(timer.elapsed, 34 * m)
+  assert.equal(timer.elapsed, 41 * m)
 })
 
 test('rewinding respects automatic timeouts, resume and manual pauses', () => {
@@ -67,7 +135,8 @@ test('per-project median of the previous five intervals sets the next cutoff, no
   assert.equal(worked(book.workTime, 155 * m), 0)
   assert.equal(timer.limit, 93 * m)
   timer = rowCompleted(book, timer, 186 * m)
-  assert.equal(worked(book.workTime, 186 * m), 31 * m)
+  assert.equal(worked(book.workTime, 186 * m), 7 * 31 * m)
+  assert.deepEqual(book.workTime.pace, [31 * m])
   assert.equal(rowCompleted({}, undefined, 186 * m).limit, 30 * m)
   for (let i = 1; i <= 5; i++) timer = rowCompleted(book, timer, (186 + i) * m)
   assert.equal(timer.limit, 15 * m)
@@ -82,18 +151,18 @@ test('resume credits exactly the frozen part. The next row is one sample, never 
   const book = {}
   let timer = rowCompleted(book, undefined, 0)
   timer = resumeEstimate(book, timer, 29 * m)
-  assert.equal(book.workTime, undefined)
+  assert.equal(worked(book.workTime, 29 * m), 0)
   timer = resumeEstimate(book, timer, 44 * m)
   timer = resumeEstimate(book, timer, 44 * m)
   assert.equal(worked(book.workTime, 44 * m), 30 * m)
   timer = rowCompleted(book, timer, 47 * m)
   assert.deepEqual(book.workTime.pace, [33 * m])
-  assert.equal(timer.elapsed, 33 * m)
+  assert.equal(timer.elapsed, 66 * m)
   timer = rowCompleted(book, timer, 77 * m)
-  assert.equal(timer.elapsed, 0)
+  assert.equal(timer.elapsed, 96 * m)
   timer = rowCompleted(book, timer, 800 * m)
-  assert.deepEqual(book.workTime.pace, [33 * m, 30 * m])
-  assert.equal(worked(book.workTime, 800 * m), 33 * m)
+  assert.deepEqual(book.workTime.pace, [33 * m])
+  assert.equal(worked(book.workTime, 800 * m), 129 * m)
 })
 
 test('manual takeover, midnight and approximate calendar totals stay consistent', () => {
