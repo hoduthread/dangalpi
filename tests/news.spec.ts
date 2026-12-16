@@ -13,6 +13,7 @@ test('one header button shows new notes once, then opens feedback with drafts in
   await expect(button).toHaveCount(1)
   await expect(dot).toBeVisible()
   await button.click()
+  await expect(page.locator('.releaseNotes li').first()).toContainText('뜨개 결산')
   await expect(page.locator('.releaseNotes')).toContainText('의견 반영')
   await expect(dot).toHaveCount(0)
   if (!feedback) {

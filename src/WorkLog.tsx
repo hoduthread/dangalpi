@@ -2,6 +2,7 @@ import { tr, logLabel } from './i18n.ts'
 import { useState } from 'react'
 import {
   CalendarDays,
+  ChartColumn,
   Images,
   List,
   Check,
@@ -151,6 +152,7 @@ type Props = {
 }
 export function WorkLog({ b, edit, close, restored, saveRecord }: Props) {
   const [view, setView] = useState<View>('list')
+  const [recap, showRecap] = useState(false)
   const [card, setCard] = useState<{ at: number; project: ProjectDay }>()
   const [date, setDate] = useState('')
   const [mine, setMine] = useState(false)
@@ -179,9 +181,14 @@ export function WorkLog({ b, edit, close, restored, saveRecord }: Props) {
         <Images size={16} />
         {tr('사진')}
       </button>
+      <button className="openRecap" onClick={() => showRecap(true)} aria-haspopup="dialog">
+        <ChartColumn size={16} />
+        {tr('뜨개 결산')}
+      </button>
     </div>
   )
-  if (view === 'calendar') return <WorkCalendar b={b} tabs={tabs} close={close} />
+  if (view === 'calendar' || recap)
+    return <WorkCalendar b={b} tabs={tabs} close={close} recap={recap} back={() => showRecap(false)} />
   if (view === 'photos')
     return (
       <Modal title={tr('작업 로그')} actions={tabs} close={close} wide>

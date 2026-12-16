@@ -1496,6 +1496,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
           dialog?.name === 'pdfSetup' ||
           dialog?.name === 'photoSetup' ||
           dialog?.name === 'scan' ||
+          (dialog?.name === 'log' && e.currentTarget.querySelector('dialog[open] .recap')) ||
           dialog?.name === 'update' ||
           dialog?.name === 'tour'
         )

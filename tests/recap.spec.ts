@@ -1,0 +1,198 @@
+import { readFileSync } from 'node:fs'
+import { test, expect } from '@playwright/test'
+import { openWorkspace } from './openWorkspace'
+test.use({ serviceWorkers: 'block' })
+
+test('choose a period and edit a transient photo without importing it or changing the log', async ({
+  page: p,
+}) => {
+  const requests: string[] = []
+  await p.route('**/*', (r) => {
+    const req = r.request()
+    if (req.method() !== 'GET') requests.push(req.url())
+    return req.url().startsWith('http://127.0.0.1:') ? r.continue() : r.abort()
+  })
+  const btn = (name: string) => p.getByRole('button', { name, exact: true })
+  const click = (name: string) => btn(name).click()
+  await openWorkspace(p, '/')
+  await click('12단 완료')
+  await click('작업 로그')
+  await click('뜨개 결산')
+  const canvas = p.locator('.recap canvas')
+  const save = btn('이미지 저장')
+  const file = p.locator('.recap input[type=file]')
+  const image = async () => {
+    await expect(save).toBeEnabled()
+    return canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL().split(',')[1])
+  }
+  const stored = () =>
+    p.evaluate(async () => {
+      const db = await new Promise<IDBDatabase>((resolve) => {
+        const op = indexedDB.open('knit:' + location.pathname)
+        op.onsuccess = () => resolve(op.result)
+      })
+      const tx = db.transaction(['books', 'files'])
+      const books = tx.objectStore('books').getAll(),
+        files = tx.objectStore('files').getAllKeys()
+      await new Promise<void>((resolve) => (tx.oncomplete = () => resolve()))
+      db.close()
+      return JSON.stringify([books.result, files.result])
+    })
+  await expect(canvas).toHaveAccessibleName(/월간 뜨개 결산.*1단/)
+  await expect(canvas).not.toHaveAccessibleName(/모스 스웨터/)
+  const start = await stored()
+  await click('이전 기간')
+  await expect(canvas).toHaveAccessibleName(/0단/)
+  await click('오늘')
+  await click('연간')
+  await click('뜬 단수')
+  await expect(canvas).not.toHaveAccessibleName(/뜬 단수/)
+  await expect(btn('단수 그래프')).toHaveCount(0)
+  await click('뜬 단수')
+  await click('최장 연속 기록')
+  await expect(canvas).toHaveAccessibleName(/최장 연속 기록 1일/)
+  await click('일간')
+  await expect(btn('최장 연속 기록')).toHaveCount(0)
+  await click('주간')
+  await expect(canvas).toHaveAccessibleName(/주간 뜨개 결산.*1단/)
+  await p.getByLabel('카드 제목').fill('작은 손뜨개')
+  await file.setInputFiles({ name: 'bad.png', mimeType: 'image/png', buffer: Buffer.from('bad') })
+  await expect(p.locator('.recap [role=alert]')).toBeVisible()
+  const chooser = p.waitForEvent('filechooser')
+  await click('배경형')
+  await (await chooser).setFiles('public/icon-512.png')
+  await expect(btn('배경형')).toHaveAttribute('aria-pressed', 'true')
+  const original = await image()
+  await p.locator('.recapPhoto input').first().press('End')
+  const zoom = await image()
+  expect(zoom !== original).toBe(true)
+  const rect = (await canvas.boundingBox())!
+  await p.mouse.move(rect.x + 50, rect.y + 40)
+  await p.mouse.down()
+  await p.mouse.move(rect.x + 114, rect.y + 130)
+  await p.mouse.up()
+  const shifted = await image()
+  expect(shifted !== zoom).toBe(true)
+  await p.locator('.recapPhoto input').last().press('End')
+  const shaded = await image()
+  expect(shaded !== shifted).toBe(true)
+  await click('사진 위치 초기화')
+  expect((await image()) === original).toBe(true)
+  for (const name of ['포토형', '미니멀형', '폴라로이드형']) {
+    await click(name)
+    await expect(btn(name)).toHaveAttribute('aria-pressed', 'true')
+    await expect(save).toBeEnabled()
+  }
+  const png = await image()
+  const download = p.waitForEvent('download')
+  await save.click()
+  const bytes = readFileSync(await (await download).path())
+  expect(bytes.equals(Buffer.from(png, 'base64'))).toBe(true)
+  expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([1080, 1350])
+  await click('닫기')
+  await expect(p.locator('.today')).toBeVisible()
+  expect(await stored()).toBe(start)
+  await click('뜨개 결산')
+  await expect(btn('사진 제거')).toHaveCount(0)
+  await expect(canvas).not.toHaveAccessibleName(/작은 손뜨개/)
+  expect(requests).toEqual([])
+})
+
+test('card fonts render in the PNG without changing the app font or the artwork on reopen', async ({
+  page: p,
+}) => {
+  await openWorkspace(p, '/')
+  const click = (name: string) => p.getByRole('button', { name, exact: true }).click()
+  const app = p.locator('#root > .app')
+  const original = await app.getAttribute('data-font')
+  await click('작업 로그')
+  await click('뜨개 결산')
+  const fonts = p.getByLabel('카드 글꼴')
+  await expect(fonts.locator('optgroup option')).toHaveCount(18)
+  const canvas = p.locator('.recap canvas')
+  const preview = async () => {
+    await expect(p.locator('.recap .primary')).toBeEnabled()
+    return canvas.evaluate((el: HTMLCanvasElement) => {
+      const region = (top: number, h: number) => {
+        const part = document.createElement('canvas')
+        part.width = 1080
+        part.height = h
+        part.getContext('2d')!.drawImage(el, 0, -top)
+        return part.toDataURL()
+      }
+      return { title: region(160, 136), content: region(300, 910) }
+    })
+  }
+  const base = await preview()
+  await fonts.selectOption('katuri')
+  const custom = await preview()
+  expect(custom.title !== base.title && custom.content !== base.content).toBe(true)
+  await p.getByLabel('제목에만 적용').check()
+  const title = await preview()
+  expect(title.title === custom.title && title.content === base.content).toBe(true)
+  await fonts.selectOption('oksooni')
+  const hand = await preview()
+  expect(hand.title !== custom.title && hand.content === base.content).toBe(true)
+  const file = p.waitForEvent('download')
+  await click('이미지 저장')
+  const bytes = readFileSync(await (await file).path())
+  expect(
+    bytes.equals(
+      Buffer.from(await canvas.evaluate((el: HTMLCanvasElement) => el.toDataURL().split(',')[1]), 'base64'),
+    ),
+  ).toBe(true)
+  await fonts.selectOption('')
+  expect((await preview()).title === base.title).toBe(true)
+  await fonts.selectOption('kedu')
+  await click('닫기')
+  expect(await app.getAttribute('data-font')).toBe(original)
+  await click('뜨개 결산')
+  await expect(fonts).toHaveValue('')
+})
+
+test('work log and recap controls stay reachable with localized text and narrow screens', async ({
+  page: p,
+}) => {
+  await openWorkspace(p, '/')
+  for (const lang of ['ko', 'en', 'ja', 'zh-Hans', 'es']) {
+    await p.evaluate((lang) => localStorage.setItem('dangalpi.language', lang), lang)
+    await p.setViewportSize({ width: 320, height: 664 })
+    await p.reload()
+    await p.locator('header .logButton').click()
+    const open = p.locator('.logTabs .openRecap')
+    await expect(open).toBeVisible()
+    await open.click()
+    await p.locator('.recap input[type=file]').setInputFiles('public/icon-192.png')
+    await p.locator('.recapStyles button').nth(2).click()
+    await expect(p.locator('.recapPhoto input')).toHaveCount(2)
+    await p.locator('#recapFont').selectOption('oksooni')
+    if (lang !== 'ko') {
+      // Saved project titles keep the language they were created in.
+      const ui = await p.locator('.recap').evaluate((el) => {
+        const copy = el.cloneNode(true) as HTMLElement
+        copy.querySelectorAll('option:not([value=""])').forEach((option) => option.remove())
+        return copy.textContent
+      })
+      expect(ui).not.toMatch(/[가-힣]/)
+      await expect(p.locator('.recap canvas')).not.toHaveAccessibleName(/[가-힣]/)
+    }
+    for (const [width, height] of [
+      [320, 568],
+      [360, 680],
+      [412, 835],
+      [740, 420],
+      [768, 710],
+      [1280, 760],
+    ]) {
+      await p.setViewportSize({ width, height })
+      await p.locator('.recapMetrics button').last().click()
+      await expect(p.locator('.recap button.primary')).toBeEnabled()
+      expect(
+        await p
+          .locator('dialog[open],.recap,.recapOptions,.recapPreview')
+          .evaluateAll((els) => els.map((el) => el.scrollWidth - el.clientWidth)),
+        lang + ' ' + width,
+      ).toEqual([0, 0, 0, 0])
+    }
+  }
+})

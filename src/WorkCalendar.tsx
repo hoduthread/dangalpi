@@ -25,6 +25,7 @@ import { library, readCalendarExclusions, saveCalendarExclusions } from './stora
 import { Icon, Modal } from './ui'
 import { LogCopy } from './LogCopy'
 import { CardButton, RecordCard } from './RecordCard'
+import { Recap } from './Recap'
 import { Photo, PhotoStrip } from './WorkPhotos'
 import { useNow } from './useNow'
 import './calendar.css'
@@ -85,7 +86,19 @@ function named(book: CalendarBook) {
   return book.folder ? book.folder + ' / ' + book.title : book.title
 }
 
-export function WorkCalendar({ b, tabs, close }: { b: CalendarBook; tabs: ReactNode; close: () => void }) {
+export function WorkCalendar({
+  b,
+  tabs,
+  close,
+  recap,
+  back,
+}: {
+  b: CalendarBook
+  tabs: ReactNode
+  close: () => void
+  recap: boolean
+  back: () => void
+}) {
   const [others, setOthers] = useState<CalendarBook[]>()
   const [failed, setFailed] = useState(false)
   const [retry, reload] = useState(0)
@@ -115,7 +128,7 @@ export function WorkCalendar({ b, tabs, close }: { b: CalendarBook; tabs: ReactN
     () => books.filter((book) => (scope ? book.id === scope : !excluded.includes(book.id))),
     [books, scope, excluded],
   )
-  const running = visible.some((book) => book.workTime?.since !== undefined)
+  const running = !recap && visible.some((book) => book.workTime?.since !== undefined)
   const now = useNow(running),
     today = dayStart(now)
   const selected = date ?? today
@@ -142,6 +155,8 @@ export function WorkCalendar({ b, tabs, close }: { b: CalendarBook; tabs: ReactN
     select(next === monthStart(today) ? undefined : next)
   }
 
+  if (recap && others)
+    return <Recap books={books} excluded={excluded} initialScope={scope} at={selected} close={back} />
   if (card) return <RecordCard {...card} close={() => setCard(undefined)} />
   if (draft !== undefined)
     return (
@@ -153,7 +168,7 @@ export function WorkCalendar({ b, tabs, close }: { b: CalendarBook; tabs: ReactN
       />
     )
   return (
-    <Modal title={tr('작업 로그')} actions={tabs} close={close} wide>
+    <Modal title={tr('작업 로그')} actions={recap ? null : tabs} close={recap ? back : close} wide>
       {failed ? (
         <div role="alert" className="spread">
           {tr('작업 기록을 불러오지 못했어요.')}

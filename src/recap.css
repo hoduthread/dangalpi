@@ -1,0 +1,377 @@
+.logTabs .openRecap {
+  color: var(--green);
+  font-weight: 700;
+}
+dialog.wide:has(.recap) {
+  width: min(896px, calc(100% - 24px));
+  overflow: hidden;
+  max-height: 94dvh;
+}
+.modal:has(> .recap) {
+  padding: 18px 22px 22px;
+  gap: 12px;
+  max-height: 94dvh;
+}
+.recap {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+}
+.recapPreview {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 18px;
+  background: var(--tint);
+  padding: 19px;
+  border-radius: 17px;
+  min-height: 0;
+  min-width: 0;
+}
+.recapPreview canvas {
+  width: min(100%, max(94px, calc((94dvh - 200px) * 0.8)));
+  height: auto;
+  display: block;
+  aspect-ratio: 4/5;
+  box-shadow:
+    0 4px 16px #4e36201c,
+    0 0 0 1px #41290d08;
+  border-radius: 6px;
+}
+.recapPreview canvas.draggable {
+  cursor: grab;
+  touch-action: none;
+}
+.recapPreview canvas.draggable:active {
+  cursor: grabbing;
+}
+.recapPreview canvas:focus-visible {
+  outline: 3px solid #ec9e83;
+}
+.recapPreview .cardButtons {
+  width: 100%;
+}
+.recapPreview .cardButtons button {
+  font-size: 14px;
+  min-width: 0;
+  padding: 9px 12px;
+}
+.recapOptions {
+  padding: 3px 4px 4px;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  min-width: 0;
+  gap: 10px;
+}
+.recapOptions > * {
+  flex: none;
+  min-width: 0;
+}
+.recapOptions small {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.recapOptions select {
+  width: 100%;
+  text-overflow: ellipsis;
+}
+.recapDate {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.recapDate label {
+  position: relative;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  text-align: center;
+  border-radius: 9px;
+}
+.recapDate label:focus-within,
+.recapDate label:hover {
+  background: var(--tint);
+}
+.recapDate label input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  height: 100%;
+  cursor: pointer;
+}
+.recapDate .link {
+  padding-inline: 6px;
+}
+.recapSection {
+  border-top: 1px solid var(--edge);
+  padding-top: 15px;
+  margin-top: 5px;
+  font-size: 14px;
+  display: grid;
+  gap: 10px;
+}
+.recapSection > label {
+  margin-bottom: 4px;
+}
+.recapFont {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  margin-bottom: 4px;
+}
+.recapFont .spread {
+  min-height: 28px;
+  flex-wrap: wrap;
+  gap: 3px 10px;
+}
+.recapFont .spread label {
+  flex: 0 0 auto;
+}
+.recapFont .recapTitleOnly {
+  flex-direction: row;
+  align-items: center;
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--green);
+  min-height: 28px;
+}
+.recapTitleOnly input[type='checkbox'] {
+  min-height: 0;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--green);
+}
+.recapStyles {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+.recapStyles button {
+  min-width: 0;
+  padding: 8px 2px;
+  flex-direction: column;
+  border: 1px solid var(--edge);
+  border-radius: 11px;
+  font-size: 12px;
+  color: #61635c;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.recapStyles button svg {
+  width: 21px;
+  height: 21px;
+}
+.recapStyles button span {
+  max-width: 100%;
+  text-wrap: balance;
+}
+.recapStyles .printShort {
+  display: none;
+}
+.recapStyles button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--pale);
+  color: #af3c21;
+  font-weight: 700;
+}
+.recapTools,
+.recapColors {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.recapColors {
+  margin-right: auto;
+  padding-left: 3px;
+}
+.recapColors button {
+  color: #fff;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px white;
+}
+.recapColors button[aria-pressed='true'] {
+  outline: 1px solid #888;
+  outline-offset: 2px;
+}
+.recapColors button:focus-visible {
+  outline: 3px solid #d66a4d75;
+}
+.recapTools .link {
+  min-height: 36px;
+}
+.recapPhoto {
+  background: var(--tint);
+  border-radius: 12px;
+  padding: 5px 12px;
+}
+.recapPhoto label {
+  flex-direction: row;
+  align-items: center;
+  font-size: 13px;
+}
+.recapPhoto label span {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  width: 44px;
+  text-align: right;
+}
+.recapPhoto label input[type='range'] {
+  flex: 1;
+  min-height: 32px;
+  padding: 0;
+  accent-color: var(--green);
+}
+.recapMetrics {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.recapMetrics button {
+  border-radius: 18px;
+  min-height: 35px;
+  padding: 6px 12px;
+  font-size: 13px;
+  border: 1px solid var(--edge);
+  gap: 4px;
+}
+.recapMetrics button svg {
+  width: 15px;
+  height: 15px;
+}
+.recapMetrics button[aria-pressed='true'] {
+  background: var(--mint);
+  border-color: var(--mint);
+  color: #30573f;
+  font-weight: 650;
+}
+@media (min-width: 701px) and (min-height: 511px) {
+  .recap {
+    height: min(660px, calc(94dvh - 96px));
+  }
+}
+@media (max-width: 700px) {
+  .modal:has(> .recap) {
+    padding: 10px 15px 14px;
+    gap: 7px;
+  }
+  .recap {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .recapPreview {
+    padding: 10px;
+    gap: 10px;
+    flex: none;
+    border-radius: 13px;
+  }
+  .recapPreview canvas {
+    width: min(66vw, 30dvh);
+  }
+  .recapPreview .cardButtons button {
+    min-height: 38px;
+    padding: 7px 8px;
+  }
+  .recapOptions {
+    gap: 6px;
+  }
+  .recapStyles {
+    gap: 3px;
+  }
+  .recapStyles button {
+    font-size: 11px;
+  }
+  .recapStyles button:has(.printShort) span:first-of-type {
+    display: none;
+  }
+  .recapStyles .printShort {
+    display: block;
+    letter-spacing: -0.06em;
+  }
+  .recapPeriods {
+    gap: 2px;
+  }
+  .recapPeriods button {
+    min-width: 0;
+    font-size: 13px;
+    padding: 3px;
+    overflow-wrap: anywhere;
+  }
+  .recapDate .ico {
+    width: 34px;
+  }
+  .recapDate label {
+    font-size: 13px;
+  }
+  .recapDate label svg {
+    display: none;
+  }
+  .recapSection {
+    padding-top: 11px;
+    gap: 8px;
+  }
+}
+@media (max-height: 510px), (max-width: 700px) and (max-height: 620px) {
+  dialog.wide:has(.recap) {
+    overflow: auto;
+  }
+  .modal:has(> .recap) {
+    max-height: none;
+  }
+  .recapPreview {
+    position: sticky;
+    top: 0;
+    align-self: start;
+  }
+  .recapPreview canvas {
+    width: min(100%, 40dvh);
+  }
+  .recapOptions {
+    overflow: visible;
+  }
+}
+@media (max-width: 700px) and (max-height: 620px) {
+  .recapPreview {
+    position: static;
+    align-self: stretch;
+  }
+  .recapPreview canvas {
+    width: min(100%, 32dvh);
+  }
+}
+@media (max-width: 560px) {
+  .modalHead:has(.logTabs) .logTabs {
+    width: 100%;
+    order: 3;
+    min-width: 0;
+  }
+  .modalHead .logTabs button {
+    padding-inline: 4px;
+    min-width: 0;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+  .modalHead .logTabs button svg {
+    display: none;
+  }
+}
+@media (min-width: 561px) {
+  .modalHead .logTabs button {
+    padding-inline: 8px;
+  }
+  html:not(:lang(ko)) .modalHead .logTabs button svg {
+    display: none;
+  }
+}

@@ -1,7 +1,7 @@
 import type { Book } from './model'
 import type { LogEntry } from './log'
 import { language, tr } from './i18n.ts'
-import { duration, rowsToday, worked } from './workTime.ts'
+import { dayStart, duration, rowsToday, worked } from './workTime.ts'
 
 export type CalendarBook = Pick<Book, 'id' | 'title' | 'log' | 'workTime' | 'folder' | 'updated'>
 export type ProjectDay = {
@@ -20,8 +20,10 @@ export function monthStart(at: number, offset = 0) {
 
 // Use local calendar dates instead of adding 24 hours across DST transitions.
 export function calendarMonth(books: CalendarBook[], month: number, now: number) {
-  const first = monthStart(month),
-    end = monthStart(month, 1)
+  return calendarRange(books, monthStart(month), monthStart(month, 1), now)
+}
+
+export function calendarRange(books: CalendarBook[], first: number, end: number, now: number) {
   const days: CalendarDay[] = []
   const d = new Date(first)
   while (d.getTime() < end) {
@@ -29,10 +31,11 @@ export function calendarMonth(books: CalendarBook[], month: number, now: number)
     d.setDate(d.getDate() + 1)
     d.setHours(0, 0, 0, 0)
   }
+  const index = new Map(days.map((day, i) => [day.at, i]))
   for (const book of books) {
     const logs = days.map((): LogEntry[] => [])
     for (const e of book.log ?? []) {
-      if (e.at >= first && e.at < end && e.at <= now) logs[new Date(e.at).getDate() - 1].push(e)
+      if (e.at >= first && e.at < end && e.at <= now) logs[index.get(dayStart(e.at))!].push(e)
     }
     for (const [i, day] of days.entries()) {
       if (day.at > now) break

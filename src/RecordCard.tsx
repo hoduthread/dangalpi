@@ -8,6 +8,8 @@ import { Photo } from './WorkPhotos'
 import { Modal } from './ui'
 import './recordCard.css'
 
+export const cardCredit = 'Design © dangalpi.com'
+
 export function CardButton({ open }: { open: () => void }) {
   return (
     <button className="link cardButton" onClick={open}>
@@ -18,7 +20,10 @@ export function CardButton({ open }: { open: () => void }) {
 }
 
 // A knitted colorwork swatch for days without a photo.
-function swatch(ctx: CanvasRenderingContext2D) {
+export function swatch(
+  ctx: CanvasRenderingContext2D,
+  [base, motifInk, band, stitch, dot] = ['#274c43', '#faedce', '#e6855e', '#427464', '#f4c461'],
+) {
   const motif = [
     '...#...#...',
     '...##.##...',
@@ -32,7 +37,7 @@ function swatch(ctx: CanvasRenderingContext2D) {
     '...##.##...',
     '...#...#...',
   ]
-  ctx.fillStyle = '#274c43'
+  ctx.fillStyle = base
   ctx.fillRect(72, 310, 936, 690)
   ctx.lineCap = 'round'
   ctx.lineWidth = 8
@@ -45,13 +50,7 @@ function swatch(ctx: CanvasRenderingContext2D) {
       const stripe = m === 9 || m === 15 || (m === 7 && col % 2 === 1) || (m === 12 && col % 4 === 3)
       const diamond = Math.abs(((col + 1) % 8) - 4) + Math.abs(m - 12) === 2
       ctx.strokeStyle =
-        center || diamond
-          ? '#faedce'
-          : stripe
-            ? '#e6855e'
-            : m === 0 && col % 15 === 8
-              ? '#f4c461'
-              : '#427464'
+        center || diamond ? motifInk : stripe ? band : m === 0 && col % 15 === 8 ? dot : stitch
       ctx.beginPath()
       ctx.moveTo(x - 6, y)
       ctx.lineTo(x, y + 12)
@@ -130,13 +129,54 @@ async function renderCard(title: string, date: string, rows: string, time: strin
   }
   ctx.fillStyle = '#decdb8'
   ctx.fillRect(539, 1048, 2, 138)
-  text('dangalpi.com', 540, 1272, 32, 500, 550, accent)
+  text(cardCredit, 540, 1272, 32, 500, 550, accent)
   return new Promise<Blob>((resolve, reject) =>
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject()), 'image/png'),
   )
 }
 
-type Preview = { url: string; file: File; title: string; photo: string }
+export type CardFile = { url: string; file: File }
+type Preview = CardFile & { title: string; photo: string }
+export function CardActions({
+  ready,
+  fail,
+}: {
+  ready?: CardFile | false
+  fail: (message: string) => void
+}) {
+  async function share(file: File) {
+    try {
+      await navigator.share({ files: [file] })
+    } catch (e) {
+      if (!(e instanceof Error && e.name === 'AbortError'))
+        fail(tr('공유할 수 없어요. 이미지를 저장해 주세요.'))
+    }
+  }
+  return (
+    <div className="cardButtons">
+      <button
+        disabled={!ready}
+        className="primary"
+        onClick={() => {
+          if (!ready) return
+          const a = document.createElement('a')
+          a.href = ready.url
+          a.download = ready.file.name
+          a.click()
+        }}
+      >
+        <Download />
+        {tr('이미지 저장')}
+      </button>
+      {ready && navigator.canShare?.({ files: [ready.file] }) && (
+        <button className="soft" onClick={() => void share(ready.file)}>
+          <Share2 />
+          {tr('공유하기')}
+        </button>
+      )}
+    </div>
+  )
+}
 export function RecordCard({ at, project, close }: { at: number; project: ProjectDay; close: () => void }) {
   const [photo, pick] = useState('')
   const [name, rename] = useState('')
@@ -170,14 +210,6 @@ export function RecordCard({ at, project, close }: { at: number; project: Projec
     }
   }, [title, date, rows, time, photo])
   const ready = preview?.title === title && preview.photo === photo && preview
-  async function share(file: File) {
-    try {
-      await navigator.share({ files: [file] })
-    } catch (e) {
-      if (!(e instanceof Error && e.name === 'AbortError'))
-        fail(tr('공유할 수 없어요. 이미지를 저장해 주세요.'))
-    }
-  }
   return (
     <Modal title={tr('기록 카드')} close={close} wide>
       <div className="recordCard">
@@ -222,28 +254,7 @@ export function RecordCard({ at, project, close }: { at: number; project: Projec
               {error}
             </small>
           )}
-          <div className="cardButtons">
-            <button
-              disabled={!ready}
-              className="primary"
-              onClick={() => {
-                if (!ready) return
-                const a = document.createElement('a')
-                a.href = ready.url
-                a.download = ready.file.name
-                a.click()
-              }}
-            >
-              <Download />
-              {tr('이미지 저장')}
-            </button>
-            {ready && navigator.canShare?.({ files: [ready.file] }) && (
-              <button className="soft" onClick={() => void share(ready.file)}>
-                <Share2 />
-                {tr('공유하기')}
-              </button>
-            )}
-          </div>
+          <CardActions ready={ready} fail={fail} />
         </div>
       </div>
     </Modal>
