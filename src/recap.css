@@ -109,6 +109,18 @@ dialog.wide:has(.recap) {
 .recapDate .link {
   padding-inline: 6px;
 }
+.recapSeason {
+  text-align: center;
+  margin-top: -6px;
+  color: var(--green);
+}
+.recapPeriods button {
+  min-width: 0;
+  padding-inline: 3px;
+}
+html:lang(es) .recapPeriods button {
+  flex: 1 0 auto;
+}
 .recapSection {
   border-top: 1px solid var(--edge);
   padding-top: 15px;

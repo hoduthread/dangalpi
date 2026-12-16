@@ -255,6 +255,7 @@ export function Recap({ books, excluded, initialScope, at, close }: Props) {
   }
   const dateValue = dateKey(date)
   const month = period === 'month'
+  const pickMonth = month || period === 'season'
   const next = periodStart(date, period, 1)
   return (
     <Modal title={tr('뜨개 결산')} close={close} wide>
@@ -289,11 +290,11 @@ export function Recap({ books, excluded, initialScope, at, close }: Props) {
               <CalendarDays size={16} />
               <b aria-live="polite">{data.date}</b>
               <input
-                type={month ? 'month' : 'date'}
+                type={pickMonth ? 'month' : 'date'}
                 aria-label={tr('기록 날짜')}
-                value={month ? dateValue.slice(0, 7) : dateValue}
-                min={month ? '1000-01' : '1000-01-01'}
-                max={month ? dateKey(now).slice(0, 7) : dateKey(now)}
+                value={pickMonth ? dateValue.slice(0, 7) : dateValue}
+                min={pickMonth ? '1000-01' : '1000-01-01'}
+                max={pickMonth ? dateKey(now).slice(0, 7) : dateKey(now)}
                 onClick={(e) => {
                   try {
                     e.currentTarget.showPicker?.()
@@ -304,7 +305,7 @@ export function Recap({ books, excluded, initialScope, at, close }: Props) {
                 onChange={(e) => {
                   const raw = e.target.value
                   if (!raw || !e.target.validity.valid) return
-                  const next = new Date(raw + (month ? '-01' : '') + 'T00:00:00').getTime()
+                  const next = new Date(raw + (pickMonth ? '-01' : '') + 'T00:00:00').getTime()
                   if (Number.isFinite(next) && next <= now) select(next)
                 }}
               />
@@ -321,6 +322,9 @@ export function Recap({ books, excluded, initialScope, at, close }: Props) {
               </button>
             )}
           </div>
+          {period === 'season' && (
+            <small className="recapSeason">{[data.title, data.through].filter(Boolean).join(' · ')}</small>
+          )}
           <select value={scope} aria-label={tr('결산할 작품')} onChange={(e) => choose(e.target.value)}>
             <option value="">{hidden ? tr('전체 작품 · {0}개 제외', hidden) : tr('전체 작품')}</option>
             {books.map((b) => (

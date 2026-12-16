@@ -39,6 +39,40 @@ test('daily and cross-year weekly recaps reuse local calendar accounting, includ
   assert.deepEqual(week.series, [0, 1, 0, 0, 3, 10, 0])
   assert.equal(week.peak, 10)
 })
+test('winter groups December to February in order across the year boundary', () => {
+  const winter = summarize(books, now, 'season', now)
+  assert.equal(winter.title, '겨울 뜨개 결산')
+  assert.equal(dateKey(winter.first), '2026-12-01')
+  assert.equal(dateKey(winter.end), '2027-03-01')
+  assert.deepEqual(winter.barLabels, ['12월', '1월', '2월'])
+  assert.deepEqual(winter.series, [4, 10, 0])
+  assert.equal(winter.count, 3)
+  assert.equal(winter.streak, 2)
+  assert.equal(winter.projects, 2)
+  assert.equal(winter.ms, 32 * 60000)
+  assert.equal(winter.through, '1월 1일까지 집계')
+  assert.deepEqual(summarize(books, jan - 1, 'season', now), winter)
+  assert.equal(dateKey(periodStart(at(14, 28), 'season', 1)), '2027-03-01')
+  assert.equal(dateKey(periodStart(at(15, 1), 'season', -1)), '2026-12-01')
+})
+
+test('each month belongs to one season and leap day belongs to winter', () => {
+  for (let m = 3; m < 15; m++) {
+    const data = summarize([], at(m, 20), 'season', at(16, 1))
+    const i = Math.floor(m / 3) - 1
+    assert.equal(data.title, ['봄', '여름', '가을', '겨울'][i] + ' 뜨개 결산')
+    assert.equal(data.first, at(i * 3 + 3, 1))
+    assert.equal(data.end, at(i * 3 + 6, 1))
+    assert.equal(data.through, '')
+  }
+  const march = +new Date(2024, 2, 1)
+  const book = { id: 'test', log: [...rows(march - 1, 1), ...rows(march, 2)] }
+  const winter = summarize([book], march - 1, 'season', march + 500)
+  assert.equal(winter.active.length, 91)
+  assert.deepEqual(winter.series, [0, 0, 1])
+  assert.deepEqual(summarize([book], march, 'season', march + 500).series, [2, 0, 0])
+})
+
 test('month, year and leap-day navigation do not overflow or double count', () => {
   const moon = summarize(books, jan - 1, 'month', now)
   const calendar = calendarMonth(books, jan - 1, now)

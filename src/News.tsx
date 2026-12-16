@@ -3,13 +3,13 @@ import { ArrowRight, BookOpen, CalendarDays, Maximize, ScanLine, Scan } from 'lu
 import { language, tr } from './i18n'
 
 // Bump this only when publishing new notes. A background app rebuild isn't news.
-const edition = '2026-12-16.2'
+const edition = '2026-12-16.3'
 const seenKey = 'dangalpi.news.seen'
 const highlights = [
   [
     CalendarDays,
     '뜨개 결산',
-    '작업 로그에서 하루, 한 주, 한 달, 한 해의 기록을 카드로 만들어 보세요. 글꼴을 고르고 사진도 한 장 넣을 수 있어요.',
+    '작업 로그 → 뜨개 결산에서 ‘계절별’을 골라 보세요. 겨울에는 12월부터 다음 해 2월까지 뜬 단수를 한눈에 볼 수 있어요.',
   ],
   [
     Maximize,

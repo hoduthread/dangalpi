@@ -228,14 +228,16 @@ export function paint(canvas: HTMLCanvasElement, art: Artwork) {
     const max = Math.max(...series, 1)
     const base = graphBottom - 51
     const height = base - graphTop - 92
-    text(tr('뜬 단수'), 80, graphTop + 18, 32, 910, 630, ink, 'left')
+    text(tr('뜬 단수'), 80, graphTop + 18, 32, 450, 630, ink, 'left')
+    if (data.through) text(data.through, 1000, graphTop + 18, 30, 450, 550, ink, 'right')
+    const barWidth = Math.min(146, step * 0.64)
     series.forEach((n, i) => {
       const x = 80 + (i + 0.5) * step,
         bar = Math.max(5, (height * n) / max)
       const color = n === max ? accent : fill
-      box(x - step * 0.32, base - bar, step * 0.64, bar, Math.min(12, bar / 2), n ? color : tint)
+      box(x - barWidth / 2, base - bar, barWidth, bar, Math.min(12, bar / 2), n ? color : tint)
       if (n) text(String(n), x, base - bar - 26, 32, step - 4, 700, color)
-      text(data.period === 'year' ? String(i + 1) : data.weekLabels[i], x, base + 32, 31, step - 2, 560)
+      text(data.barLabels[i], x, base + 32, 31, step - 2, 560)
     })
   } else if (style === 'knit') {
     c.save()

@@ -150,6 +150,32 @@ test('card fonts render in the PNG without changing the app font or the artwork 
   await expect(fonts).toHaveValue('')
 })
 
+test('season recap navigates by season, honors the month picker and preserves the card settings', async ({
+  page: p,
+}) => {
+  await p.clock.setFixedTime(new Date(2027, 0, 15, 11))
+  await openWorkspace(p, '/')
+  const btn = (name: string) => p.getByRole('button', { name, exact: true })
+  for (const name of ['12단 완료', '작업 로그', '뜨개 결산', '계절별']) await btn(name).click()
+  const card = p.locator('.recap canvas')
+  await expect(card).toHaveAccessibleName(/겨울 뜨개 결산.*2026년 12월.*2027년 2월.*1단/)
+  await expect(p.locator('.recapSeason')).toContainText('1월 15일까지 집계')
+  await expect(btn('다음 기간')).toBeDisabled()
+  await p.locator('#recapFont').selectOption('mongle')
+  await btn('이전 기간').click()
+  await expect(card).toHaveAccessibleName(/가을 뜨개 결산.*9월.*11월.*0단/)
+  await p.getByLabel('기록 날짜').fill('2026-04')
+  await expect(card).toHaveAccessibleName(/봄 뜨개 결산.*3월.*5월/)
+  await btn('다음 기간').click()
+  await expect(card).toHaveAccessibleName(/여름 뜨개 결산.*6월.*8월/)
+  await btn('오늘').click()
+  await expect(card).toHaveAccessibleName(/겨울 뜨개 결산.*1단/)
+  await expect(p.locator('#recapFont')).toHaveValue('mongle')
+  const saved = p.waitForEvent('download')
+  await btn('이미지 저장').click()
+  expect((await saved).suggestedFilename()).toBe('dangalpi-season-2026-12-01.png')
+})
+
 test('work log and recap controls stay reachable with localized text and narrow screens', async ({
   page: p,
 }) => {
@@ -162,6 +188,8 @@ test('work log and recap controls stay reachable with localized text and narrow 
     const open = p.locator('.logTabs .openRecap')
     await expect(open).toBeVisible()
     await open.click()
+    await p.locator('.recapPeriods button').nth(3).click()
+    await expect(p.locator('.recapSeason')).toBeVisible()
     await p.locator('.recap input[type=file]').setInputFiles('public/icon-192.png')
     await p.locator('.recapStyles button').nth(2).click()
     await expect(p.locator('.recapPhoto input')).toHaveCount(2)

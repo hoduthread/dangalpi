@@ -2,7 +2,7 @@ import { calendarRange, calendarTime, rowTotal, monthStart, type CalendarBook } 
 import { dayStart } from './workTime.ts'
 import { language, tr } from './i18n.ts'
 
-export const periods = { day: '일간', week: '주간', month: '월간', year: '연간' } as const
+export const periods = { day: '일간', week: '주간', month: '월간', season: '계절별', year: '연간' } as const
 export type Period = keyof typeof periods
 const titles = {
   day: '일간 뜨개 결산',
@@ -10,6 +10,7 @@ const titles = {
   month: '월간 뜨개 결산',
   year: '연간 뜨개 결산',
 }
+const seasonTitles = ['봄 뜨개 결산', '여름 뜨개 결산', '가을 뜨개 결산', '겨울 뜨개 결산']
 export const metrics = {
   rows: '뜬 단수',
   ms: '작업 시간',
@@ -30,6 +31,8 @@ export function dateKey(at: number) {
 export function periodStart(at: number, p: Period, offset = 0) {
   const d = new Date(at)
   if (p === 'month') return monthStart(at, offset)
+  // December, January and February share the same December start.
+  if (p === 'season') return monthStart(at, offset * 3 - ((d.getMonth() + 1) % 3))
   if (p === 'year') return new Date(d.getFullYear() + offset, 0, 1).getTime()
   if (p === 'week') d.setDate(d.getDate() - d.getDay() + 7 * offset)
   else d.setDate(d.getDate() + offset)
@@ -39,6 +42,7 @@ const fmt = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(lan
 function periodLabel(first: number, end: number, p: Period) {
   if (p === 'year') return fmt({ year: 'numeric' }).format(first)
   if (p === 'month') return fmt({ year: 'numeric', month: 'long' }).format(first)
+  if (p === 'season') return fmt({ year: 'numeric', month: 'short' }).formatRange(first, end - 1)
   const date = fmt({ year: 'numeric', month: 'short', day: 'numeric' })
   return p === 'week' ? date.formatRange(first, end - 1) : date.format(first)
 }
@@ -54,7 +58,8 @@ export function summarize(books: CalendarBook[], at: number, p: Period, now: num
     run = 0,
     peak = 0,
     best = 0
-  const monthly = Array<number>(12).fill(0)
+  const firstMonth = new Date(first).getMonth()
+  const monthly = Array<number>(p === 'season' ? 3 : 12).fill(0)
   for (const day of days) {
     for (const project of day.projects) projects.add(project.id)
     run = day.projects.length ? run + 1 : 0
@@ -63,15 +68,23 @@ export function summarize(books: CalendarBook[], at: number, p: Period, now: num
       peak = day.rows
       best = day.at
     }
-    monthly[new Date(day.at).getMonth()] += day.rows
+    if (p === 'season' || p === 'year')
+      monthly[(new Date(day.at).getMonth() + 12 - firstMonth) % 12] += day.rows
   }
   const weekday = fmt({ weekday: 'short' })
   const weekLabels = Array.from({ length: 7 }, (_, i) => weekday.format(new Date(2023, 0, 1 + i)))
+  const monthName = fmt({ month: 'short' })
+  const barLabels =
+    p === 'season'
+      ? monthly.map((_, i) => monthName.format(monthStart(first, i)))
+      : p === 'year'
+        ? monthly.map((_, i) => String(i + 1))
+        : weekLabels
   return {
     period: p,
     first,
     end,
-    title: tr(titles[p]),
+    title: tr(p === 'season' ? seasonTitles[Math.floor(firstMonth / 3)] : titles[p]),
     date: periodLabel(first, end, p),
     count,
     rows,
@@ -88,7 +101,12 @@ export function summarize(books: CalendarBook[], at: number, p: Period, now: num
       best: peak ? fmt({ month: 'short', day: 'numeric' }).format(best) : '—',
     },
     weekLabels,
-    series: p === 'year' ? monthly : days.map((d) => d.rows),
+    barLabels,
+    through:
+      p === 'season' && now < end
+        ? tr('{0}까지 집계', fmt({ month: 'short', day: 'numeric' }).format(now))
+        : '',
+    series: p === 'year' || p === 'season' ? monthly : days.map((d) => d.rows),
     active: days.map((d) => !!d.projects.length),
     offset: new Date(first).getDay(),
   }
