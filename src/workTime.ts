@@ -29,7 +29,13 @@ export function validTime(work?: WorkTime) {
 
 // The open interval belongs to this tab only. Only confirmed spans and the
 // project's recent row durations travel with the book.
-export type Estimate = { since: number; elapsed: number; partial: number; limit: number }
+export type Estimate = {
+  since: number
+  elapsed: number
+  partial: number
+  limit: number
+  afterRewind?: boolean
+}
 const minute = 60000
 export function estimateLimit(pace: number[] = []) {
   if (pace.length < 5) return 30 * minute
@@ -56,15 +62,26 @@ export function resumeEstimate(b: Book, timer: Estimate, now = Date.now()) {
   return { ...timer, since: now, elapsed: timer.elapsed + ms, partial: timer.partial + ms }
 }
 
+function creditInterval(b: Book, timer: Estimate, now: number) {
+  const gap = now - timer.since
+  return gap >= 0 && gap < timer.limit ? timer.elapsed + credit(b, timer.since, now) : 0
+}
+
+// A rewind can happen before or after unravelling. Credit both sides as work,
+// but neither is a reliable measurement of a complete row.
+export function rowRewound(b: Book, timer: Estimate | undefined, now: number): Estimate | undefined {
+  if (!timer || b.workTime?.elapsed !== undefined) return
+  const elapsed = creditInterval(b, timer, now)
+  return { since: now, elapsed, partial: 0, limit: timer.limit, afterRewind: true }
+}
+
 export function rowCompleted(b: Book, timer: Estimate | undefined, now: number): Estimate | undefined {
   if (b.workTime?.elapsed !== undefined) return
-  if (timer && now === timer.since) return timer
-  let elapsed = 0
-  if (timer && now > timer.since) {
-    const gap = now - timer.since
-    if (gap < timer.limit) elapsed = timer.elapsed + credit(b, timer.since, now)
+  if (timer && !timer.afterRewind && now === timer.since) return timer
+  const elapsed = timer ? creditInterval(b, timer, now) : 0
+  if (timer && !timer.afterRewind && now > timer.since) {
     // Long rows still teach us the knitter's pace. Ignore overnight gaps.
-    const sample = gap + timer.partial
+    const sample = now - timer.since + timer.partial
     if (sample <= 120 * minute) {
       const work: WorkTime = (b.workTime ??= { spans: [] })
       work.pace = [...(work.pace ?? []), sample].slice(-5)

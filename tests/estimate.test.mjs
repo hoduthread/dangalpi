@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   estimateLimit,
   rowCompleted,
+  rowRewound,
   resumeEstimate,
   startManual,
   pauseTimer,
@@ -15,6 +16,45 @@ import { summarize } from '../src/recapData.ts'
 
 const m = 60000
 const limit = (...minutes) => estimateLimit(minutes.map((t) => t * m)) / m
+
+test('time around repeated rewinds counts once without changing pace until the next full interval', () => {
+  const pace = [5, 6, 7, 8, 9].map((n) => n * m)
+  const book = { workTime: { spans: [], pace: [...pace] } }
+  let timer = rowCompleted(book, undefined, 0)
+  timer = rowRewound(book, timer, 4 * m)
+  timer = rowRewound(book, timer, 6 * m)
+  timer = rowRewound(book, timer, 6 * m)
+  assert.equal(worked(book.workTime, 6 * m), 6 * m)
+  timer = rowCompleted(book, timer, 24 * m)
+  assert.deepEqual(book.workTime.estimated, [[0, 24 * m]])
+  assert.deepEqual(book.workTime.pace, pace)
+  assert.equal(timer.limit, 21 * m)
+  timer = rowCompleted(book, timer, 34 * m)
+  assert.deepEqual(book.workTime.pace, [...pace.slice(1), 10 * m])
+  assert.equal(timer.limit, 24 * m)
+  assert.equal(timer.elapsed, 34 * m)
+})
+
+test('rewinding respects automatic timeouts, resume and manual pauses', () => {
+  const book = {}
+  assert.equal(rowRewound(book, undefined, 0), undefined)
+  let timer = rowCompleted(book, undefined, 0)
+  timer = rowRewound(book, timer, 40 * m)
+  assert.equal(worked(book.workTime, 40 * m), 0)
+  timer = resumeEstimate(book, timer, 80 * m)
+  timer = rowCompleted(book, timer, 85 * m)
+  assert.equal(worked(book.workTime, 85 * m), 35 * m)
+  assert.equal(book.workTime.pace, undefined)
+  timer = rowRewound(book, timer, 86 * m)
+  timer = rowCompleted(book, timer, 120 * m)
+  assert.equal(worked(book.workTime, 120 * m), 36 * m)
+  assert.equal(book.workTime.pace, undefined)
+  startManual(book, timer, 120 * m)
+  assert.equal(rowRewound(book, timer, 123 * m), undefined)
+  pauseTimer(book, 125 * m)
+  assert.equal(rowRewound(book, timer, 130 * m), undefined)
+  assert.equal(worked(book.workTime, 130 * m), 41 * m)
+})
 
 test('per-project median of the previous five intervals sets the next cutoff, not the current one', () => {
   assert.equal(limit(1, 2, 3, 4), 30)

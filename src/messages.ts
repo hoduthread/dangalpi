@@ -1384,6 +1384,13 @@ export const messages: Record<string, readonly [string, string, string, string]>
     ],
   '작업 로그': ['Work log', '作業ログ', '编织日志', 'Diario'],
   '타이머 시작': ['Start timer', 'タイマーを開始', '开始计时', 'Iniciar temporizador'],
+  '자동 추정 중에 단을 되돌리면 직전 단 완료부터 다시 한 단을 완료할 때까지의 시간은 작업 시간에만 더해요. 한 단 뜨는 속도를 계산할 때는 제외해요.':
+    [
+      'If you go back while estimating time, the interval between the last row you finished and the next one counts toward your work time only. It does not affect your pace.',
+      '自動推定中に段を戻すと、直前の段の完了から次に段を完了するまでの時間は作業時間にだけ加算されます。編むペースの計算には含めません。',
+      '自动估算时，如果回退行数，从上次完成一行到再次完成一行的时间只计入编织时间，不影响每行用时的估算。',
+      'Si retrocedes durante la estimación automática, el tiempo entre la última vuelta completada y la siguiente solo se suma al tiempo de trabajo. No afecta al cálculo de tu ritmo.',
+    ],
   '약 {0}': ['~{0}', '約{0}', '约{0}', '~{0}'],
   '시간 추정 중': ['Estimating time', '時間を推定中', '正在估算时间', 'Estimando tiempo'],
   '자동 일시정지': ['Auto-paused', '自動一時停止中', '已自动暂停', 'Pausa automática'],

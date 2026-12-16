@@ -50,7 +50,7 @@ import { CounterEditor } from './Counters'
 import { WorkLog, LogControls } from './WorkLog'
 import { photoIds, type PhotoFiles } from './photos'
 import { RegionPreview } from './RegionSummary'
-import { pauseTimer, resumeEstimate, rowCompleted, type Estimate } from './workTime'
+import { pauseTimer, resumeEstimate, rowCompleted, rowRewound, type Estimate } from './workTime'
 import { clearChartOffsets, sectionChanged, track } from './log'
 import { partialRanges } from './repeats'
 import {
@@ -284,7 +284,10 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
     if (copy.workTime?.elapsed !== undefined || before.workTime?.elapsed !== undefined)
       setEstimate(undefined)
     else if (entry && /^\d+단 완료$/.test(entry.action)) setEstimate(rowCompleted(copy, estimate, entry.at))
-    else if (entry && ['되돌림', '단수 변경', '시점 복원'].includes(entry.action)) setEstimate(undefined)
+    else if (entry && (entry.action === '되돌림' || entry.action === '단수 변경')) {
+      const backwards = rowProgress(copy).done < rowProgress(before).done
+      setEstimate(backwards ? rowRewound(copy, estimate, entry.at) : undefined)
+    } else if (entry?.action === '시점 복원') setEstimate(undefined)
     copy.updated = Date.now()
     replace(copy)
     const key = ++serial.current
@@ -1481,6 +1484,11 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             <p>
               {tr(
                 '첫 단을 완료하면 다음 단부터 시간을 추정해요. 처음에는 30분, 이후에는 도안별 최근 5단의 속도에 따라 15분~2시간 뒤에 멈춰요. 주황색 Ⅱ를 누르면 멈춘 시점까지 기록하고 이어서 재요. 그대로 다음 단을 완료하면 이번 간격은 제외돼요.',
+              )}
+            </p>
+            <p>
+              {tr(
+                '자동 추정 중에 단을 되돌리면 직전 단 완료부터 다시 한 단을 완료할 때까지의 시간은 작업 시간에만 더해요. 한 단 뜨는 속도를 계산할 때는 제외해요.',
               )}
             </p>
             <p>

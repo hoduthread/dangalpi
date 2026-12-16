@@ -5,6 +5,37 @@ test.use({ serviceWorkers: 'block' })
 const at = (minutes: number) => new Date(2026, 11, 15, 12, minutes)
 const btn = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 
+test('undo and backward row changes keep work time but add no new count to the daily summary', async ({
+  page: p,
+}) => {
+  await p.clock.setFixedTime(at(0))
+  await openWorkspace(p, '/')
+  const click = (label: string) => btn(p, label).click()
+  await click('12단 완료')
+  await p.clock.setFixedTime(at(8))
+  await click('13단 완료')
+  await p.clock.setFixedTime(at(11))
+  await click('한 단 되돌리기')
+  await expect(btn(p, '작업 로그')).toHaveText('00:11:00')
+  await p.clock.setFixedTime(at(15))
+  await click('현재 단 설정')
+  await p.locator('input[name=value]').fill('12')
+  await click('적용')
+  await expect(btn(p, '작업 로그')).toHaveText('00:15:00')
+  await p.clock.setFixedTime(at(25))
+  await click('12단 완료')
+  await click('작업 로그')
+  await expect(p.locator('.todayStats b').first()).toHaveText('1단')
+  await expect(p.locator('.todayStats b').last()).toHaveText('약 00:25:00')
+  await click('오늘 요약 복사')
+  const text = await p.getByLabel('복사할 내용').inputValue()
+  expect(text).toContain('작업 시간  약 25분')
+  expect(text).not.toMatch(/푸르시오|되돌림/)
+  await p.reload()
+  await click('작업 로그')
+  await expect(p.locator('.todayStats b').last()).toHaveText('약 00:25:00')
+})
+
 test('only confirmed rows set the pace, and switching projects clears the open interval', async ({
   page: p,
 }) => {
@@ -15,7 +46,7 @@ test('only confirmed rows set the pace, and switching projects clears the open i
   await expect(btn(p, '타이머 시작')).toBeVisible()
   await btn(p, '12단 완료').click()
   await btn(p, '한 단 되돌리기').click()
-  await expect(btn(p, '타이머 시작')).toBeVisible()
+  await expect(btn(p, '작업 로그')).toHaveText('00:00:00')
   for (let i = 0; i <= 5; i++) {
     await p.clock.setFixedTime(at(7 * i))
     await btn(p, 12 + i + '단 완료').click()
