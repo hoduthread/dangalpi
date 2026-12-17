@@ -1,5 +1,212 @@
 // Korean UI strings mapped to English, Japanese, Simplified Chinese and Spanish.
 export const messages: Record<string, readonly [string, string, string, string]> = {
+  '상단 메뉴': ['Top bar', '上部メニュー', '顶部菜单', 'Barra superior'],
+  '도안 상단': ['Above the pattern', '図案の上', '图解上方', 'Sobre el patrón'],
+  '도구 모음': ['Toolbar', 'ツールバー', '工具栏', 'Barra de herramientas'],
+  '작업 패널': ['Work panel', '作業パネル', '工作面板', 'Panel de trabajo'],
+  '구간 목록에서 겹친 종이 모양을 누르면 설정을 복사해 새 구간을 만들 수 있어요. 진행한 단수는 0부터 시작해요.':
+    [
+      'Tap the overlapping pages in the section list to reuse the settings in a new section. Completed rows start at zero.',
+      '区間一覧で紙が重なったアイコンを押すと、設定をコピーした新しい区間を作れます。完了段数は0からです。',
+      '点区段列表中的重叠纸张图标，将设置复制到新区段。已完成行数从零开始。',
+      'Pulsa el icono de hojas superpuestas en la lista para copiar los ajustes a una sección nueva. Empieza con cero vueltas hechas.',
+    ],
+  '상단 말풍선에서 단갈피의 새 기능을 확인하세요.': [
+    'Tap the speech bubble at the top to see what’s new.',
+    '上の吹き出しで新機能を確認できます。',
+    '点顶部气泡可查看新功能。',
+    'Toca el bocadillo de arriba para ver las novedades.',
+  ],
+  '도안과 작업 패널이 나란히 보일 때 누르면 두 패널의 위치가 바뀌어요.': [
+    'When the pattern and work panel are side by side, tap to swap their positions.',
+    '図案と作業パネルが並んでいるときに押すと左右が入れ替わります。',
+    '图解和工作面板并排显示时，点按可交换位置。',
+    'Cuando el patrón y el panel están uno junto al otro, pulsa para intercambiarlos.',
+  ],
+  '도안 표지를 우클릭하면 열기, 이름 변경, 폴더 이동, 사본 생성과 삭제 메뉴가 나와요.': [
+    'Right-click a pattern cover to open, rename, move, copy or delete it.',
+    '図案の表紙を右クリックすると、開く、名前の変更、移動、複製、削除を選べます。',
+    '右键点图解封面即可打开、重命名、移动、复制或删除。',
+    'Haz clic derecho en la portada para abrir, renombrar, mover, copiar o eliminar el patrón.',
+  ],
+  도움말: ['Help', 'ヘルプ', '帮助', 'Ayuda'],
+  '버튼 이름이나 기능 검색': [
+    'Search buttons or features',
+    'ボタン名や機能で検索',
+    '搜索按钮或功能',
+    'Buscar botones o funciones',
+  ],
+  '도움말 목차': ['All topics', '目次', '全部主题', 'Todos los temas'],
+  '검색어 지우기': ['Clear search', '検索をクリア', '清空搜索', 'Borrar búsqueda'],
+  '도움말 {0}개': ['{0} results', '{0}件の結果', '{0} 条结果', '{0} resultados'],
+  '도안 시작하기': ['Getting started', '図案を開く', '开始使用', 'Primeros pasos'],
+  '화면과 이동': ['Reading and navigation', '表示と移動', '显示与翻页', 'Vista y navegación'],
+  '구간과 반복': ['Sections and repeats', '区間と繰り返し', '区段和重复', 'Secciones y repeticiones'],
+  '처음이신가요?': ['New to Dangalpi?', '初めての方へ', '初次使用？', '¿Es tu primera vez?'],
+  '도안을 열고 읽을 줄을 누르세요. 단 완료로 단수를 세고, 표시도 함께 옮기려면 구간을 지정하세요.': [
+    'Open a pattern and tap a line. Use Complete row to count. Set a section to move the highlight with each row.',
+    '図案を開いて読む行をタップ。段を終えるたびに完了を押します。表示も一緒に進めるには区間を指定します。',
+    '打开图解并点按要读的行。每织完一行就点完成。设置区段后，高亮也会随行数移动。',
+    'Abre un patrón y toca una línea. Marca cada vuelta como hecha. Define una sección para que el resaltado avance contigo.',
+  ],
+  '상단 ＋에서 PDF 열기, 사진 열기, 글 도안 입력 중 하나를 고르세요. 사진 여러 장을 고르면 순서를 정해 도안 하나로 열 수 있어요.':
+    [
+      'Tap + at the top to open a PDF, select photos or type a pattern. Select several photos and arrange them as pages of one pattern.',
+      '上の＋からPDF、写真、文章の入力を選びます。写真を複数選ぶと、順番を決めて一つの図案にできます。',
+      '点顶部的＋，打开 PDF、选择照片或输入文字。可将多张照片排序后作为一份图解打开。',
+      'Pulsa + arriba para abrir un PDF, elegir fotos o escribir el patrón. Ordena varias fotos como páginas de un único patrón.',
+    ],
+  '상단 도안 이름을 누르면 이름을 바꾸거나 작품 정보에 실, 바늘, 사이즈와 게이지를 기록할 수 있어요.': [
+    'Tap the pattern title at the top to rename it or record yarn, needles, size and gauge in project details.',
+    '上の図案名を押すと名前を変えたり、作品情報に糸、針、サイズ、ゲージを記録したりできます。',
+    '点顶部图解名称可重命名，也可在作品信息中记录线材、针、尺码和密度。',
+    'Toca el título para cambiarlo o anotar hilo, agujas, talla y muestra en los datos del proyecto.',
+  ],
+  'PDF를 열 때 사이즈를 고르거나 상단 도안 이름 → 내 사이즈에서 변경하세요. 강조된 숫자는 원문과 대조해 주세요.':
+    [
+      'Choose a size when opening a PDF or change it under the pattern title → My size. Check highlighted numbers against the original.',
+      'PDFを開くときか、上の図案名からサイズを選びます。強調された数字は原文と照らし合わせてください。',
+      '打开 PDF 时选择尺码，也可点顶部图解名称更改。请对照原文确认高亮数字。',
+      'Elige la talla al abrir el PDF o cámbiala desde el título del patrón. Comprueba las cifras resaltadas en el original.',
+    ],
+  '도안 위의 쪽 번호를 누르면 미리보기가 열려요. 원하는 쪽을 누르거나 양옆 화살표로 이동하세요.': [
+    'Tap the page number above the pattern for thumbnails. Pick a page or use the arrows to turn pages.',
+    '図案上のページ番号で一覧を開き、見たいページを選びます。左右の矢印でも移動できます。',
+    '点图解上方页码查看缩略图，选择页面或用左右箭头翻页。',
+    'Toca el número de página para ver miniaturas. Elige una página o usa las flechas.',
+  ],
+  '손 도구로 도안을 끌어 옮기세요. 두 손가락이나 ＋와 −로 확대·축소하고, 확대율을 누르면 너비에 맞춰져요.':
+    [
+      'Drag with the hand tool. Pinch or use + and − to zoom. Tap the percentage to fit the width.',
+      '手のツールでドラッグします。ピンチか＋と−で拡大・縮小し、倍率を押すと幅に合います。',
+      '用手形工具拖动。双指或＋和−可缩放，点百分比适应宽度。',
+      'Arrastra con la mano. Pellizca o usa + y − para ajustar el zoom. Toca el porcentaje para ajustar al ancho.',
+    ],
+  '읽을 줄을 누르거나 구간을 지정한 뒤 1줄, 3줄, 5줄 또는 전체를 선택하세요. 원문 보기로 돌아가면 이전 확대율이 유지돼요.':
+    [
+      'Tap a line or set a section, then choose 1, 3, 5 or all lines. Return to the original to restore the previous zoom.',
+      '行をタップするか区間を指定し、1行、3行、5行、全体から選びます。原文に戻ると以前の倍率に戻ります。',
+      '点一行或设置区段，再选 1 行、3 行、5 行或全部。返回原文时会恢复之前的缩放比例。',
+      'Toca una línea o define una sección y elige 1, 3, 5 o todas las líneas. Al volver al original se recupera el zoom anterior.',
+    ],
+  '원하는 굵기와 색을 고르고 도안 위에 그리세요. 굽은 화살표로 필기를 취소하거나 다시 실행해요.': [
+    'Pick a width and color, then draw. Use the curved arrows to undo or redo ink.',
+    '太さと色を選んで書きます。曲がった矢印で取り消しややり直しができます。',
+    '选择粗细和颜色后在图解上画。弯箭头可撤销或重做笔迹。',
+    'Elige grosor y color y dibuja. Las flechas curvas deshacen y rehacen los trazos.',
+  ],
+  '굵기를 고르고 필기 위를 문지르세요. 초록줄은 책갈피 도구에서 ‘지우기’로 지워요.': [
+    'Choose a width and rub over ink. To remove a green line, use the bookmark tool and clear the bookmark.',
+    '太さを選んで書き込みをなぞります。緑の線はしおりツールでしおりを消します。',
+    '选好粗细后擦除笔迹。要去掉绿线，请用书签工具清除书签。',
+    'Elige el grosor y frota sobre los trazos. Para quitar la línea verde, borra el marcador con su herramienta.',
+  ],
+  '멈춘 코를 눌러 세로로 표시하세요. 코 마커를 다시 누르면 세로선이 사라져요.': [
+    'Tap the stitch where you stopped to mark the column. Tap the stitch marker tool again to hide the vertical line.',
+    '止めた目をタップして縦線を付けます。目印のボタンをもう一度押すと縦線が消えます。',
+    '点暂停的位置标记针目，再点针标工具可隐藏竖线。',
+    'Toca el punto donde paraste para marcar la columna. Vuelve a pulsar el marcador para ocultar la línea vertical.',
+  ],
+  '구간 지정을 누르고 도안에서 읽을 범위를 드래그하세요. 진행 방식을 고른 뒤 뜨기 시작을 누르면 단 완료에 맞춰 표시가 움직여요.':
+    [
+      'Choose Set section and drag over the instructions. Pick a reading mode and start knitting. In line or chart mode the highlight follows completed rows.',
+      '区間指定を選び、図案の範囲をドラッグします。読み方を選んで編み始めると、行や編み図の表示が段の完了に合わせて進みます。',
+      '点设置区段并拖选范围。选好阅读方式后开始编织。逐行或图表模式会随完成的行数移动高亮。',
+      'Define la sección arrastrando sobre el patrón. Elige el modo y empieza a tejer. En texto o gráfico, el resaltado avanza al completar cada vuelta.',
+    ],
+  '반복할 첫 단과 끝 단을 차례로 누르고 첫 번째를 포함한 총 횟수를 정해 적용하세요. 다른 구간도 같은 방법으로 추가할 수 있어요.':
+    [
+      'Tap the first and last rows of a repeat. Set the total including the first pass and apply. Repeat these steps to add another range.',
+      '最初と最後の段を順に押し、初回を含む回数を指定して適用します。同じ手順で別の範囲を追加できます。',
+      '依次点起始行和结束行，设置含第一次在内的总次数并应用。可重复操作添加其他范围。',
+      'Toca la primera y la última vuelta. Aplica el total de repeticiones contando la primera. Repite los pasos para añadir otro tramo.',
+    ],
+  '한 단을 다 뜨면 완료를 누르세요. 실수로 넘겼다면 왼쪽의 굽은 화살표로 한 단 되돌리고, 현재 단 숫자를 누르면 직접 수정할 수 있어요.':
+    [
+      'Tap Complete after each row. Undo a row with the curved arrow on the left or tap the row number to edit it.',
+      '段を編み終えたら完了を押します。左の曲がった矢印で1段戻し、段数を押して直接変更できます。',
+      '织完一行就点完成。左侧弯箭头可退回一行，点当前行数可直接修改。',
+      'Marca cada vuelta al terminar. Deshazla con la flecha curva de la izquierda o toca el número para editarlo.',
+    ],
+  '작업 로그에서 기간과 작품을 고르고 카드에 넣을 항목, 글꼴과 배경을 정하세요. 완성된 이미지는 복사하거나 저장할 수 있어요.':
+    [
+      'In the work log, choose a period and projects. Customize the card’s details, font and background, then copy or save the image.',
+      '作業ログで期間と作品を選び、カードの項目、フォント、背景を決めます。画像はコピーまたは保存できます。',
+      '在工作日志中选时间和作品，设置卡片内容、字体和背景，再复制或保存图片。',
+      'Elige periodo y proyectos en el diario. Personaliza los datos, la letra y el fondo de la tarjeta y copia o guarda la imagen.',
+    ],
+  '상단 말풍선에서 새 기능을 확인하세요. 의견 보내기에서 불편한 점이나 원하는 기능을 알려주세요.': [
+    'Open the speech bubble at the top to see updates or send feedback about problems and ideas.',
+    '上の吹き出しで新機能を確認できます。困ったことや要望はフィードバックからお知らせください。',
+    '点顶部气泡可查看更新或发送反馈，告诉我们遇到的问题和建议。',
+    'Toca el bocadillo de arriba para ver las novedades o enviar comentarios sobre problemas e ideas.',
+  ],
+  '줄 사이의 합치기로 여러 줄을 한 단으로 묶으세요. 나누기를 누르면 다시 나뉘어요. 4줄 중 가운데 두 줄을 묶으면 총 3단이에요.':
+    [
+      'Tap Merge between lines that make up one row. Tap Split to undo. Merging the middle two of four lines gives three rows.',
+      '行の間の結合ボタンで1段にまとめ、分割で戻します。4行の中央2行をまとめると3段になります。',
+      '点两行之间的合并，将多行归为一行。点拆分可还原。将四行中间的两行合并后共织三行。',
+      'Pulsa Unir entre líneas de la misma vuelta o Separar para deshacerlo. Unir las dos líneas centrales de cuatro da tres vueltas.',
+    ],
+  '같은 지시를 여러 단에서 읽을 때 써요. 예를 들어 1단과 5단을 선택하고 원문의 같은 지시문을 한 번 누르세요. 모든 단을 지정하고 선택 적용을 누르세요.':
+    [
+      'Use the same text for several rows. Select rows 1 and 5, for example, and tap their shared instruction once. Assign every row and apply.',
+      '複数の段で同じ説明を使うとき、例えば1段目と5段目を選び、共通の行を1回押します。全段を指定して適用します。',
+      '多行共用同一说明时，例如选第 1 和第 5 行，再点一次对应原文。指定所有行后应用。',
+      'Si se repite una instrucción, selecciona las vueltas correspondientes, por ejemplo 1 y 5, y toca el texto una vez. Asigna todas las vueltas y aplica.',
+    ],
+  '첫 번째도 횟수에 포함해요. 두 단을 9번 뜨려면 9회로 설정하고 총 18단인지 확인하세요.': [
+    'Include the first pass. For two rows worked nine times, enter 9 and check the total is 18 rows.',
+    '初回も含めます。2段を9回編むなら9回と入力し、合計18段になっているか確認します。',
+    '次数包含第一次。两行织九次就填 9，确认一共 18 行。',
+    'Cuenta la primera pasada. Para tejer dos vueltas nueve veces, indica 9 y comprueba que el total sea 18.',
+  ],
+  '작업 관리에서 참고 고정을 누르고 범례나 약어 표를 드래그하세요. 도안과 나란히 볼 수 있어요.': [
+    'In work management, pin a reference and drag over a legend or abbreviation table to keep it alongside the pattern.',
+    '作業管理で参照を固定し、凡例や略語表をドラッグして図案と並べます。',
+    '在工作管理中固定参考资料，拖选图例或缩写表即可与图解并排查看。',
+    'En la gestión del trabajo, fija una referencia y arrastra sobre la leyenda para verla junto al patrón.',
+  ],
+  '작업 관리 → 단별 작업에서 늘림과 줄임을 미리 정하세요. 1단부터 4단마다 2코씩 늘리면 1, 5, 9, 13단에 표시돼요.':
+    [
+      'In row tasks, schedule increases or decreases. Increasing 2 stitches every 4 rows from row 1 marks rows 1, 5, 9 and 13.',
+      '段ごとの作業で増減目を指定します。1段目から4段ごとに2目増やすと1、5、9、13段目に表示されます。',
+      '在逐行任务中设置加减针。从第 1 行起每 4 行加 2 针，会在第 1、5、9、13 行提示。',
+      'Programa aumentos y disminuciones en las tareas por vuelta. Aumentar 2 puntos cada 4 vueltas desde la primera marca las vueltas 1, 5, 9 y 13.',
+    ],
+  '단갈피를 쓰던 브라우저의 데이터를 지우기 전에 현재 도안 백업으로 파일을 받으세요. 백업 불러오기는 사본으로 복원해요.':
+    [
+      'Download a backup of the current pattern before clearing browser data. Importing the backup restores a copy.',
+      'ブラウザのデータを消す前に現在の図案をバックアップしてください。読み込むとコピーとして復元されます。',
+      '清除浏览器数据前请先下载当前图解的备份。导入备份会恢复为副本。',
+      'Descarga una copia del patrón actual antes de borrar los datos del navegador. Al importarla se restaura como una copia.',
+    ],
+  '상단의 저장 표시를 눌러 이 기기와 Drive의 상태를 확인하세요. 다른 기기로 옮기기 전에는 Drive 저장됨을 확인하세요.':
+    [
+      'Tap the save indicator at the top for local and Drive status. Check that it says Saved to Drive before switching devices.',
+      '上の保存表示で端末とDriveの状態を確認します。端末を替える前にDriveに保存済みか確認してください。',
+      '点顶部保存标志查看本机与云端状态。切换设备前请确认已保存到云端硬盘。',
+      'Toca el indicador superior para comprobar el guardado local y en Drive. Antes de cambiar de dispositivo confirma que se guardó en Drive.',
+    ],
+  '설정 및 백업에서 언어와 화면 글꼴을 고르세요. 도안 속 글자는 바뀌지 않아요.': [
+    'Choose the language and font in Settings & backup. The text in your pattern stays the same.',
+    '設定とバックアップで言語とフォントを選びます。図案内の文字は変わりません。',
+    '在设置与备份中选择语言和字体，图解原文不会改变。',
+    'Elige idioma y letra en ajustes y copias de seguridad. El texto del patrón no cambia.',
+  ],
+  '구간 이름 옆의 표적을 누르면 다른 쪽을 보고 있어도 지금 뜨는 단으로 돌아와요.': [
+    'Tap the target beside the section name to return to the current row, even from another page.',
+    '区間名の横の的を押すと、別のページからでも編んでいる段に戻ります。',
+    '点区段名称旁的靶心，即使在其他页也能返回当前行。',
+    'Toca la diana junto al nombre de la sección para volver a tu vuelta actual desde otra página.',
+  ],
+  '작업 로그를 열어 뜨는 중인 작품의 시간, 단수와 메모를 확인하세요.': [
+    'Open the work log to review time, rows and notes for this project.',
+    '作業ログでこの作品の時間、段数、メモを確認できます。',
+    '打开工作日志可查看这件作品的用时、行数与笔记。',
+    'Abre el diario para consultar el tiempo, las vueltas y las notas de este proyecto.',
+  ],
+  '자동 추정': ['Automatic estimates', '自動推定', '自动估算', 'Estimación automática'],
   '내 뜨개도구함': ['My knitting kit', '私の編み物道具箱', '我的编织工具箱', 'Mi costurero'],
   '실과 바늘 등록 · 사용한 작품 보기': [
     'Save yarn and needles and see where you used them',

@@ -1,0 +1,236 @@
+.headerIdentity .openHelp {
+  color: #55564e;
+  margin-left: auto;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+}
+.openHelp:disabled {
+  opacity: 0.5;
+}
+@media (max-width: 620px) {
+  .headerIdentity .openHelp {
+    margin-left: 0;
+  }
+}
+
+dialog.wide:has(.helpSearch) {
+  width: min(630px, calc(100% - 24px));
+}
+.modal:has(> .helpSearch) {
+  gap: 12px;
+  height: min(635px, 89dvh);
+}
+.helpSearch {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 10px 0 14px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  color: var(--muted);
+  background: var(--tint);
+}
+.helpSearch:focus-within {
+  border-color: var(--green);
+  background: white;
+}
+.helpSearch input {
+  min-width: 0;
+  flex: 1;
+  padding: 0;
+  height: 44px;
+  background: none;
+  border: 0;
+  outline: 0;
+  color: var(--ink);
+  font-size: 16px;
+}
+.helpSearch input::-webkit-search-cancel-button {
+  display: none;
+}
+.helpSearch button {
+  width: 34px;
+  height: 36px;
+  border-radius: 9px;
+}
+.helpNav {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+.helpNav button {
+  min-height: 36px;
+  color: var(--green);
+  font-weight: 670;
+  font-size: 14px;
+}
+.helpBody {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  margin: -4px;
+  padding: 4px;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+.helpStart {
+  background: var(--mint);
+  border-radius: 14px;
+  padding: 16px 18px 10px;
+  color: #2c513e;
+}
+.helpStart strong {
+  font-size: 17px;
+}
+.helpStart p,
+.helpEntries p {
+  font-size: 14px;
+  line-height: 1.58;
+  margin-top: 5px;
+  color: #51574f;
+}
+.helpStart button {
+  min-height: 38px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #2c6448;
+  margin-top: 3px;
+  text-align: left;
+}
+.helpTopics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+.helpTopics button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr;
+  gap: 7px 9px;
+  padding: 15px;
+  border: 1px solid var(--edge);
+  border-radius: 13px;
+  text-align: left;
+  align-items: center;
+}
+.helpTopics button svg:first-child {
+  color: var(--accent);
+}
+.helpTopics button svg:last-of-type {
+  color: #908d82;
+}
+.helpTopics span {
+  grid-column: 1/-1;
+  font-size: 13px;
+  font-weight: 450;
+  line-height: 1.45;
+  color: #66665e;
+  align-self: start;
+}
+.helpTopics b {
+  font-size: 15px;
+}
+.helpEntries h3 {
+  padding: 9px 12px;
+  background: var(--mint);
+  border-radius: 10px;
+  font-size: 15px;
+  color: #335e46;
+}
+.helpEntries article {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  padding: 16px 4px;
+}
+.helpEntries article + article {
+  border-top: 1px solid var(--edge);
+}
+.helpEntries h4 {
+  font-size: 16px;
+  margin: 1px 0 0;
+}
+.helpLocation {
+  color: var(--green);
+  font-size: 12px;
+  line-height: 1.45;
+  font-weight: 550;
+}
+.helpIcon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  background: var(--tint);
+  border-radius: 11px;
+  color: #58594f;
+}
+.helpEmpty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 48px 12px;
+  color: var(--muted);
+}
+@media (hover: hover) {
+  .headerIdentity .openHelp:enabled:hover,
+  .helpTopics button:hover,
+  .helpSearch button:hover {
+    background: var(--tint);
+    color: var(--accent);
+  }
+  .helpStart button:hover,
+  .helpNav button:hover {
+    text-decoration: underline;
+  }
+}
+@media (max-width: 540px) {
+  .modal:has(> .helpSearch) {
+    padding: 14px;
+    gap: 8px;
+  }
+  .helpTopics {
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .helpTopics button {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 6px;
+    padding: 12px 9px;
+  }
+  .helpTopics button svg:last-of-type {
+    display: none;
+  }
+  .helpTopics b {
+    font-size: 14px;
+  }
+  .helpTopics span {
+    font-size: 12px;
+  }
+  .helpStart {
+    padding: 13px 14px 7px;
+  }
+  .helpEntries article {
+    gap: 10px;
+  }
+}
+@media (max-width: 365px) {
+  .helpTopics {
+    grid-template-columns: 1fr;
+  }
+  .helpTopics button {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    padding: 10px 12px;
+  }
+  .helpTopics button svg:last-of-type {
+    display: block;
+  }
+}

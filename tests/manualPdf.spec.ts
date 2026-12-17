@@ -654,7 +654,7 @@ test('manual size and position stay readable alongside ordinary highlights, incl
   await btn(p, '시작').click()
   await btn(p, '닫기').click()
   await btn(p, '도안 잠금').click()
-  for (const width of [320, 390, 661, 820, 886, 1081, 1440]) {
+  for (const width of [320, 390, 621, 661, 721, 801, 820, 886, 1081, 1440]) {
     await p.setViewportSize({ width, height: 830 })
     await expect(badge).toBeInViewport({ ratio: 1 })
     expect(await p.locator('header').evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0)

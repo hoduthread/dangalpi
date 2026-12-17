@@ -412,3 +412,32 @@
     padding-inline: 4px;
   }
 }
+/* Leave room for the pattern name, size, and help in compact one-line headers. */
+@media (min-width: 621px) and (max-width: 980px) {
+  .app > header:has(.sizeBadge) .workShortcuts button span,
+  .app > header:has(.sizeBadge) .add span {
+    display: none;
+  }
+  .app > header:has(.sizeBadge) .headerActions .add {
+    padding: 0;
+  }
+}
+@media (min-width: 621px) and (max-width: 720px) {
+  .workShortcuts .timing svg {
+    display: none;
+  }
+  .workShortcuts .timing {
+    padding: 0 3px;
+    font-size: 12px;
+  }
+  .app > header:not(.editingHeader) {
+    padding-inline: 6px;
+    gap: 4px;
+  }
+  .headerActions {
+    gap: 4px;
+  }
+  .viewControls::before {
+    display: none;
+  }
+}
