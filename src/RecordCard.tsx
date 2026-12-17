@@ -137,13 +137,7 @@ async function renderCard(title: string, date: string, rows: string, time: strin
 
 export type CardFile = { url: string; file: File }
 type Preview = CardFile & { title: string; photo: string }
-export function CardActions({
-  ready,
-  fail,
-}: {
-  ready?: CardFile | false
-  fail: (message: string) => void
-}) {
+function CardActions({ ready, fail }: { ready?: CardFile | false; fail: (message: string) => void }) {
   async function share(file: File) {
     try {
       await navigator.share({ files: [file] })
@@ -154,20 +148,7 @@ export function CardActions({
   }
   return (
     <div className="cardButtons">
-      <button
-        disabled={!ready}
-        className="primary"
-        onClick={() => {
-          if (!ready) return
-          const a = document.createElement('a')
-          a.href = ready.url
-          a.download = ready.file.name
-          a.click()
-        }}
-      >
-        <Download />
-        {tr('이미지 저장')}
-      </button>
+      <SaveImage ready={ready} />
       {ready && navigator.canShare?.({ files: [ready.file] }) && (
         <button className="soft" onClick={() => void share(ready.file)}>
           <Share2 />
@@ -175,6 +156,24 @@ export function CardActions({
         </button>
       )}
     </div>
+  )
+}
+export function SaveImage({ ready }: { ready?: CardFile | false }) {
+  return (
+    <button
+      disabled={!ready}
+      className="primary"
+      onClick={() => {
+        if (!ready) return
+        const a = document.createElement('a')
+        a.href = ready.url
+        a.download = ready.file.name
+        a.click()
+      }}
+    >
+      <Download />
+      {tr('이미지 저장')}
+    </button>
   )
 }
 export function RecordCard({ at, project, close }: { at: number; project: ProjectDay; close: () => void }) {

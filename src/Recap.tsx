@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
+  ClipboardPaste,
+  Copy,
   ImagePlus,
   RotateCcw,
   X,
@@ -17,7 +19,7 @@ import { tr, language } from './i18n'
 import { fonts, fontLabel, getFont, type AppFont } from './fonts'
 import { type CalendarBook } from './calendar'
 import { Modal, Icon } from './ui'
-import { CardActions, type CardFile } from './RecordCard'
+import { SaveImage, type CardFile } from './RecordCard'
 import { dateKey, metrics, periods, periodStart, summarize, type Period, type Metric } from './recapData'
 import {
   cropGeometry,
@@ -38,6 +40,49 @@ const center: Crop = { x: 0.5, y: 0.5, zoom: 1 }
 const clamp = (v: number) => Math.min(1, Math.max(v, 0))
 const icons = { knit: Grid2X2, photo: Image, cover: Wallpaper, print: Frame, minimal: AlignLeft }
 const errorText = () => tr('카드를 만들 수 없어요. 다시 시도하세요.')
+
+async function clipboardImage() {
+  for (const item of await navigator.clipboard.read()) {
+    const type = item.types.find((t) => t.startsWith('image/'))
+    if (type) return item.getType(type)
+  }
+}
+
+function RecapActions({ ready }: { ready?: CardFile }) {
+  const [state, setState] = useState<'idle' | 'copying' | 'copied' | 'failed'>('idle')
+  useEffect(() => {
+    if (state !== 'copied') return
+    const timer = window.setTimeout(() => setState('idle'), 2200)
+    return () => window.clearTimeout(timer)
+  }, [state])
+
+  async function copy() {
+    if (!ready || state === 'copying') return
+    setState('copying')
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': ready.file })])
+      setState('copied')
+    } catch {
+      setState('failed')
+    }
+  }
+  return (
+    <>
+      <div className="cardButtons">
+        <SaveImage ready={ready} />
+        <button className="soft" disabled={!ready || state === 'copying'} onClick={copy}>
+          {state === 'copied' ? <Check /> : <Copy />}
+          <span aria-live="polite">{state === 'copied' ? tr('복사 완료') : tr('복사하기')}</span>
+        </button>
+      </div>
+      {state === 'failed' && (
+        <small role="alert" className="danger">
+          {tr('이미지를 복사할 수 없어요. 이미지 저장을 이용해 주세요.')}
+        </small>
+      )}
+    </>
+  )
+}
 
 function Preview({ art, position, busy }: { art: Artwork; position: (next: Crop) => void; busy: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null)
@@ -110,6 +155,7 @@ function Preview({ art, position, busy }: { art: Artwork; position: (next: Crop)
     })
   }
   const alt = [title, data.date, ...fields.map((k) => tr(metrics[k]) + ' ' + data.values[k])].join(' · ')
+  const ready = !busy && exported?.art === art ? exported : undefined
   return (
     <div className="recapPreview">
       <canvas
@@ -148,7 +194,7 @@ function Preview({ art, position, busy }: { art: Artwork; position: (next: Crop)
           {error}
         </small>
       )}
-      <CardActions ready={!busy && exported?.art === art && exported} fail={fail} />
+      <RecapActions key={ready?.url} ready={ready} />
     </div>
   )
 }
@@ -176,6 +222,7 @@ export function Recap({ books, excluded, initialScope, at, close }: Props) {
   const [shade, setShade] = useState(62)
   const [photo, pick] = useState<ImageBitmap>()
   const [busy, wait] = useState(false)
+  const [dragging, setDragging] = useState(false)
   const [error, fail] = useState('')
   const input = useRef<HTMLInputElement>(null)
   const pending = useRef<Design>('photo')
@@ -225,15 +272,31 @@ export function Recap({ books, excluded, initialScope, at, close }: Props) {
     [data, fields, chart, style, color, photo, crop, shade, name, font, titleOnly],
   )
   const visible = usesPhoto(style) && !!photo
+  const photoStyle = visible ? style : 'photo'
   const ask = (next: Design) => {
     pending.current = next
     input.current?.click()
   }
-  async function load(file: File) {
+  const load = useCallback(async (source: Blob | 'clipboard', next: Design) => {
     const token = ++sequence.current
     wait(true)
     fail('')
     try {
+      let file: Blob | undefined
+      if (source === 'clipboard') {
+        try {
+          file = await clipboardImage()
+        } catch {
+          if (token === sequence.current)
+            fail(tr('클립보드를 열 수 없어요. 직접 붙여넣거나 이미지 불러오기를 이용해 주세요.'))
+          return
+        }
+        if (token !== sequence.current) return
+        if (!file) {
+          fail(tr('클립보드에 이미지가 없어요. 먼저 이미지를 복사해 주세요.'))
+          return
+        }
+      } else file = source
       const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
       if (token !== sequence.current) {
         bitmap.close()
@@ -242,13 +305,32 @@ export function Recap({ books, excluded, initialScope, at, close }: Props) {
       pick(bitmap)
       position(center)
       setShade(62)
-      design(pending.current)
+      design(next)
     } catch {
       if (token === sequence.current) fail(tr('사진을 열 수 없어요.'))
     } finally {
       if (token === sequence.current) wait(false)
     }
-  }
+  }, [])
+  // The dialog close button may still have focus when the user pastes.
+  // Read only the image supplied by the paste event, never clipboard text.
+  useEffect(() => {
+    function paste(e: ClipboardEvent) {
+      if (e.defaultPrevented || !e.clipboardData) return
+      if (
+        e.target instanceof HTMLElement &&
+        e.target.matches('input, textarea, [contenteditable]') &&
+        e.clipboardData.types.includes('text/plain')
+      )
+        return
+      const file = Array.from(e.clipboardData.files).find((f) => f.type.startsWith('image/'))
+      if (!file) return
+      e.preventDefault()
+      if (!busy) void load(file, photoStyle)
+    }
+    document.addEventListener('paste', paste)
+    return () => document.removeEventListener('paste', paste)
+  }, [busy, load, photoStyle])
   function move(delta: number) {
     const next = periodStart(date, period, delta)
     if (next <= now && new Date(next).getFullYear() >= 1000) select(next)
@@ -261,15 +343,34 @@ export function Recap({ books, excluded, initialScope, at, close }: Props) {
     <Modal title={tr('뜨개 결산')} close={close} wide>
       <div
         className="recap"
+        onDragOver={(e) => {
+          if (!e.dataTransfer.types.includes('Files')) return
+          e.preventDefault()
+          e.stopPropagation()
+          e.dataTransfer.dropEffect = busy ? 'none' : 'copy'
+          setDragging(!busy)
+        }}
+        onDragLeave={(e) => {
+          if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)))
+            setDragging(false)
+        }}
         onDrop={(e) => {
           e.preventDefault()
           e.stopPropagation()
-          const file = e.dataTransfer.files[0]
-          if (!file || busy) return
-          pending.current = visible ? style : 'photo'
-          void load(file)
+          setDragging(false)
+          if (busy || !e.dataTransfer.files.length) return
+          const file =
+            Array.from(e.dataTransfer.files).find((f) => f.type.startsWith('image/')) ??
+            e.dataTransfer.files[0]
+          void load(file, photoStyle)
         }}
       >
+        {dragging && (
+          <div className="recapDrop">
+            <ImagePlus />
+            {tr('여기에 이미지를 놓으세요.')}
+          </div>
+        )}
         <Preview art={art} position={position} busy={busy} />
         <div className="recapOptions">
           <div className="recapPeriods manageNav" role="group" aria-label={tr('결산 기간')}>
@@ -379,25 +480,37 @@ export function Recap({ books, excluded, initialScope, at, close }: Props) {
                 onChange={(e) => {
                   const f = e.target.files?.[0]
                   e.target.value = ''
-                  if (f) void load(f)
+                  if (f) void load(f, pending.current)
                 }}
               />
-              <button className="link" disabled={busy} onClick={() => ask(visible ? style : 'photo')}>
-                <ImagePlus />
-                {tr(busy ? '불러오는 중…' : photo ? '사진 변경' : '사진 불러오기')}
-              </button>
-              {photo && (
-                <Icon
-                  icon={X}
-                  label={tr('사진 제거')}
+              <div className="recapImports">
+                <button className="soft" disabled={busy} onClick={() => ask(photoStyle)}>
+                  <ImagePlus />
+                  {tr(busy ? '불러오는 중…' : photo ? '이미지 변경' : '이미지 불러오기')}
+                </button>
+                <button
+                  className="soft"
                   disabled={busy}
-                  onClick={() => {
-                    pick(undefined)
-                    if (visible) design('knit')
-                    fail('')
-                  }}
-                />
-              )}
+                  onClick={() => void load('clipboard', photoStyle)}
+                  aria-keyshortcuts="Control+V Meta+V"
+                  title={tr('붙여넣기') + ' (Ctrl+V / ⌘V)'}
+                >
+                  <ClipboardPaste />
+                  {tr('붙여넣기')}
+                </button>
+                {photo && (
+                  <Icon
+                    icon={X}
+                    label={tr('사진 제거')}
+                    disabled={busy}
+                    onClick={() => {
+                      pick(undefined)
+                      if (visible) design('knit')
+                      fail('')
+                    }}
+                  />
+                )}
+              </div>
             </div>
             {error && (
               <small className="danger" role="alert">

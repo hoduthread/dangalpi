@@ -414,6 +414,13 @@ export const messages: Record<string, readonly [string, string, string, string]>
     'Puedes elegir una foto del registro de ese día. La imagen solo incluye lo que ves en la vista previa.',
   ],
   '이미지 저장': ['Save image', '画像を保存', '保存图片', 'Guardar imagen'],
+  '복사 완료': ['Copied', 'コピー済み', '已复制', 'Copiado'],
+  '이미지를 복사할 수 없어요. 이미지 저장을 이용해 주세요.': [
+    'Couldn’t copy the image. Use Save image instead.',
+    '画像をコピーできません。「画像を保存」をお使いください。',
+    '无法复制图片，请使用“保存图片”。',
+    'No se pudo copiar la imagen. Usa «Guardar imagen».',
+  ],
   공유하기: ['Share', '共有', '分享', 'Compartir'],
   '카드를 만들 수 없어요. 다시 시도하세요.': [
     'Couldn’t create the card. Try again.',
@@ -2620,8 +2627,27 @@ export const messages: Record<string, readonly [string, string, string, string]>
     '选择卡片照片',
     'Elegir foto para la tarjeta',
   ],
-  '사진 불러오기': ['Add photo', '写真を選ぶ', '选择照片', 'Añadir foto'],
-  '사진 변경': ['Change photo', '写真を変更', '更换照片', 'Cambiar foto'],
+  '이미지 불러오기': ['Add image', '画像を選ぶ', '选择图片', 'Añadir imagen'],
+  '이미지 변경': ['Change image', '画像を変更', '更换图片', 'Cambiar imagen'],
+  붙여넣기: ['Paste', '貼り付け', '粘贴', 'Pegar'],
+  '여기에 이미지를 놓으세요.': [
+    'Drop an image here',
+    'ここに画像をドロップ',
+    '将图片拖放到这里',
+    'Suelta una imagen aquí',
+  ],
+  '클립보드를 열 수 없어요. 직접 붙여넣거나 이미지 불러오기를 이용해 주세요.': [
+    'Can’t access the clipboard. Paste directly or choose an image file.',
+    'クリップボードを開けません。直接貼り付けるか、画像ファイルを選んでください。',
+    '无法访问剪贴板。请直接粘贴或选择图片文件。',
+    'No se puede acceder al portapapeles. Pega directamente o elige una imagen.',
+  ],
+  '클립보드에 이미지가 없어요. 먼저 이미지를 복사해 주세요.': [
+    'No image on the clipboard. Copy an image first.',
+    'クリップボードに画像がありません。先に画像をコピーしてください。',
+    '剪贴板中没有图片。请先复制图片。',
+    'No hay imágenes en el portapapeles. Copia una imagen primero.',
+  ],
   '사진 제거': ['Remove photo', '写真を外す', '移除照片', 'Quitar foto'],
   '사진 위치 초기화': ['Reset crop', '写真の位置をリセット', '重置照片位置', 'Restablecer encuadre'],
   '사진을 끌거나 방향키로 옮기세요.': [

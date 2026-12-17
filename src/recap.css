@@ -13,6 +13,7 @@ dialog.wide:has(.recap) {
   max-height: 94dvh;
 }
 .recap {
+  position: relative;
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -220,8 +221,34 @@ html:lang(es) .recapPeriods button {
 .recapColors button:focus-visible {
   outline: 3px solid #d66a4d75;
 }
-.recapTools .link {
-  min-height: 36px;
+.recapImports {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.recapImports .soft {
+  flex: 1 0 auto;
+  min-height: 40px;
+  padding: 8px;
+  font-size: 14px;
+  gap: 5px;
+}
+.recapDrop {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 2px dashed var(--green);
+  border-radius: 16px;
+  color: var(--green);
+  background: #f6fbf7ec;
+  font-weight: 700;
 }
 .recapPhoto {
   background: var(--tint);

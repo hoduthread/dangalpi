@@ -3,6 +3,113 @@ import { test, expect } from '@playwright/test'
 import { openWorkspace } from './openWorkspace'
 test.use({ serviceWorkers: 'block' })
 
+test('recap copies the latest PNG and keeps image download available if clipboard access fails', async ({
+  page: p,
+}) => {
+  await openWorkspace(p, '/')
+  const btn = (name: string) => p.getByRole('button', { name, exact: true })
+  // Intercept the OS write, but use the browser's real ClipboardItem and PNG encoder.
+  await p.evaluate(() => {
+    Object.defineProperty(navigator, 'canShare', { value: () => true })
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        async write(items: ClipboardItem[]) {
+          if (items.length !== 1 || items[0].types.join() !== 'image/png') throw Error('Expected one PNG')
+          const png = await items[0].getType('image/png')
+          const reader = new FileReader()
+          const loaded = new Promise<void>((resolve, reject) => {
+            reader.onload = () => resolve()
+            reader.onerror = () => reject(reader.error)
+          })
+          reader.readAsDataURL(png)
+          await loaded
+          const canvas = document.querySelector<HTMLCanvasElement>('.recap canvas')!
+          if (reader.result !== canvas.toDataURL()) throw Error('Stale preview')
+        },
+      },
+    })
+  })
+  await btn('작업 로그').click()
+  await btn('뜨개 결산').click()
+  await expect(btn('공유하기')).toHaveCount(0)
+  await btn('복사하기').click()
+  await expect(btn('복사 완료')).toBeVisible()
+  await p.getByLabel('카드 제목').fill('겨울 뜨개 기록')
+  await expect(btn('복사하기')).toBeEnabled()
+  await btn('복사하기').click()
+  await expect(btn('복사 완료')).toBeVisible()
+  await btn('일간').click()
+  await p.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }))
+  await btn('복사하기').click()
+  await expect(p.locator('.recapPreview [role=alert]')).toContainText('이미지 저장')
+  const download = p.waitForEvent('download')
+  await btn('이미지 저장').click()
+  expect((await download).suggestedFilename()).toMatch(/^dangalpi-day-.*\.png$/)
+  await btn('닫기').click()
+  await btn('기록 카드').click()
+  await expect(btn('공유하기')).toBeVisible()
+})
+
+test('recap accepts pasted or dropped images and keeps the chosen photo style without saving the photo', async ({
+  page: p,
+}) => {
+  const btn = (name: string) => p.getByRole('button', { name, exact: true })
+  await openWorkspace(p, '/')
+  await btn('작업 로그').click()
+  await btn('뜨개 결산').click()
+  const paste = btn('붙여넣기')
+  const alert = p.locator('.recap [role=alert]')
+  await expect(btn('이미지 불러오기')).toBeVisible()
+  await p.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined })
+  })
+  await paste.click()
+  await expect(alert).toContainText('클립보드를 열 수 없어요')
+  await p.evaluate(async () => {
+    const blob = await (await fetch('/icon-192.png')).blob()
+    const items = [new ClipboardItem({ 'text/plain': new Blob(['text'], { type: 'text/plain' }) })]
+    Object.defineProperty(navigator, 'clipboard', { value: { read: async () => items.splice(0, 1) } })
+    items.push(new ClipboardItem({ 'image/png': blob }))
+  })
+  await paste.click()
+  await expect(alert).toContainText('클립보드에 이미지가 없어요')
+  await paste.click()
+  await expect(btn('포토형')).toHaveAttribute('aria-pressed', 'true')
+  await expect(alert).toHaveCount(0)
+  await btn('배경형').click()
+  const zoom = p.locator('.recapPhoto input').first()
+  await zoom.press('End')
+  const transfer = await p.evaluateHandle(async () => {
+    const dt = new DataTransfer()
+    const image = await (await fetch('/icon-512.png')).blob()
+    dt.items.add(new File([image], 'test.png', { type: 'image/png' }))
+    return dt
+  })
+  const preview = p.locator('.recap canvas')
+  await preview.dispatchEvent('dragover', { dataTransfer: transfer })
+  await expect(p.locator('.recapDrop')).toBeVisible()
+  await preview.dispatchEvent('drop', { dataTransfer: transfer })
+  await expect(p.locator('.recapDrop')).toHaveCount(0)
+  await expect(zoom).toHaveValue('100')
+  await expect(btn('배경형')).toHaveAttribute('aria-pressed', 'true')
+  await btn('사진 제거').click()
+  const sendPaste = () =>
+    p.evaluate(
+      (clipboardData) =>
+        document.dispatchEvent(
+          new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }),
+        ),
+      transfer,
+    )
+  expect(await sendPaste()).toBe(false)
+  await expect(btn('이미지 변경')).toBeVisible()
+  await btn('닫기').click()
+  expect(await sendPaste()).toBe(true)
+  await btn('뜨개 결산').click()
+  await expect(btn('사진 제거')).toHaveCount(0)
+})
+
 test('choose a period and edit a transient photo without importing it or changing the log', async ({
   page: p,
 }) => {
@@ -78,6 +185,10 @@ test('choose a period and edit a transient photo without importing it or changin
   expect(shaded !== shifted).toBe(true)
   await click('사진 위치 초기화')
   expect((await image()) === original).toBe(true)
+  const replace = p.waitForEvent('filechooser')
+  await click('이미지 변경')
+  await (await replace).setFiles('public/icon-192.png')
+  await expect(btn('배경형')).toHaveAttribute('aria-pressed', 'true')
   for (const name of ['포토형', '미니멀형', '폴라로이드형']) {
     await click(name)
     await expect(btn(name)).toHaveAttribute('aria-pressed', 'true')
