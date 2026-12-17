@@ -939,7 +939,14 @@ export function Reader(props: Props) {
       }
       const bands = detect(canvas, area)
       const draft = editing
-        ? { ...editing, page: b.page, rect: area, bands: [], chartCorners: undefined }
+        ? {
+            ...editing,
+            page: b.page,
+            rect: area,
+            bands: [],
+            sourceBands: undefined,
+            chartCorners: undefined,
+          }
         : {
             ...region(b.page, area, tr('구간') + ' ' + (b.regions.length + 1), Math.max(1, bands.length)),
             bands,

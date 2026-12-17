@@ -3,6 +3,7 @@ import { fitted, gridBounds, gridMap, gridContains, validChartCorners } from './
 import { tr } from './i18n.ts'
 import { positive, type Gauge } from './gauge.ts'
 import { inPassage, validLinks, type Links } from './links.ts'
+import { validLineGroups } from './groupBands.ts'
 import {
   hasPartial,
   repeatPlan,
@@ -41,6 +42,7 @@ export type Region = {
   chartCorners?: Point[]
   across?: Across
   bands: Point[]
+  sourceBands?: Point[]
   links?: Links
   notes: Record<string, string>
   initial: number
@@ -433,7 +435,7 @@ export function validateRegion(r: Region, completed = false) {
     (![0, 2, 5].includes(r.mode) || !validRepeat(r))
   )
     return tr('반복할 단의 범위를 확인하세요.')
-  if (!validLinks(r)) return tr('연결한 단과 마지막 반복 단수를 확인하세요.')
+  if (!validLinks(r) || !validLineGroups(r)) return tr('단별 원문과 마지막 반복 단수를 확인하세요.')
   if (!validChartCorners(r)) return tr('차트의 네 모서리를 확인하세요.')
   if (r.targetCm !== undefined && (!Number.isFinite(r.targetCm) || r.targetCm <= 0))
     return tr('목표 길이는 0보다 큰 숫자로 입력하거나 비워 두세요.')

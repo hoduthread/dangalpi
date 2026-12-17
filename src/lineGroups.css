@@ -1,0 +1,130 @@
+.lineGroups {
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  overflow: hidden;
+  background: white;
+}
+.lineHeading {
+  width: 100%;
+  min-height: 40px;
+  padding: 7px 11px;
+  justify-content: flex-start;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 700;
+  gap: 7px;
+}
+.lineHeading b {
+  margin-left: auto;
+  flex: none;
+  background: var(--mint);
+  color: #315d48;
+  font-size: 12px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  font-variant-numeric: tabular-nums;
+}
+.lineHeading[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.lineGroups > small {
+  display: block;
+  line-height: 1.45;
+  padding: 0 11px 9px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.printedLines {
+  max-height: 248px;
+  overflow: auto;
+  scrollbar-width: thin;
+  border-top: 1px solid var(--edge);
+}
+.printedLine:first-child {
+  padding-top: 5px;
+}
+.printedLine:last-child {
+  padding-bottom: 5px;
+}
+.printedLine[data-grouped] .lineStrip,
+.lineBoundary[data-joined] {
+  background: #eff6ef;
+  box-shadow: inset 3px 0 var(--green);
+}
+.lineStrip {
+  display: flex;
+  min-height: 24px;
+  padding: 1px 10px 1px 3px;
+  gap: 3px;
+  align-items: center;
+}
+.lineStrip b {
+  flex: 0 0 44px;
+  text-align: center;
+  color: var(--green);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.lineStrip canvas {
+  min-width: 0;
+  width: 100%;
+  max-height: 23px;
+  object-fit: contain;
+  object-position: left;
+  mix-blend-mode: multiply;
+}
+.lineBoundary {
+  width: 100%;
+  padding: 0 9px;
+  height: 32px;
+  font-size: 12px;
+  color: var(--muted);
+  gap: 4px;
+  border-radius: 0;
+}
+.lineBoundary::before,
+.lineBoundary::after {
+  content: '';
+  width: 14px;
+  border-top: 1px dashed #c9c5bc;
+}
+.lineBoundary::before {
+  flex: 1;
+}
+.lineBoundary span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 620;
+  gap: 2px;
+  min-width: 66px;
+  padding: 2px 4px;
+  color: #315d48;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: white;
+}
+.lineBoundary[data-joined]::before,
+.lineBoundary[data-joined]::after {
+  border: none;
+}
+.lineBoundary[data-joined] span {
+  border-color: #cedfd1;
+}
+.lineBoundary:disabled span {
+  color: var(--muted);
+  font-size: 11px;
+  border-color: var(--edge);
+}
+.lineBoundary:focus-visible {
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  .lineBoundary:enabled:hover span {
+    color: white;
+    background: var(--green);
+  }
+  .lineBoundary:enabled:hover::before {
+    border-color: var(--green);
+  }
+}

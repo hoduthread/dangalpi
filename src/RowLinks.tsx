@@ -301,9 +301,9 @@ export function RowLinks({
       : chosen.size
         ? tr('{0} · 원문을 누르거나 여러 줄을 드래그하세요.', groupName(selected))
         : paired && !missing && !complete
-          ? tr('다른 창의 남은 단도 연결해 주세요.')
+          ? tr('다른 창에서도 남은 단의 원문을 지정하세요.')
           : complete && target === undefined
-            ? tr('연결이 끝났어요. 수정할 단을 누르거나 연결을 적용하세요.')
+            ? tr('모든 단을 지정했어요. 수정할 단을 누르거나 선택을 적용하세요.')
             : tr('같은 지시를 쓰는 단 번호를 모두 누른 뒤 원문을 누르세요.')
   return (
     <>
@@ -317,15 +317,15 @@ export function RowLinks({
         selected={selected}
         assign={assign}
       />
-      <aside className="regionEditor modal linkEditor" aria-label={tr('단 연결')}>
+      <aside className="regionEditor modal linkEditor" aria-label={tr('단별 원문 지정')}>
         <div className="editorHeading">
-          <h2>{tr('단 연결')}</h2>
+          <h2>{tr('단별 원문 지정')}</h2>
           <b className="linkTotal" aria-live="polite">
             {valid ? tr('총') + ' ' + total + tr('단') : tr('단수 확인')}
           </b>
           <div className="grow" />
           <Icon
-            label={tr('연결 되돌리기')}
+            label={tr('지정 되돌리기')}
             icon={Undo2}
             disabled={!undo}
             onClick={() => {
@@ -402,7 +402,7 @@ export function RowLinks({
                 {tr('남은 단 {0}개', missing)} →
               </button>
             ) : (
-              <b aria-live="polite">{tr('연결한 단 {0}개', size)}</b>
+              <b aria-live="polite">{tr('원문 지정 {0}단', size)}</b>
             )}
             {size > 48 && (
               <div className="row">
@@ -415,7 +415,7 @@ export function RowLinks({
               </div>
             )}
           </div>
-          <div className="linkRows" role="group" aria-label={tr('단 연결')}>
+          <div className="linkRows" role="group" aria-label={tr('단별 원문 지정')}>
             {Array.from({ length: Math.min(48, size - page * 48) }, (_, i) => {
               const n = page * 48 + i + 1
               const key = areas[n - 1]?.join(',')
@@ -452,7 +452,7 @@ export function RowLinks({
             </button>
           </div>
           <label className="linkInput">
-            {tr('연결할 단')}
+            {tr('원문을 지정할 단')}
             <input
               value={input}
               placeholder={complete ? tr('선택 사항') : '1, 5 / 2-4'}
@@ -474,7 +474,7 @@ export function RowLinks({
                   switchSide(e.target.checked)
                 }}
               />
-              {tr('참고 창도 같은 단으로 연결')}
+              {tr('참고 창에도 단별 원문 지정')}
             </label>
           )}
           {!partner && (
@@ -501,7 +501,7 @@ export function RowLinks({
               )
             }
           >
-            {tr('연결 적용')}
+            {tr('선택 적용')}
           </button>
         </footer>
       </aside>

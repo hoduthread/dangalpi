@@ -4,10 +4,11 @@ import { fitted, inView } from './chartGeometry'
 import { LengthFields } from './GaugeControls'
 import { decimal } from './gauge'
 import { RowLinks } from './RowLinks'
+import { LineGroups } from './LineGroups'
 import { OrderPreview, RepeatPicker, RepeatToggle } from './RepeatControls'
 import { hasPartial, repeatPlan, validRepeat } from './repeats'
 import { tr } from './i18n.ts'
-import { ArrowRight, Check, ChevronDown, Hand, Link2, Plus, Ruler, Scan, Trash2, X } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown, Hand, ScanText, Plus, Ruler, Scan, Trash2, X } from 'lucide-react'
 import { useRef, useState, useEffect } from 'react'
 import {
   band,
@@ -253,12 +254,12 @@ function RepeatSetup({
             onClick={connect}
             title={
               r.links
-                ? tr('연결한 단 {0}개', r.rows) + (r.links.partner ? ' · A + B' : '')
+                ? tr('원문 지정 {0}단', r.rows) + (r.links.partner ? ' · A + B' : '')
                 : tr('여러 줄을 묶거나 같은 지시를 다시 뜰 때')
             }
           >
-            <Link2 size={16} />
-            {r.links ? tr('단 연결 수정') : tr('단 연결')}
+            <ScanText size={16} />
+            {r.links ? tr('단별 원문 수정') : tr('단별 원문 지정')}
             <ArrowRight size={16} />
           </button>
           {ranges}
@@ -266,14 +267,24 @@ function RepeatSetup({
       )}
       {!chart && r.links && (
         <div className="spread linkSummary">
-          <small>{tr('연결한 단 {0}개', r.rows) + (r.links.partner ? ' · A + B' : '')}</small>
+          <small>{tr('원문 지정 {0}단', r.rows) + (r.links.partner ? ' · A + B' : '')}</small>
           <button className="link" onClick={() => change({ links: undefined, bands: [] })}>
-            {tr('연결 해제')}
+            {tr('원문 지정 해제')}
           </button>
         </div>
       )}
+      {!chart && !r.links && !expanded && (
+        <LineGroups
+          book={book}
+          r={r}
+          change={(patch) => {
+            seek(undefined)
+            change({ ...patch, ...(perRow ? { counters: [{ ...r.counters[0], times: 0 }] } : {}) })
+          }}
+        />
+      )}
       <div className="repeatBox">
-        {!r.links && (
+        {!r.links && !r.sourceBands && (
           <div className="spread">
             <span>
               {chart ? tr('차트 단수') : tr('선택한 줄 수')}
@@ -372,7 +383,7 @@ function RepeatSetup({
           ) : (
             <span>
               {r.rows || '–'}
-              {chart || r.links ? tr('단') : tr('줄')} ×{' '}
+              {chart || r.links || r.sourceBands ? tr('단') : tr('줄')} ×{' '}
               {(r.links?.last !== undefined ? r.times - 1 : r.times) || '–'}
               {tr('회')}
               {r.links?.last !== undefined && ' + ' + tr('{0}단', r.links.last)}
@@ -585,7 +596,15 @@ export function RegionEditor({
       number,
       Pick<
         Region,
-        'rows' | 'times' | 'bands' | 'cursor' | 'mode' | 'links' | 'repeatRange' | 'repeatRanges'
+        | 'rows'
+        | 'times'
+        | 'bands'
+        | 'sourceBands'
+        | 'cursor'
+        | 'mode'
+        | 'links'
+        | 'repeatRange'
+        | 'repeatRanges'
       >
     >(),
   )
@@ -600,13 +619,14 @@ export function RegionEditor({
       rect: initial.rect,
       chartCorners: undefined,
       bands: [],
+      sourceBands: undefined,
       cursor: prev.mode === 5 ? prev.cursor : 0,
     }))
     fold(false)
   }, [initial.rect, initial.page, r.rect])
   const [stitchIndex, setStitchIndex] = useState(() => shapingIndex(initial))
   const change: EditRegion = (data) => set({ ...r, ...data })
-  const detected = bands.length ? bands : initial.bands
+  const detected = bands.length ? bands : (initial.sourceBands ?? initial.bands)
   const repeatable = [0, 2, 5].includes(r.mode)
   const goal = r.mode === 2 ? 0 : r.mode
   const simple = !advanced && !tasks && goal !== 4
@@ -659,6 +679,7 @@ export function RegionEditor({
       rows,
       times: r.times,
       bands,
+      sourceBands: r.sourceBands,
       cursor,
       mode: r.mode,
       links,
@@ -686,6 +707,7 @@ export function RegionEditor({
               ? 1
               : r.rows,
       bands: lines ? detected : [],
+      sourceBands: undefined,
       links: undefined,
       repeatRange: undefined,
       repeatRanges: undefined,
@@ -707,6 +729,7 @@ export function RegionEditor({
             repeatRanges,
             rows: links.rows.length,
             bands: [],
+            sourceBands: undefined,
             cursor: 0,
           })
           connect(false)
@@ -762,7 +785,7 @@ export function RegionEditor({
               </button>
             </div>
             <RegionModes selected={goal} choose={mode} advanced={advanced} />
-            {preview && !r.links && (
+            {preview && !r.links && (goal !== 0 || (!r.sourceBands && r.bands.length < 2)) && (
               <Preview src={preview} r={previewDone === undefined ? r : { ...r, done: previewDone }} />
             )}
             {goal === 1 && (
@@ -906,7 +929,7 @@ export function RegionEditor({
                     }
                   />
                 </div>
-                {detected.length > 0 && !r.links && [0, 2, 4].includes(r.mode) && (
+                {detected.length > 0 && !r.links && !r.sourceBands && [0, 2, 4].includes(r.mode) && (
                   <button
                     className="soft"
                     onClick={() =>

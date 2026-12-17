@@ -416,7 +416,7 @@ export function Progress(props: Props) {
                       {tr('차트')}
                     </>
                   ) : r.links && r.times === 1 ? (
-                    tr('단 연결')
+                    tr('단별 원문 지정')
                   ) : r.mode === 3 && r.targetCm ? (
                     tr('목표') + ' ' + r.targetCm + 'cm'
                   ) : r.mode === 2 ? (
