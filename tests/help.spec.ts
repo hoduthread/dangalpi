@@ -28,6 +28,30 @@ test('help searches synonyms across topics and preserves reading progress', asyn
   await expect(page.getByRole('button', { name: '12단 완료' })).toBeVisible()
 })
 
+test('help intro actions align on one row and wrap flush left when space runs out', async ({ page }) => {
+  await openWorkspace(page, '/')
+  await page.locator('header .openHelp').click()
+  const actions = page.locator('.helpStartActions')
+  await expect(actions).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 })
+    const [practice, preview] = await actions.locator('button, a').evaluateAll((items) =>
+      items.map((item) => {
+        const { x, y } = item.getBoundingClientRect()
+        const arrow = item.lastElementChild!.getBoundingClientRect()
+        return { x, y, center: arrow.y + arrow.height / 2 }
+      }),
+    )
+    if (width === 320 && preview.y > practice.y) {
+      expect(preview.x).toBe(practice.x)
+    } else {
+      expect(preview.x).toBeGreaterThan(practice.x)
+      expect(preview.center).toBeCloseTo(practice.center)
+    }
+  }
+})
+
 test('help is reachable on a narrow phone with all topics localized', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
   await openWorkspace(page, '/')

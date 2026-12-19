@@ -123,13 +123,15 @@ export function HelpDialog({ close, practice }: { close: () => void; practice: (
                   '도안을 열고 읽을 줄을 누르세요. 단 완료로 단수를 세고, 표시도 함께 옮기려면 구간을 지정하세요.',
                 )}
               </p>
-              <button onClick={practice}>
-                <CirclePlay size={18} />
-                {tr('예시 도안으로 둘러보기')} <ChevronRight size={15} />
-              </button>
-              <a href="./about.html" target="_blank" rel="noopener noreferrer">
-                {tr('기능 미리보기')} <ChevronRight size={15} />
-              </a>
+              <div className="helpStartActions">
+                <button onClick={practice}>
+                  <CirclePlay />
+                  {tr('예시 도안으로 둘러보기')} <ChevronRight />
+                </button>
+                <a href="./about.html" target="_blank" rel="noopener noreferrer">
+                  {tr('기능 미리보기')} <ChevronRight />
+                </a>
+              </div>
             </div>
             <nav className="helpTopics" aria-label={tr('도움말 목차')}>
               {topics.map((item) => (

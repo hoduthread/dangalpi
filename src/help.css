@@ -88,16 +88,35 @@ dialog.wide:has(.helpSearch) {
 .helpStart strong {
   font-size: 17px;
 }
-.helpStart a {
+.helpStartActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 14px;
+  margin-top: 3px;
+}
+.helpStartActions button,
+.helpStartActions a {
   display: inline-flex;
   align-items: center;
-  margin-left: 12px;
-  padding: 8px 0;
+  gap: 5px;
+  min-height: 38px;
+  max-width: 100%;
+  font-size: 14px;
+  line-height: 1.4;
+  font-weight: 700;
+  color: #2c6448;
+  text-align: left;
+}
+.helpStartActions svg:last-child {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.8;
+  flex: none;
+}
+.helpStartActions a {
   text-decoration: underline;
   text-underline-offset: 3px;
-  color: inherit;
-  font-size: 14px;
-  font-weight: 650;
 }
 .helpStart p,
 .helpEntries p {
@@ -105,14 +124,6 @@ dialog.wide:has(.helpSearch) {
   line-height: 1.58;
   margin-top: 5px;
   color: #51574f;
-}
-.helpStart button {
-  min-height: 38px;
-  font-size: 14px;
-  font-weight: 700;
-  color: #2c6448;
-  margin-top: 3px;
-  text-align: left;
 }
 .helpTopics {
   display: grid;
