@@ -503,6 +503,57 @@ test('a PDF with explicit sizes and row numbers only uses manual links and repea
   await expect(p.locator('.repeatTotal')).toContainText('총 18단')
 })
 
+test('two-line ribbing follows RS and WS until the knitter measures and finishes', async ({ page: p }) => {
+  await openWorkspace(p, '/')
+  await p.getByLabel('도안 파일').setInputFiles({
+    name: 'rib.pdf',
+    mimeType: 'application/pdf',
+    buffer: pdf(['Row 1: RS', 'Row 2: WS']),
+  })
+  await btn(p, '도안 열기').click()
+  await btn(p, '구간 지정').click()
+  const a = (await p.locator('.page .image canvas').boundingBox())!
+  await p.mouse.move(a.x + 0.07 * a.width, a.y + 0.15 * a.height)
+  await p.mouse.down()
+  await p.mouse.move(a.x + 0.55 * a.width, a.y + 0.26 * a.height, { steps: 6 })
+  await p.mouse.up()
+  await btn(p, '길이 도달').click()
+  await p.getByLabel('목표 길이 (cm)').fill('9')
+  await p.getByLabel('첫 단의 면').selectOption('1')
+  const lines = p.getByLabel('반복할 줄 수', { exact: true })
+  await expect(lines).toHaveValue('1')
+  await btn(p, '반복할 줄 수 늘리기').click()
+  await expect(p.locator('.repeatBox')).toContainText('1 → 2 → 1')
+  await btn(p, '한 줄씩 ↓').click()
+  await btn(p, '길이 도달').click()
+  await expect(lines).toHaveValue('2')
+  await btn(p, '뜨기 시작').click()
+  const top = () => p.getByTestId('active-row').evaluate((el) => parseFloat(el.style.top))
+  const first = await top()
+  await expect(p.locator('.lengthLine')).toHaveText('1 / 2줄')
+  await btn(p, '1단 완료').click()
+  const second = await top()
+  expect(second).toBeGreaterThan(first)
+  await expect(p.locator('.sideLabel')).toContainText('안면')
+  await btn(p, '집중 모드').click()
+  await btn(p, '2단 완료').click()
+  expect(await top()).toBe(first)
+  await expect(p.locator('.sideLabel')).toContainText('겉면')
+  await btn(p, '한 단 되돌리기').click()
+  await expect(p.locator('.saveStatus')).toHaveText('기기에 저장됨')
+  await p.reload()
+  await expect(p.locator('.lengthLine')).toHaveText('2 / 2줄')
+  expect(await top()).toBe(second)
+  await btn(p, '목표 9cm').click()
+  await expect(lines).toHaveValue('2')
+  await btn(p, '저장').click()
+  await btn(p, '2단 완료').click()
+  await btn(p, '3단 완료').click()
+  await expect(btn(p, '4단 완료')).toBeVisible()
+  await btn(p, '구간 종료').click()
+  await expect(btn(p, '완료됨')).toBeVisible()
+})
+
 async function selectWrappedText(p: Page) {
   await openWorkspace(p, '/')
   await p.getByLabel('도안 파일').setInputFiles({

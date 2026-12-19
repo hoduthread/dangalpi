@@ -212,6 +212,9 @@ export function removeBookmark(b: Book) {
   if (current(b)?.page !== b.page && b.readingLine?.page !== b.page) b.focus = false
 }
 export const openEnd = (r: Region) => [3, 4].includes(r.mode)
+// Length controls when to stop. Existing single-area goals stay fixed,
+// while multi-line goals follow the repeating source index from line().
+export const fixedBand = (r: Region) => r.mode === 1 || (r.mode === 3 && r.rows === 1)
 export const limit = (r: Region) => repeatPlan(r).total
 // Earlier versions could encode "every row" as a finite task covering exactly
 // the original section. Only that legacy rule should grow when we add repeats.
@@ -267,7 +270,7 @@ export const box = ([a, b]: Point, [x, y]: Point): Box => [
 ]
 export function band(r: Region, i = line(r)): Box {
   if (fitted(r)) return gridBounds(r, i, i + 1)
-  if ([1, 3].includes(r.mode)) return r.rect
+  if (fixedBand(r)) return r.rect
   if (r.links?.rows[i]) return inPassage(r.rect, r.links.rows[i])
   const [x, y, w, h] = r.rect
   const pair = r.bands[i]
@@ -277,7 +280,7 @@ export function band(r: Region, i = line(r)): Box {
 // boundaries stay in the original page coordinates.
 export function readingBand(r: Region, i = line(r)): Box {
   const raw = band(r, i)
-  if (r.links || ![0, 2, 4].includes(r.mode)) return raw
+  if (r.links || fixedBand(r) || r.mode === 5) return raw
   const [x, y, w, h] = raw
   const pad = Math.min(h * 0.2, 0.004)
   const prev = r.bands[i - 1]
@@ -316,7 +319,7 @@ export function locate(r: Region, y: number, x?: number) {
 
 // A fixed area can contain a whole paragraph. Only use row-based regions as guides.
 export function markedRow(b: Book, p: Point): Point | undefined {
-  const matches = (r: Region) => r.page === b.page && ![1, 3].includes(r.mode) && gridContains(r, p)
+  const matches = (r: Region) => r.page === b.page && !fixedBand(r) && gridContains(r, p)
   const active = current(b)
   const r = active && matches(active) ? active : b.regions.find(matches)
   if (!r) return
@@ -364,7 +367,7 @@ export function crop(b: Book): Box | undefined {
       ? gridBounds(r)
       : gridBounds(r, Math.max(0, i - b.window), Math.min(r.rows, i + b.window + 1))
   }
-  if ([1, 3].includes(r.mode) || (b.window === 3 && r.mode === 5)) return r.rect
+  if (fixedBand(r) || (b.window === 3 && r.mode === 5)) return r.rect
   if (r.links) {
     // Keep the physical context around a reused instruction, even across columns.
     if (b.window === 3) return r.rect

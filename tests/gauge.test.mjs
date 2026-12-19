@@ -1,10 +1,58 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { countFor, decimal, lengthEstimate, validGauge } from '../src/gauge.ts'
-import { region, validateRegion } from '../src/model.ts'
+import {
+  band,
+  crop,
+  face,
+  line,
+  makeBook,
+  markedRow,
+  move,
+  readingBand,
+  region,
+  rowProgress,
+  validateRegion,
+} from '../src/model.ts'
 
 const section = () => ({ ...region(0, [0, 0, 1, 1], 'body', 1, 3), first: 51, done: 11, targetCm: 18.5 })
 const swatch = { stitches: 11, widthCm: 5, rows: 14, heightCm: 5 }
+test('length goals cycle the selected lines until manually closed, independent of side and gauge', () => {
+  const b = makeBook('rib', 'Rib', 'pdf')
+  const r = region(0, [0.1, 0.2, 0.8, 0.3], 'Rib', 1, 3)
+  b.regions = [r]
+  b.window = 0
+  r.face = 1
+  r.targetCm = 9
+  assert.deepEqual(crop(b), r.rect)
+  assert.deepEqual(readingBand(r), r.rect)
+  assert.equal(markedRow(b, [0.5, 0.3]), undefined)
+  r.rows = 3
+  r.bands = [
+    [0.22, 0.28],
+    [0.31, 0.4],
+    [0.44, 0.48],
+  ]
+  for (let i = 0; i < 30; i++) {
+    assert.equal(line(r), i % 3)
+    assert.equal(band(r)[1], r.bands[i % 3][0])
+    assert.deepEqual(
+      crop(b).map((x) => x.toFixed(6)),
+      readingBand(r).map((x) => x.toFixed(6)),
+    )
+    assert.equal(face(r), i % 2 ? '안면 WS' : '겉면 RS')
+    move(b, 1)
+  }
+  assert.deepEqual(rowProgress(b), { row: 31, goal: null, done: 30 })
+  assert.equal(lengthEstimate(r, swatch).left, 0)
+  assert.equal(validateRegion(r), '')
+  move(b, -1)
+  assert.equal(line(r), 2)
+  move(b, 0)
+  assert.deepEqual(rowProgress(b), { row: null, goal: 29, done: 29 })
+  move(b, -1)
+  assert.equal(line(r), 2)
+})
 test('gauge scales the actual swatch and rounds fractional targets up', () => {
   assert.equal(countFor(45, swatch.stitches / swatch.widthCm), 99)
   assert.equal(countFor(18.5, swatch.rows / swatch.heightCm), 52)

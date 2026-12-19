@@ -20,6 +20,7 @@ import {
   type Task,
   type StitchPart,
   finalStitches,
+  fixedBand,
   setRepeats,
   faces,
   limit,
@@ -37,7 +38,7 @@ import {
 import { Icon, Modal, NumberField, Stepper } from './ui'
 
 function Preview({ src, r }: { src: string; r: Region }) {
-  const count = [1, 3].includes(r.mode) ? 1 : r.rows
+  const count = fixedBand(r) ? 1 : r.rows
   return (
     <div className="preview">
       <div>
@@ -947,6 +948,28 @@ export function RegionEditor({
                   </label>
                   <FirstFace r={r} change={change} />
                 </div>
+                <div className="repeatBox">
+                  <div className="spread">
+                    <span>
+                      {tr('반복할 줄 수')}
+                      <small aria-live="polite">
+                        {r.rows > 1
+                          ? r.rows <= 4
+                            ? Array.from({ length: r.rows + 1 }, (_, i) => (i % r.rows) + 1).join(' → ') +
+                              ' …'
+                            : '1 → 2 → … → ' + r.rows + ' → 1 …'
+                          : tr('두 줄을 번갈아 뜨면 2로 설정하세요.')}
+                      </small>
+                    </span>
+                    <Stepper
+                      label={tr('반복할 줄 수')}
+                      value={r.rows}
+                      change={(rows) =>
+                        change({ rows, bands: rows > 1 && rows === detected.length ? detected : [] })
+                      }
+                    />
+                  </div>
+                </div>
                 <LengthFields
                   gauge={book.gauge}
                   r={draft}
@@ -1071,22 +1094,25 @@ export function RegionEditor({
                     }
                   />
                 </div>
-                {detected.length > 0 && !r.links && !r.sourceBands && [0, 2, 4].includes(r.mode) && (
-                  <button
-                    className="soft"
-                    onClick={() =>
-                      change(
-                        r.bands.length
-                          ? { bands: [] }
-                          : { bands: detected, rows: detected.length, cursor: 0 },
-                      )
-                    }
-                  >
-                    {r.bands.length
-                      ? tr('균등 분할로 변경')
-                      : tr('감지한') + ' ' + detected.length + tr('줄 적용')}
-                  </button>
-                )}
+                {detected.length > 0 &&
+                  !r.links &&
+                  !r.sourceBands &&
+                  ([0, 2, 4].includes(r.mode) || (goal === 3 && detected.length > 1)) && (
+                    <button
+                      className="soft"
+                      onClick={() =>
+                        change(
+                          r.bands.length
+                            ? { bands: [] }
+                            : { bands: detected, rows: detected.length, cursor: 0 },
+                        )
+                      }
+                    >
+                      {r.bands.length
+                        ? tr('균등 분할로 변경')
+                        : tr('감지한') + ' ' + detected.length + tr('줄 적용')}
+                    </button>
+                  )}
               </>
             )}
             <TaskFields r={r} change={change} tasks={tasks} />

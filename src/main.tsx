@@ -1265,10 +1265,10 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
                   if (
                     prev.mode !== value.mode ||
                     prev.first !== value.first ||
-                    prev.rows !== value.rows ||
                     prev.times !== value.times ||
                     JSON.stringify(partialRanges(prev)) !== JSON.stringify(partialRanges(value)) ||
-                    limit(prev) !== limit(value)
+                    // A length section's line cycle doesn't affect row checkpoints.
+                    (value.mode !== 3 && (prev.rows !== value.rows || limit(prev) !== limit(value)))
                   )
                     sectionChanged(v, index)
                   else if (

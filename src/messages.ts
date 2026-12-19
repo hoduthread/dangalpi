@@ -2765,6 +2765,31 @@ export const messages: Record<string, readonly [string, string, string, string]>
   ],
   '이전 쪽': ['Previous page', '前のページ', '上一页', 'Página anterior'],
   '쪽 선택': ['Select page', 'ページ選択', '选择页码', 'Elegir página'],
+  보기: ['View', '表示', '视图', 'Vista'],
+  '페이지 보기 방식': ['Page layout', 'ページ表示', '页面布局', 'Vista de páginas'],
+  '한 쪽씩 보기': ['Single page', '単ページ', '单页', 'Una página'],
+  '연속 스크롤': ['Continuous scroll', '連続スクロール', '连续滚动', 'Desplazamiento continuo'],
+  '두 쪽 펼쳐보기': ['Two pages', '見開き', '双页', 'Dos páginas'],
+  '표지 따로 보기': [
+    'Show cover separately',
+    '表紙を単独で表示',
+    '单独显示封面',
+    'Ver la portada por separado',
+  ],
+  '여러 쪽인 PDF에서 쪽 번호 옆의 보기 버튼을 눌러 한 쪽씩 보기, 연속 스크롤, 두 쪽 펼쳐보기 중 하나를 선택하세요.':
+    [
+      'In a multi-page PDF, use View next to the page number to choose Single page, Continuous scroll or Two pages.',
+      '複数ページのPDFでは、ページ番号の横の表示ボタンで単ページ・連続スクロール・見開きから選べます。',
+      '在多页 PDF 中，点击页码旁的视图按钮，选择单页、连续滚动或双页。',
+      'En un PDF de varias páginas, pulsa Vista junto al número de página para elegir Una página, Desplazamiento continuo o Dos páginas.',
+    ],
+  '2·3쪽을 나란히 보려면 표지 따로 보기를 켜세요. 집중 모드와 구간 편집을 마치면 이전 보기 방식으로 돌아와요.':
+    [
+      'Turn on Show cover separately to pair pages 2 and 3. Your previous layout returns when you leave focus mode or finish editing a section.',
+      '2・3ページを並べるには「表紙を単独で表示」をオンにします。集中モードや区間の編集を終了すると元の表示に戻ります。',
+      '开启单独显示封面，即可并排查看第 2、3 页。退出专注模式或完成区段编辑后，将恢复之前的布局。',
+      'Activa Ver la portada por separado para juntar las páginas 2 y 3. Al salir del modo de concentración o terminar de editar una sección, se recupera la vista anterior.',
+    ],
   '페이지 미리보기': ['Page previews', 'ページ一覧', '页面预览', 'Vista previa de páginas'],
   '쪽 번호': ['Page number', 'ページ番号', '页码', 'Número de página'],
   '쪽 이동': ['Go to page', 'ページへ移動', '跳转到页面', 'Ir a la página'],
@@ -2828,6 +2853,21 @@ export const messages: Record<string, readonly [string, string, string, string]>
   '단별 작업 추가': ['Add row task', '段別作業追加', '添加行任务', 'Añadir tarea'],
   단수: ['Rows', '段数', '行数', 'Vueltas'],
   '줄 수': ['Lines', '行数', '行数', 'Líneas'],
+  '반복할 줄 수': ['Lines to repeat', '繰り返す行数', '重复行数', 'Líneas a repetir'],
+  '두 줄을 번갈아 뜨면 2로 설정하세요.': [
+    'Set to 2 to alternate two lines.',
+    '2行を交互に編むなら2に設定します。',
+    '两行交替编织时设为 2。',
+    'Elige 2 para alternar dos líneas.',
+  ],
+  '{0} / {1}줄': ['Line {0} / {1}', '{0} / {1}行', '第 {0} / {1} 行', 'Línea {0} / {1}'],
+  '고무단 두 줄을 번갈아 뜨려면 두 줄을 함께 선택하고 반복할 줄 수를 2로 설정하세요. 단 완료를 누를 때마다 1 → 2 → 1 순서로 표시돼요. 목표 길이를 직접 잰 뒤 구간 종료를 누르세요.':
+    [
+      'For two-row ribbing, select both lines and set Lines to repeat to 2. Completing a row moves the guide from 1 to 2 and back. Measure your work and end the section at the target length.',
+      'ゴム編みの2行を一緒に選び、繰り返す行数を2にします。1段終えるたびに1 → 2 → 1と移動します。実際に長さを測り、目標に達したら区間を終了してください。',
+      '若罗纹要交替织两行，请同时选中两行并将重复行数设为 2。每完成一排，标记就按 1 → 2 → 1 的顺序移动。请实际测量长度，达到目标后结束区段。',
+      'Para un elástico de dos vueltas, selecciona ambas líneas y pon 2 en Líneas a repetir. Al completar cada vuelta, la guía alterna entre 1 y 2. Mide el tejido y termina la sección al alcanzar la longitud deseada.',
+    ],
   '한 줄씩 ↓': ['Line by line ↓', '1行ずつ ↓', '逐行 ↓', 'Línea a línea ↓'],
   '위에서 아래로': ['Top to bottom', '上から下へ', '从上往下', 'De arriba abajo'],
   '아래에서 위로': ['Bottom to top', '下から上へ', '从下往上', 'De abajo arriba'],

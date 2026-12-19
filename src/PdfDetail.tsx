@@ -7,7 +7,7 @@ import { fileFor } from './storage'
 
 // Reuse the PDF worker while reading the main page and reference together.
 const sources = new Map<string, { task: Promise<PDFDocumentLoadingTask>; uses: number }>()
-function acquire(id: string) {
+export function acquire(id: string) {
   const source = sources.get(id) ?? {
     task: fileFor(id).then((file) => {
       if (!file) throw Error()

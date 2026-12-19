@@ -37,6 +37,7 @@ import {
   face,
   hits,
   limit,
+  line,
   modes,
   openEnd,
   phase,
@@ -284,6 +285,11 @@ export function Progress(props: Props) {
   )
   const manualTools = r && openEnd(r) && (
     <div className="row manualTools" inert={locked}>
+      {r.mode === 3 && r.rows > 1 && (
+        <span className="lengthLine">
+          <Repeat2 size={14} aria-hidden /> {tr('{0} / {1}줄', line(r) + 1, r.rows)}
+        </span>
+      )}
       {r.mode === 3 && <LengthProgress r={r} gauge={b.gauge} />}
       {r.mode === 4 && (
         <>

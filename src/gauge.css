@@ -101,6 +101,23 @@ output.gaugeResult strong + strong {
 .manualTools:has(.gaugeProgress) button {
   flex: none;
 }
+.manualTools:has(.lengthLine) {
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.lengthLine {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--green);
+  font-weight: 650;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.lengthLine + .gaugeProgress {
+  flex-basis: 90px;
+  margin-right: 0;
+}
 @media (max-width: 420px) {
   .gaugeForm .gaugeSection {
     gap: 8px;

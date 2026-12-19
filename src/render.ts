@@ -71,12 +71,13 @@ export async function inspectFile(
 // Decode the archive once while flipping pages. Keep the compressed image
 // files, never full-size canvases for the other pages.
 let activePhotos: { id: string; pages: Promise<Blob[]> } | undefined
-async function renderPage(
+export async function renderPage(
   b: Book,
   page: number,
   signal: AbortSignal,
   cover = false,
   shared?: PDFDocumentProxy,
+  maxWidth = 2100,
 ) {
   let task: PDFDocumentLoadingTask | undefined
   try {
@@ -121,7 +122,7 @@ async function renderPage(
       if (signal.aborted) return
       const base = p.getViewport({ scale: 1 })
       const viewport = p.getViewport({
-        scale: Math.min((cover ? 320 : 2100) / base.width, (cover ? 400 : 3400) / base.height),
+        scale: Math.min((cover ? 320 : maxWidth) / base.width, (cover ? 400 : 3400) / base.height),
       })
       canvas.width = Math.ceil(viewport.width)
       canvas.height = Math.ceil(viewport.height)
@@ -254,20 +255,34 @@ export function renderCover(book: Book, signal: AbortSignal) {
 // Read-only chart crops can draw from the mounted page. A second Surface would
 // reparent that DOM canvas, so ordinary readers must always get their own.
 let readerSource: { key: string; canvas: HTMLCanvasElement } | undefined
-export function useCanvas(b: Book, page: number, usage: 'reader' | 'crop' | 'surface' = 'surface') {
-  useEffect(
-    () => () => {
-      if (activePhotos?.id === b.id) activePhotos = undefined
-    },
-    [b.id],
-  )
-  const key = [
+function sourceKey(b: Book, page: number) {
+  return [
     b.id,
     page,
     b.contrast,
     JSON.stringify(b.scans?.[page]),
     b.kind === 'demo' ? language() : '',
   ].join(':')
+}
+export function useReaderSource(b: Book, canvas?: HTMLCanvasElement) {
+  const key = sourceKey(b, b.page)
+  useEffect(() => {
+    if (!canvas) return
+    const source = { key, canvas }
+    readerSource = source
+    return () => {
+      if (readerSource === source) readerSource = undefined
+    }
+  }, [key, canvas])
+}
+export function useCanvas(b: Book, page: number, usage: 'crop' | 'surface' = 'surface') {
+  useEffect(
+    () => () => {
+      if (activePhotos?.id === b.id) activePhotos = undefined
+    },
+    [b.id],
+  )
+  const key = sourceKey(b, page)
   const sizeKey =
     b.kind === 'pdf' && hasSizeList(b.sizeChoice) && b.sizeChoice.highlight !== false
       ? JSON.stringify(b.sizeChoice)
@@ -296,14 +311,6 @@ export function useCanvas(b: Book, page: number, usage: 'reader' | 'crop' | 'sur
       })
     return () => controller.abort()
   }, [key, sizeKey, usage])
-  useEffect(() => {
-    if (usage !== 'reader' || !state.canvas || state.key !== key) return
-    const source = { key, canvas: state.canvas }
-    readerSource = source
-    return () => {
-      if (readerSource === source) readerSource = undefined
-    }
-  }, [key, state, usage])
   if (state.key !== key) return { key }
   return state.sizeKey === sizeKey ? state : { ...state, sizeMarks: undefined }
 }
