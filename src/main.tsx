@@ -77,7 +77,7 @@ import {
 import { advanceLabel, Progress, TextReader, WorkManager } from './Progress'
 import { Reader, type Tool } from './Reader'
 import { LibraryDialog } from './LibraryDialog'
-import { SettingsDialog, StatsChoice } from './SettingsDialog'
+import { SettingsDialog } from './SettingsDialog'
 import { Support } from './Support'
 import { NewsDialog } from './Feedback'
 import { feedbackEnabled } from './feedbackConfig'
@@ -912,7 +912,6 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
                 <ChevronRight size={16} />
               </button>
             )}
-            <StatsChoice />
             <Support />
             <div className="settingsLinks">
               {feedbackEnabled && (

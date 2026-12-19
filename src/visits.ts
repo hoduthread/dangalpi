@@ -159,31 +159,31 @@ function applyOptOut(value: boolean) {
   listeners.forEach((listener) => listener())
 }
 export function setStatsEnabled(enabled: boolean) {
-  applyOptOut(!enabled)
   try {
     if (enabled) localStorage.removeItem(optOutKey)
     else localStorage.setItem(optOutKey, '1')
-    return true
   } catch {
     return false
   }
+  applyOptOut(!enabled)
+  return true
 }
 
 send()
-if (page === '/') {
+if (page === '/' || page === '/privacy.html') {
   window.addEventListener('storage', (e) => {
     if (e.key === optOutKey || e.key === null) applyOptOut(readOptOut())
   })
-  if (configured) {
+  window.addEventListener('pageshow', () => {
+    away = false
+    applyOptOut(readOptOut())
+  })
+  if (configured && page === '/') {
     document.addEventListener('visibilitychange', updateTime)
     window.addEventListener('offline', updateTime)
     window.addEventListener('online', updateTime)
     window.addEventListener('pagehide', () => {
       away = true
-      updateTime()
-    })
-    window.addEventListener('pageshow', () => {
-      away = false
       updateTime()
     })
     updateTime()

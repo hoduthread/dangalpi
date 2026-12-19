@@ -10,7 +10,7 @@ async function capture(page: Page, baseURL?: string) {
   test.skip(!code, 'Build with VITE_GOATCOUNTER_CODE to exercise the counter')
   const hits: Request[] = []
   // Serve the local build at its production origin and block all external requests.
-  await page.route('**/*', async (route) => {
+  await page.context().route('**/*', async (route) => {
     const request = route.request()
     const url = new URL(request.url())
     if (url.origin === origin) {
@@ -20,7 +20,7 @@ async function capture(page: Page, baseURL?: string) {
     if (url.hostname.endsWith('.goatcounter.com')) hits.push(request)
     return route.abort()
   })
-  await page.addInitScript(() => {
+  await page.context().addInitScript(() => {
     Object.defineProperty(navigator, 'webdriver', { value: false })
     if (location.hash === '#gpc') Object.defineProperty(navigator, 'globalPrivacyControl', { value: true })
     if (location.hash === '#dnt') Object.defineProperty(navigator, 'doNotTrack', { value: '1' })
@@ -264,41 +264,77 @@ test('Drive connection only counts a successful manual login, never credentials 
   expect(await event.headerValue('authorization')).toBeNull()
 })
 
-test('the local opt out and browser signals stop both visits and usage events', async ({
+test('privacy settings apply to the open workspace and persist across reloads', async ({
   page,
   baseURL,
 }) => {
-  const { hits } = await capture(page, baseURL)
+  const { hits, names } = await capture(page, baseURL)
   await page.goto(origin)
   await page.locator('.welcomeSkip').click()
   await page.locator('.openSettings').click()
-  const stats = page.getByLabel('이용 통계 보내기')
+  await expect(page.getByLabel('이용 통계 보내기')).toHaveCount(0)
+  const popup = page.waitForEvent('popup')
+  await page.getByRole('link', { name: '개인정보 처리 안내' }).click()
+  const privacy = await popup
+  await privacy.getByRole('link', { name: '방문 통계 설정' }).click()
+  const stats = privacy.getByLabel('이용 통계 보내기')
+  await expect(stats).toBeInViewport()
+  await expect(stats).toBeChecked()
+  await expect.poll(() => names().sort()).toEqual(['/', '/privacy.html', '체류-시작'].sort())
   await stats.uncheck()
-  await expect.poll(() => hits.length).toBe(2)
   await page.keyboard.press('Escape')
   await page.locator('header .logButton').click()
   await page.locator('.openRecap').click()
   await expect(page.locator('.recap canvas')).toBeVisible()
-  expect(hits).toHaveLength(2)
+  expect(hits).toHaveLength(3)
   await page.reload()
-  await page.locator('.openSettings').click()
+  await privacy.reload()
   await expect(stats).not.toBeChecked()
-  await page.keyboard.press('Escape')
   await page.locator('header .logButton').click()
   await page.locator('.openRecap').click()
   await expect(page.locator('.recap canvas')).toBeVisible()
-  await page.goto(origin + '/privacy.html')
-  await page.evaluate(() => localStorage.removeItem('dangalpi.stats.off'))
+  expect(hits).toHaveLength(3)
+  await stats.check()
+  await page.keyboard.press('Escape')
+  await page.locator('.openRecap').click()
+  await expect.poll(names).toContain('기능-결산열기')
+})
+
+test('browser privacy signals override the checkbox and suppress visits', async ({ page, baseURL }) => {
+  const { hits } = await capture(page, baseURL)
   for (const hash of ['#gpc', '#dnt']) {
-    await page.goto(origin + '/?test=' + hash.slice(1) + hash)
-    await page.locator('.openSettings').click()
+    await page.goto(origin + '/privacy.html?test=' + hash.slice(1) + hash)
+    const stats = page.getByLabel('이용 통계 보내기')
     await expect(stats).toBeDisabled()
     await expect(stats).not.toBeChecked()
+    await expect(page.locator('#statsHint')).toContainText('추적 방지')
   }
-  expect(hits).toHaveLength(2)
+  expect(hits).toHaveLength(0)
+})
+
+test('privacy tabs stay in sync and a failed write cannot show a saved opt out', async ({
+  page,
+  context,
+}) => {
+  const other = await context.newPage()
+  await Promise.all([page.goto('/privacy.html'), other.goto('/privacy.html')])
+  const stats = page.locator('#statsChoice')
+  await stats.uncheck()
+  await expect(other.locator('#statsChoice')).not.toBeChecked()
+  await other.locator('#statsChoice').check()
+  await expect(stats).toBeChecked()
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw Error('blocked')
+    }
+  })
+  await stats.click()
+  await expect(stats).toBeChecked()
+  await expect(page.locator('#statsHint')).toContainText('저장하지 못했어요')
 })
 
 test('visit privacy notice keeps its policy link in all languages', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
   await page.goto('/privacy.html#visits')
   for (const lang of ['ko', 'en', 'ja', 'zh-Hans', 'es']) {
     await page.evaluate((locale) => localStorage.setItem('dangalpi.language', locale), lang)
@@ -306,6 +342,10 @@ test('visit privacy notice keeps its policy link in all languages', async ({ pag
     await expect(page.locator('html')).toHaveAttribute('lang', lang)
     const notice = page.locator('[data-copy="visitPrivacy"]')
     const usage = page.locator('[data-copy="usageData"]')
+    await page.locator('a[href="#statsChoice"]').click()
+    await expect(page.locator('#statsChoice')).toBeInViewport()
+    if (lang !== 'ko') await expect(page.locator('.statsChoice')).not.toContainText(/[가-힣]/)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     await expect(usage).toContainText('GoatCounter')
     if (lang !== 'ko') await expect(usage).not.toContainText(/[가-힣]/)
     await expect(notice.locator('a')).toHaveAttribute('href', 'https://www.goatcounter.com/help/privacy')

@@ -1,4 +1,4 @@
-import './visits'
+import { privacySignal, setStatsEnabled, statsEnabled, subscribeStats } from './visits'
 import { language, tr } from './i18n.ts'
 
 // Brackets mark the existing link or emphasis element. Keep destinations in HTML.
@@ -89,7 +89,8 @@ const copy: Record<string, Record<Exclude<ReturnType<typeof language>, 'ko'>, st
   kitSync: {
     en: 'Your kit is stored in your browser by default. Only when you enable kit sync does your browser send yarn, needles, notes, purchase details, yarn photos and identifiers for changes and deletions directly to the selected private Drive folder. Photos are separate files. Existing files may remain after you delete an item or disconnect. Kit backups include purchase details and photos.',
     ja: '道具箱は初期状態ではブラウザに保存されます。道具箱の同期を有効にした場合のみ、糸・針の一覧、メモ、購入情報、糸の写真、変更や削除を識別する情報がブラウザから選択した非公開の Drive フォルダに直接送られます。写真は別ファイルです。項目の削除後や接続解除後もファイルが残ることがあります。道具箱のバックアップにも購入情報と写真が含まれます。',
-    'zh-Hans': '工具箱默认保存在浏览器中。仅在开启工具箱同步后，浏览器才会将毛线、针、备注、购买信息、毛线照片及用于识别更改和删除的标识符直接发送至所选的私人云端硬盘文件夹。照片单独保存。删除条目或断开连接后，文件可能仍然保留。工具箱备份也包含购买信息和照片。',
+    'zh-Hans':
+      '工具箱默认保存在浏览器中。仅在开启工具箱同步后，浏览器才会将毛线、针、备注、购买信息、毛线照片及用于识别更改和删除的标识符直接发送至所选的私人云端硬盘文件夹。照片单独保存。删除条目或断开连接后，文件可能仍然保留。工具箱备份也包含购买信息和照片。',
     es: 'Por defecto, el costurero se guarda en el navegador. Solo al activar su sincronización se envían hilos, agujas, notas, compras, fotos de hilos e identificadores de cambios y eliminaciones directamente a la carpeta privada elegida de Drive. Las fotos se guardan por separado. Los archivos pueden permanecer tras eliminar artículos o desconectar la cuenta. Las copias del costurero también incluyen compras y fotos.',
   },
   longSession: {
@@ -147,28 +148,25 @@ const copy: Record<string, Record<Exclude<ReturnType<typeof language>, 'ko'>, st
       'Web3Forms 最多保留新提交的反馈 30 天。开发者收到的通知邮件不显示你的 IP 地址，邮件单独保存。Web3Forms 可能会将 IP 地址和邮箱地址发送给垃圾邮件过滤服务。请参阅 [Web3Forms 隐私政策]。',
     es: 'Web3Forms guarda los nuevos envíos hasta 30 días. Los avisos por correo no muestran tu dirección IP y el equipo de Dangalpi los guarda por separado. Web3Forms puede enviar direcciones IP y de correo a servicios de filtrado de spam. Consulta la [política de privacidad de Web3Forms].',
   },
-  visits: {
-    en: 'Visit statistics',
-    ja: 'アクセス統計',
-    'zh-Hans': '访问统计',
-    es: 'Estadísticas de visitas',
-  },
   visitData: {
     en: 'When a page opens, Dangalpi sends GoatCounter the public page path, screen size and the domain of recognized referring sites when available. We use aggregate counts by country, browser and operating system to understand site usage. We never send patterns, file names, notes, work logs or account information to GoatCounter.',
     ja: 'サイトの利用状況を把握するため、ページを開くと公開ページのパス、画面サイズ、判別できた主な参照元のドメインをGoatCounterに送信します。国、ブラウザ、OSごとに集計します。編み図、ファイル名、メモ、作業記録、アカウント情報は送信しません。',
-    'zh-Hans': '为了解网站使用情况，Dangalpi 会在打开页面时向 GoatCounter 发送公开页面路径、屏幕尺寸和可识别的主要来源网站域名。我们按国家、浏览器和操作系统汇总统计，不会发送图解、文件名、笔记、编织记录或账号信息。',
+    'zh-Hans':
+      '为了解网站使用情况，Dangalpi 会在打开页面时向 GoatCounter 发送公开页面路径、屏幕尺寸和可识别的主要来源网站域名。我们按国家、浏览器和操作系统汇总统计，不会发送图解、文件名、笔记、编织记录或账号信息。',
     es: 'Al abrir una página, Dangalpi envía a GoatCounter la ruta pública, el tamaño de pantalla y, si se reconoce, el dominio del sitio de origen. Para conocer el uso del sitio, agrupamos las visitas por país, navegador y sistema operativo. No enviamos patrones, nombres de archivos, notas, registros de trabajo ni datos de la cuenta.',
   },
   usageData: {
-    en: 'In the reader, we send GoatCounter fixed labels for cumulative visible-tab time thresholds and actions such as adding a pattern, completing a row, adding a note, saving a recap or connecting Drive. We do not send exact durations, row numbers or user identifiers. Turn off visits and usage counts in this browser under Settings & backup → Display → Send usage statistics.',
-    ja: 'リーダーではタブの表示時間が一定の長さに達したときや、編み図の追加、段の完了、メモの追加、まとめの保存、Drive 連携などの際に、決まった項目名だけを GoatCounter に送ります。正確な滞在時間、段番号、ユーザー識別子は送りません。設定・バックアップ → 表示設定 → 利用統計を送信 で、このブラウザの訪問・利用統計を停止できます。',
-    'zh-Hans': '在阅读器中，标签页累计可见时长达到指定阈值，或添加图解、完成一行、添加笔记、保存总结、连接 Drive 时，我们只向 GoatCounter 发送固定的事件名称。不会发送精确时长、行号或用户标识符。可在设置与备份 → 显示设置 → 发送使用统计中关闭此浏览器的访问和使用统计。',
-    es: 'En el lector enviamos a GoatCounter etiquetas fijas al alcanzar ciertos tiempos acumulados con la pestaña visible o al añadir un patrón, terminar una vuelta, añadir una nota, guardar un resumen o conectar Drive. No enviamos duraciones exactas, números de vuelta ni identificadores de usuario. Puedes desactivar las estadísticas de este navegador en Ajustes y copias → Pantalla → Enviar estadísticas de uso.',
+    en: 'In the reader, we send GoatCounter fixed labels for cumulative visible-tab time thresholds and actions such as adding a pattern, completing a row, adding a note, saving a recap or connecting Drive. We do not send exact durations, row numbers or user identifiers.',
+    ja: 'リーダーではタブの表示時間が一定の長さに達したときや、編み図の追加、段の完了、メモの追加、まとめの保存、Drive 連携などの際に、決まった項目名だけを GoatCounter に送ります。正確な滞在時間、段番号、ユーザー識別子は送りません。',
+    'zh-Hans':
+      '在阅读器中，标签页累计可见时长达到指定阈值，或添加图解、完成一行、添加笔记、保存总结、连接 Drive 时，我们只向 GoatCounter 发送固定的事件名称。不会发送精确时长、行号或用户标识符。',
+    es: 'En el lector enviamos a GoatCounter etiquetas fijas al alcanzar ciertos tiempos acumulados con la pestaña visible o al añadir un patrón, terminar una vuelta, añadir una nota, guardar un resumen o conectar Drive. No enviamos duraciones exactas, números de vuelta ni identificadores de usuario.',
   },
   visitPrivacy: {
     en: 'GoatCounter distinguishes repeat visits without cookies by processing IP addresses and browser details in memory for up to 8 hours. Individual pageviews are not stored. We skip counting when your browser signals DNT or GPC. [GoatCounter privacy policy]',
     ja: 'GoatCounterはCookieを使わず、IPアドレスとブラウザ情報を最大8時間メモリ上で処理し、重複したアクセスを判別します。個別の閲覧履歴は保存しません。ブラウザがDNTまたはGPCを送信した場合は集計しません。[GoatCounterのプライバシーポリシー]',
-    'zh-Hans': 'GoatCounter 不使用 Cookie，通过在内存中处理 IP 地址和浏览器信息来识别重复访问，最长保留 8 小时。我们不保存单次访问记录。浏览器发出 DNT 或 GPC 信号时不参与统计。[GoatCounter 隐私政策]',
+    'zh-Hans':
+      'GoatCounter 不使用 Cookie，通过在内存中处理 IP 地址和浏览器信息来识别重复访问，最长保留 8 小时。我们不保存单次访问记录。浏览器发出 DNT 或 GPC 信号时不参与统计。[GoatCounter 隐私政策]',
     es: 'GoatCounter distingue visitas repetidas sin cookies. Para ello procesa la dirección IP y los datos del navegador en memoria durante un máximo de 8 horas. No guardamos visitas individuales. Si el navegador envía la señal DNT o GPC, omitimos el recuento. [Política de privacidad de GoatCounter]',
   },
   services: {
@@ -210,4 +208,27 @@ if (lang !== 'ko') {
     )
   })
   document.title = document.querySelector('h1')!.textContent + ' · ' + tr('단갈피')
+}
+
+const choice = document.querySelector<HTMLInputElement>('#statsChoice')
+if (choice) {
+  const hint = document.getElementById('statsHint')!
+  const refresh = () => {
+    choice.checked = statsEnabled()
+    choice.disabled = privacySignal()
+    hint.textContent = tr(
+      choice.disabled
+        ? '브라우저의 추적 방지 설정에 따라 통계를 보내지 않아요.'
+        : '이 브라우저에서 통계를 보내지 않으려면 체크를 해제하세요. 작업 타이머와 결산은 계속 사용할 수 있어요.',
+    )
+  }
+  choice.addEventListener('change', () => {
+    if (!setStatsEnabled(choice.checked)) {
+      refresh()
+      hint.textContent = tr('설정을 저장하지 못했어요. 브라우저의 사이트 데이터 저장 권한을 확인하세요.')
+    }
+  })
+  subscribeStats(refresh)
+  refresh()
+  choice.closest<HTMLElement>('.statsChoice')!.hidden = false
 }

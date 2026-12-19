@@ -92,7 +92,7 @@ Google 로그인에 승인된 JavaScript 원본은 `https://dangalpi.com`과 기
 
 GitHub Actions 저장소 변수 `GOATCOUNTER_CODE`에는 사이트 주소의 공개 서브도메인만 넣는다. 비우고 재배포하면 집계를 중지한다. GoatCounter 관리 화면에서 통계 공개와 개별 페이지뷰 저장을 끈다.
 
-`https://dangalpi.com`에서만 [GoatCounter의 /count](https://www.goatcounter.com/help/pixel)를 호출한다. 공개 페이지 방문에는 고정된 경로와 화면 크기, 알려진 유입 도메인만 보낸다. 작업실의 추가 통계에는 [이벤트](https://www.goatcounter.com/help/events) 이름과 반복 사용 집계용 설정(`e=1&ns=1`)만 보낸다. 도안 제목, 단 번호, 파일명, 메모, URL 쿼리와 해시, 계정 정보, 식별자를 붙이지 않는다. 오프라인, 자동화 브라우저, DNT 또는 GPC 활성화 시 건너뛰고 재전송하지 않는다. **설정 및 백업 → 화면 설정 → 이용 통계 보내기**를 끄면 이 브라우저의 방문과 이용 통계를 모두 중지한다.
+`https://dangalpi.com`에서만 [GoatCounter의 /count](https://www.goatcounter.com/help/pixel)를 호출한다. 공개 페이지 방문에는 고정된 경로와 화면 크기, 알려진 유입 도메인만 보낸다. 작업실의 추가 통계에는 [이벤트](https://www.goatcounter.com/help/events) 이름과 반복 사용 집계용 설정(`e=1&ns=1`)만 보낸다. 도안 제목, 단 번호, 파일명, 메모, URL 쿼리와 해시, 계정 정보, 식별자를 붙이지 않는다. 오프라인, 자동화 브라우저, DNT 또는 GPC 활성화 시 건너뛰고 재전송하지 않는다. **설정 및 백업 → 화면 설정 → [개인정보 처리 안내](https://dangalpi.com/privacy.html#visits) → 방문 통계 → 이용 통계 보내기**를 끄면 이 브라우저의 방문과 이용 통계를 모두 중지한다.
 
 GoatCounter에서 경로 필터로 아래 항목을 나눠 본다. 이벤트를 방문 수에 더하지 않는다.
 

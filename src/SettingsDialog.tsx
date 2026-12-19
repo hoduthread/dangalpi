@@ -1,7 +1,6 @@
 import { tr } from './i18n.ts'
 import { Cloud, Download, HardDrive, Monitor, Upload } from 'lucide-react'
-import { useState, useSyncExternalStore, type ReactNode } from 'react'
-import { privacySignal, setStatsEnabled, statsEnabled, subscribeStats } from './visits'
+import { useState, type ReactNode } from 'react'
 import { DrivePanel, type DriveProps } from './DrivePanel'
 import { rowProgress } from './model'
 import { Modal, type SettingsSection } from './ui'
@@ -13,34 +12,6 @@ const sections = [
   ['backup', '백업 및 복원', HardDrive],
   ['drive', '자동 동기화', Cloud],
 ] as const
-
-export function StatsChoice() {
-  const enabled = useSyncExternalStore(subscribeStats, statsEnabled)
-  const [temporary, warn] = useState(false)
-  const blocked = privacySignal()
-  return (
-    <div className="statsChoice">
-      <label>
-        <input
-          type="checkbox"
-          checked={enabled}
-          disabled={blocked}
-          aria-describedby="statsHint"
-          onChange={(e) => warn(!setStatsEnabled(e.target.checked))}
-        />
-        {tr('이용 통계 보내기')}
-      </label>
-      <small id="statsHint">
-        {tr(
-          blocked
-            ? '브라우저의 추적 방지 설정에 따라 통계를 보내지 않아요.'
-            : 'GoatCounter로 방문 수, 탭이 보인 시간 구간, 기능 사용 횟수를 집계해요. 도안 내용은 보내지 않아요.',
-        )}
-      </small>
-      {temporary && <small role="status">{tr('저장 공간을 사용할 수 없어 이번에만 적용돼요.')}</small>}
-    </div>
-  )
-}
 
 type Props = DriveProps & {
   initial?: SettingsSection

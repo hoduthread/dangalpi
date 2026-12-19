@@ -1365,30 +1365,6 @@ form,
 .settingsBody > * {
   flex: none;
 }
-.statsChoice {
-  display: grid;
-  gap: 5px;
-}
-.settingsBody .statsChoice label {
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  min-height: 36px;
-  cursor: pointer;
-}
-.statsChoice input[type='checkbox'] {
-  width: 18px;
-  height: 18px;
-  min-height: 0;
-  padding: 0;
-  flex: none;
-  margin: 0;
-  accent-color: var(--green);
-}
-.statsChoice small {
-  line-height: 1.5;
-  color: var(--muted);
-}
 @media (max-width: 380px) {
   .settingsNav button {
     font-size: 13px;

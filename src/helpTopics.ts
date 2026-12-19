@@ -744,7 +744,7 @@ export const topics: HelpTopic[] = [
       },
       {
         name: '이용 통계 보내기',
-        path: ['설정 및 백업', '화면 설정'],
+        path: ['설정 및 백업', '화면 설정', '개인정보 처리 안내', '방문 통계'],
         icon: ChartColumn,
         details: [
           'GoatCounter로 방문 수, 탭이 보인 시간 구간, 기능 사용 횟수를 집계해요. 도안 내용은 보내지 않아요.',

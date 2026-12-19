@@ -1,5 +1,18 @@
 // Korean UI strings mapped to English, Japanese, Simplified Chinese and Spanish.
 export const messages: Record<string, readonly [string, string, string, string]> = {
+  '방문 통계': ['Visit statistics', 'アクセス統計', '访问统计', 'Estadísticas de visitas'],
+  '방문 통계 설정': [
+    'Statistics settings',
+    'アクセス統計の設定',
+    '访问统计设置',
+    'Ajustes de estadísticas',
+  ],
+  '설정을 저장하지 못했어요. 브라우저의 사이트 데이터 저장 권한을 확인하세요.': [
+    'Could not save this setting. Check whether your browser allows this site to store data.',
+    '設定を保存できませんでした。サイトデータの保存が許可されているか確認してください。',
+    '无法保存设置。请检查浏览器是否允许此网站存储数据。',
+    'No se pudo guardar este ajuste. Comprueba si el navegador permite a este sitio guardar datos.',
+  ],
   '이 브라우저에서 통계를 보내지 않으려면 체크를 해제하세요. 작업 타이머와 결산은 계속 사용할 수 있어요.': [
     'Uncheck to stop sending statistics from this browser. The timer and recaps still work.',
     'このブラウザから統計を送らない場合はチェックを外してください。タイマーとまとめは引き続き使えます。',

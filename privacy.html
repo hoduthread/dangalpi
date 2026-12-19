@@ -41,6 +41,44 @@
       p {
         margin: 8px 0;
       }
+      .policyMeta {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 4px 16px;
+        font-size: 15px;
+      }
+      #visits {
+        scroll-margin-top: 16px;
+      }
+      .statsChoice {
+        margin: 16px 0;
+        padding: 10px 16px 14px;
+        border-radius: 12px;
+        background: #eaf2eb;
+        color: #2c513e;
+      }
+      .statsChoice label {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 44px;
+        font-weight: 650;
+        cursor: pointer;
+      }
+      .statsChoice input {
+        flex: none;
+        scroll-margin-top: 25vh;
+        width: 18px;
+        height: 18px;
+        margin: 0;
+        accent-color: #4a735c;
+      }
+      .statsChoice small {
+        display: block;
+        font-size: 14px;
+        line-height: 1.6;
+      }
       footer {
         border-top: 1px solid #ddd;
         margin-top: 32px;
@@ -55,7 +93,10 @@
     <nav><img width="38" src="./icon.svg" alt="" /><a data-copy="단갈피" href="./">단갈피</a></nav>
     <main>
       <h1 data-copy="개인정보 처리 안내">개인정보 처리 안내</h1>
-      <p data-copy="date">적용일 2026년 12월 16일</p>
+      <p class="policyMeta">
+        <span data-copy="date">적용일 2026년 12월 16일</span>
+        <a href="#statsChoice" data-copy="방문 통계 설정">방문 통계 설정</a>
+      </p>
       <h2 data-copy="device">기기에 저장하는 정보</h2>
       <p data-copy="deviceInfo">
         단갈피는 별도 계정 없이 사용할 수 있습니다. 도안 원본, 진도, 필기, 작업 기록, 메모, 설정을 이
@@ -116,7 +157,7 @@
         <a href="https://web3forms.com/privacy" rel="noreferrer">Web3Forms 개인정보 처리방침</a>을
         확인하세요.
       </p>
-      <h2 id="visits" data-copy="visits">방문 통계</h2>
+      <h2 id="visits" data-copy="방문 통계">방문 통계</h2>
       <p data-copy="visitData">
         단갈피는 사이트 이용 현황을 파악하기 위해 페이지를 열 때 GoatCounter로 공개 페이지 경로, 화면 크기,
         확인 가능한 주요 유입 사이트의 도메인을 보냅니다. 국가와 브라우저, 운영체제별 통계를 집계합니다.
@@ -126,13 +167,19 @@
         도안 작업실에서는 탭이 보인 누적 시간이 일정 기준에 도달했을 때와 도안 추가, 단 완료, 메모 추가,
         결산 저장, Drive 연결 같은 기능을 쓸 때 정해진 항목명만 GoatCounter에 보냅니다.
         정확한 체류 시간이나 단 번호, 사용자 식별자는 보내지 않습니다.
-        설정 및 백업 → 화면 설정 → 이용 통계 보내기에서 이 브라우저의 방문 및 이용 통계를 끌 수 있습니다.
       </p>
       <p data-copy="visitPrivacy">
         GoatCounter는 쿠키 없이 중복 방문을 구분하기 위해 IP 주소와 브라우저 정보를 최대 8시간 메모리에서
         처리합니다. 개별 방문 기록은 저장하지 않습니다. 브라우저에서 추적 방지 신호(DNT 또는 GPC)를 보내면
         집계하지 않습니다. <a href="https://www.goatcounter.com/help/privacy" rel="noreferrer">GoatCounter 개인정보 처리방침</a>
       </p>
+      <div class="statsChoice" hidden>
+        <label>
+          <input id="statsChoice" type="checkbox" aria-describedby="statsHint" />
+          <span data-copy="이용 통계 보내기">이용 통계 보내기</span>
+        </label>
+        <small id="statsHint" role="status"></small>
+      </div>
       <h2 data-copy="services">외부 서비스 및 문의</h2>
       <p data-copy="policies">
         사이트는
