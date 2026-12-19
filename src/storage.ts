@@ -518,6 +518,11 @@ export function checkBook(b: Book) {
     b.index > b.regions.length ||
     (b.freeRows !== undefined &&
       (b.kind === 'text' || !Number.isInteger(b.freeRows) || b.freeRows < 0 || b.freeRows > 999999)) ||
+    (b.freeStitches !== undefined &&
+      (b.kind === 'text' ||
+        !Number.isInteger(b.freeStitches) ||
+        b.freeStitches < 1 ||
+        b.freeStitches > 99999)) ||
     (b.readingLine !== undefined &&
       (!b.readingLine ||
         b.kind === 'text' ||

@@ -874,8 +874,48 @@ em {
   background: var(--mint);
   white-space: nowrap;
 }
-.sideLabel small {
-  font-size: 14px;
+.liveStitches {
+  color: var(--green);
+  background: var(--mint);
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  gap: 6px;
+  padding: 4px 9px;
+  font-size: 15px;
+  font-weight: 680;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.liveStitches[data-empty] {
+  background: var(--tint);
+  color: var(--muted);
+  font-weight: 550;
+  font-size: 13px;
+}
+button.liveStitches:hover {
+  background: #dcebe0;
+  color: #315d48;
+}
+.liveStitches svg[width='14'] {
+  width: 14px;
+  height: 14px;
+}
+.dockInfo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+.dockInfo .liveStitches {
+  font-size: 13px;
+}
+.dockInfo .dockAlert {
+  flex: 1 1 135px;
 }
 .bar {
   height: 7px;
@@ -1266,11 +1306,23 @@ em {
   .meter .alertsSlot {
     min-height: 34px;
   }
-  .meter .sideLabel small {
+  .meter .sideLabel .liveStitches {
     display: none;
   }
+  .meter .alertsSlot {
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .meter .alertsSlot .alerts {
+    flex: 1 1 140px;
+  }
+  .liveStitches {
+    font-size: 13px;
+    padding-inline: 7px;
+  }
   .mobileStitches {
-    display: inline;
+    display: inline-flex;
   }
   .meter .counterHead {
     grid-row: 2;
@@ -1683,6 +1735,11 @@ dialog:has(.fontPicker) {
 .modal .openingCount input {
   width: 45%;
   font-size: 16px;
+}
+.stitchCountField .link {
+  margin-top: 4px;
+  font-size: 13px;
+  min-height: 30px;
 }
 .shapingPreview {
   display: grid;
@@ -2660,6 +2717,7 @@ html:is(:lang(en), :lang(es)) .shapingLine span {
   font-variant-numeric: tabular-nums;
 }
 .freeCount > small {
+  flex-basis: 100%;
   font-size: 13px;
   color: var(--green);
   font-weight: 600;

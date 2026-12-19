@@ -39,7 +39,7 @@ import {
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
-import { RegionEditor, TextEditor } from './Editors'
+import { RegionEditor, StitchCountEditor, TextEditor } from './Editors'
 import { ToolDialog } from './KnittingTools'
 import { StitchGuide } from './StitchGuide'
 import { PatternSizeDialog, SizeLabel } from './PatternSizeDialog'
@@ -1353,6 +1353,8 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             <button className="primary">{tr('저장')}</button>
           </form>,
         )
+      case 'stitchCount':
+        return <StitchCountEditor book={b} edit={edit} close={close} />
       case 'measure':
       case 'jump': {
         const measure = d.name === 'measure',

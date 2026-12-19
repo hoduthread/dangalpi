@@ -122,6 +122,7 @@ export type Book = {
   regions: Region[]
   // Rows worked before the first section remain part of the overall total.
   freeRows?: number
+  freeStitches?: number
   readingLine?: { page: number; rect: Box }
   stickies?: import('./stickies.ts').Sticky[]
   hideStickies?: boolean
@@ -243,6 +244,16 @@ export function finalStitches(r: Region) {
   if (!r.initial || openEnd(r)) return null
   const last = r.first + limit(r) - 1
   return r.initial + r.counters.reduce((n, t) => n + t.delta * hits(t, last), 0)
+}
+// A sleeve or a new piece can start with a different count. Offer the
+// previous value for explicit reuse, never silently propagate it.
+export function previousStitches(b: Book, index: number) {
+  const at = index < 0 ? b.regions.length : index
+  if (!at) return b.freeStitches
+  const prev = b.regions[at - 1]
+  if (!prev?.initial) return
+  const count = at <= b.index ? status(prev).before : finalStitches(prev)
+  return count && count > 0 && count <= 99999 ? count : undefined
 }
 export const hits = (rule: Pick<Task, 'start' | 'interval' | 'times'>, row: number) =>
   Math.min(rule.times || Infinity, Math.max(0, 1 + Math.floor((row - rule.start) / rule.interval)))
@@ -722,6 +733,7 @@ export function countAt(p: Piece, row: number) {
 }
 // Preview the step being confirmed, even when it ends the current section.
 export function stitchesAfterStep(b: Book): number | null {
+  if (freeReading(b)) return b.freeStitches ?? null
   const p = b.pieces[b.active]
   if (p) {
     const state = phase(p)

@@ -25,10 +25,37 @@ import {
   shapingPreview,
   setRepeats,
   finalStitches,
+  previousStitches,
   stitchesAfterStep,
   matchingRows,
   upcoming,
 } from '../src/model.ts'
+test('reuse known stitches explicitly, including the actual end of a length section', () => {
+  const b = makeBook('rib', 'Test', 'pdf')
+  assert.equal(previousStitches(b, -1), undefined)
+  b.freeStitches = 109
+  move(b, 1)
+  assert.equal(stitchesAfterStep(b), 109)
+  assert.equal(previousStitches(b, -1), 109)
+  const r = region(0, [0, 0, 1, 1], 'A', 2, 3)
+  b.regions.push(r)
+  assert.equal(stitchesAfterStep(b), null)
+  r.initial = previousStitches(b, 0)
+  assert.equal(previousStitches(b, -1), undefined)
+  r.counters.push({ start: 1, interval: 2, times: 0, delta: 2, label: 'Inc' })
+  for (let n = 0; n < 5; n++) move(b, 1)
+  move(b, 0)
+  assert.equal(previousStitches(b, -1), 115)
+  const next = region(0, [0, 0, 1, 1], 'B', 4)
+  b.regions.push(next)
+  assert.equal(stitchesAfterStep(b), null)
+  next.initial = previousStitches(b, 1)
+  assert.equal(previousStitches(b, -1), 115)
+  for (let n = 0; n < 4; n++) {
+    assert.equal(stitchesAfterStep(b), 115)
+    move(b, 1)
+  }
+})
 test('count without sections, keep a separate reading line, carry prior work into a section', () => {
   const b = makeBook('read', 'read', 'pdf', 'notes.pdf', 2)
   assert.deepEqual(rowProgress(b), { done: 0, row: 1, goal: null })

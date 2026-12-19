@@ -15,6 +15,10 @@ import { useRef, useState, useEffect } from 'react'
 import {
   band,
   countAt,
+  current,
+  freeReading,
+  previousStitches,
+  status,
   everyRow,
   shapingPreview,
   type Task,
@@ -35,7 +39,7 @@ import {
   type Region,
   type Book,
 } from './model'
-import { Icon, Modal, NumberField, Stepper } from './ui'
+import { type Edit, Icon, Modal, NumberField, Stepper } from './ui'
 
 function Preview({ src, r }: { src: string; r: Region }) {
   const count = fixedBand(r) ? 1 : r.rows
@@ -529,6 +533,92 @@ function shapingIndex(r: Region) {
   return first >= 0 && r.counters.slice(first + 1).some((t) => t.delta !== 0) ? null : first
 }
 
+function StitchCountField({
+  value,
+  change,
+  previous,
+  free = false,
+  autoFocus = false,
+}: {
+  value: number
+  change: (count: number) => void
+  previous?: number
+  free?: boolean
+  autoFocus?: boolean
+}) {
+  return (
+    <div className="stitchCountField">
+      <label className="openingCount">
+        {tr(free ? '현재 코 수' : '시작 코 수')}
+        <input
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={99999}
+          placeholder={tr('선택')}
+          value={value || ''}
+          data-initial-focus={autoFocus || undefined}
+          onFocus={(e) => e.target.select()}
+          onChange={(e) => change(+e.target.value)}
+        />
+      </label>
+      {!!previous && !value && (
+        <button type="button" className="link" onClick={() => change(previous)}>
+          {tr('이전 코 수 사용 · {0}코', previous)}
+        </button>
+      )}
+    </div>
+  )
+}
+
+export function StitchCountEditor({ book, edit, close }: { book: Book; edit: Edit; close: () => void }) {
+  const r = current(book)
+  const free = freeReading(book)
+  const [value, set] = useState((free ? book.freeStitches : r?.initial) ?? 0)
+  if ((!free && !r) || r?.parts) return null
+  const draft = r && { ...r, initial: value }
+  const issue = draft ? validateRegion(draft) : ''
+  const count = draft && value ? status(draft).before : 0
+  return (
+    <Modal title={tr('코 수 설정')} close={close}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (issue) return
+          edit((next) => {
+            if (free) next.freeStitches = value || undefined
+            else current(next)!.initial = value
+          })
+          close()
+        }}
+      >
+        <StitchCountField
+          value={value}
+          change={set}
+          free={free}
+          autoFocus
+          previous={free ? undefined : previousStitches(book, book.index)}
+        />
+        {issue ? (
+          <small role="alert" className="danger">
+            {issue}
+          </small>
+        ) : r?.counters.some((t) => t.delta) ? (
+          <small>
+            {tr('이 구간의 첫 단을 뜨기 전 코 수를 적으세요.')}
+            {count > 0 && ' · ' + tr('현재 {0}코', count)}
+          </small>
+        ) : (
+          <small>{tr('매 단에 같은 코 수를 표시해요. 비워 두면 표시를 지워요.')}</small>
+        )}
+        <button className="primary" disabled={!!issue}>
+          {tr('저장')}
+        </button>
+      </form>
+    </Modal>
+  )
+}
+
 function StitchSetup({
   r,
   change,
@@ -648,18 +738,6 @@ function StitchSetup({
               </span>
             </div>
           )}
-          <label className="openingCount">
-            {tr('시작 코 수')}
-            <input
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={99999}
-              placeholder={tr('선택')}
-              value={r.initial || ''}
-              onChange={(e) => change({ initial: +e.target.value })}
-            />
-          </label>
         </div>
       )}
     </div>
@@ -1011,6 +1089,13 @@ export function RegionEditor({
             {gridChanged && initial.across && initial.cursor > 0 && (
               <small>{tr('저장하면 이 단의 가로 카운트가 초기화돼요.')}</small>
             )}
+            {simple && !r.parts && (
+              <StitchCountField
+                value={r.initial}
+                change={(initial) => change({ initial })}
+                previous={previousStitches(book, index)}
+              />
+            )}
             {simple && stitchIndex !== null && (
               <StitchSetup
                 r={r}
@@ -1040,7 +1125,7 @@ export function RegionEditor({
             {tr('단은 유지돼요. 진행 방식을 바꾸면 이 구간의 이전 작업 로그는 조회만 할 수 있어요.')}
           </small>
         )}
-        {!issue && final !== null && (
+        {!issue && final !== null && r.counters.some((t) => t.delta) && (
           <div className="stitchResult" aria-live="polite">
             <span>
               {tr('시작')} {r.initial}

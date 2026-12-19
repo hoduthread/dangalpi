@@ -586,6 +586,16 @@ export const topics: HelpTopic[] = [
         ],
       },
       {
+        name: '현재 코 수',
+        path: ['작업 패널'],
+        icon: SlidersHorizontal,
+        details: [
+          '코 수 입력을 누르거나 구간을 만들 때 시작 코 수를 적으세요. 매 단에 현재 코 수가 표시되고, 늘리거나 줄이는 단에는 증감 전후의 코 수가 함께 보여요.',
+          '이전 코 수 사용을 누르면 앞 구간의 마지막 코 수를 가져와요. 소매처럼 다른 부위를 시작할 때는 새 코 수를 적으세요.',
+        ],
+        aliases: '고정 코수 시작 코수 고무단',
+      },
+      {
         name: '단별 작업',
         path: ['작업 관리'],
         icon: SlidersHorizontal,

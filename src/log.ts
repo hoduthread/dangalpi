@@ -83,7 +83,11 @@ export function position(b: Book) {
   }
   const r = current(b)
   if (freeReading(b))
-    return { part: tr('단수 카운터'), position: (b.freeRows ?? 0) + 1 + '단 뜰 차례', stitches: null }
+    return {
+      part: tr('단수 카운터'),
+      position: (b.freeRows ?? 0) + 1 + '단 뜰 차례',
+      stitches: b.freeStitches ?? null,
+    }
   if (!r) {
     const last = b.regions.at(-1)
     return {

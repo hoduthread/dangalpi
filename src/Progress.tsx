@@ -246,6 +246,8 @@ export function Progress(props: Props) {
   const section = state === 'row' ? p.sections.find((s) => s.from <= n && n <= s.to) : null
   const offset = r && r.first !== 1
   const info = r ? status(r) : null
+  const free = freeReading(b)
+  const textRow = p && state === 'row' ? describe(p, n) : undefined
   const part = r && hasPartial(r) ? repeatStep(r, r.done) : undefined
   const taskNames = info?.due
     .filter((t) => !t.within || t.delta)
@@ -256,26 +258,35 @@ export function Progress(props: Props) {
         (t.delta ? ' ' + (t.delta > 0 ? '+' : '') + t.delta + tr('코') : ''),
     )
     .join(', ')
-  const side = p
-    ? state === 'row'
-      ? describe(p, n).rs
-        ? tr('겉면 RS')
-        : tr('안면 WS')
-      : ''
-    : r
-      ? face(r)
-      : ''
+  const side = textRow ? tr(textRow.rs ? '겉면 RS' : '안면 WS') : r ? face(r) : ''
   const nowNote = r?.notes[done]
+  const counts = r?.initial ? info : free ? { before: b.freeStitches, after: b.freeStitches } : textRow
+  const before = counts?.before,
+    after = counts?.after
   const est =
-    info && r!.initial
-      ? info.before > 0
-        ? info.before +
-          tr('코') +
-          (info.before !== info.after
-            ? ' → ' + (info.after > 0 ? info.after + tr('코') : tr('확인 필요'))
-            : '')
-        : tr('코 수 확인 필요')
-      : ''
+    before == null
+      ? ''
+      : before <= 0
+        ? tr('코 수 확인 필요')
+        : after === before
+          ? tr('현재 {0}코', before)
+          : after && after > 0
+            ? tr('{0}코 → {1}코', before, after)
+            : before + tr('코 →') + ' ' + tr('확인 필요')
+  const editable = !locked && !props.practiceStep && !r?.parts && (free || !!r)
+  const stitchCount = editable ? (
+    <button
+      className="liveStitches"
+      data-empty={!est || undefined}
+      title={tr('코 수 설정')}
+      onClick={() => open({ name: 'stitchCount' })}
+    >
+      {est || tr('코 수 입력')}
+      <SlidersHorizontal size={14} aria-hidden />
+    </button>
+  ) : est ? (
+    <span className="liveStitches">{est}</span>
+  ) : null
   const prevDisabled = p ? !step(p) : !b.index && !done
   const hasSections = !p && b.regions.length > 0
   const manageButton = !locked && (
@@ -380,7 +391,6 @@ export function Progress(props: Props) {
       </button>
     </div>
   )
-  const free = freeReading(b)
   const reading = b.readingLine
   const repeats = r ? withinRow(r) : []
   const details = r && (r.parts || repeats.length > 0) && (
@@ -432,7 +442,12 @@ export function Progress(props: Props) {
         {r?.motifs?.length ? (
           <MotifProgress key={b.id + ':' + b.index} book={b} r={r} locked={locked} />
         ) : null}
-        {dockAlert && <div className="dockAlert">{dockAlert}</div>}
+        {(dockAlert || stitchCount) && (
+          <div className="dockInfo">
+            {stitchCount}
+            {dockAlert && <div className="dockAlert">{dockAlert}</div>}
+          </div>
+        )}
         {pathButton}
         {details}
         {r?.across && <AcrossControls r={r} edit={edit} locked={locked} />}
@@ -549,7 +564,7 @@ export function Progress(props: Props) {
               {!complete && (
                 <div className="sideLabel">
                   {side && <em>{side}</em>}
-                  {!!est && <small>{est}</small>}
+                  {stitchCount}
                 </div>
               )}
             </div>
@@ -621,28 +636,25 @@ export function Progress(props: Props) {
             {r?.across && <AcrossControls r={r} edit={edit} locked={locked} />}
             {rowActions}
             {pathButton}
-            {!complete && (taskNames || nowNote || est) && (
+            {!complete && (taskNames || nowNote || stitchCount) && (
               <div
                 className={'alertsSlot' + (!taskNames && !nowNote ? ' estimateOnly' : '')}
                 inert={locked}
               >
-                {taskNames || nowNote ? (
+                {stitchCount && <span className="mobileStitches">{stitchCount}</span>}
+                {(taskNames || nowNote) && (
                   <button className="alerts" onClick={() => open({ name: nowNote ? 'note' : 'tasks' })}>
                     {taskNames && (
                       <span>
                         {tr('이번 단 ·')} {taskNames}
-                        {est && <span className="mobileStitches"> · {est}</span>}
                       </span>
                     )}
                     {nowNote && (
                       <span>
                         {tr('메모 ·')} {nowNote}
-                        {!taskNames && est && <span className="mobileStitches"> · {est}</span>}
                       </span>
                     )}
                   </button>
-                ) : (
-                  <span>{est}</span>
                 )}
               </div>
             )}
@@ -687,6 +699,7 @@ export function Progress(props: Props) {
                   {!latin && <b>{tr('단')}</b>}
                 </div>
               </div>
+              {stitchCount}
               <small aria-live="polite">{tr('누적 {0}단 완료', done)}</small>
             </div>
             {rowActions}

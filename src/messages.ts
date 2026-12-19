@@ -1942,6 +1942,41 @@ export const messages: Record<string, readonly [string, string, string, string]>
     'Se marcarán las vueltas anteriores y se actualizarán las tareas y los puntos.',
   ],
   '현재 코 수': ['Current stitches', '現在の目数', '当前针数', 'Puntos actuales'],
+  '코 수 입력': ['Set stitches', '目数を入力', '输入针数', 'Indicar puntos'],
+  '코 수 설정': ['Stitch count', '目数の設定', '设置针数', 'Número de puntos'],
+  '현재 {0}코': ['{0} sts now', '現在 {0}目', '当前 {0} 针', '{0} pts ahora'],
+  '이전 코 수 사용 · {0}코': [
+    'Use previous count · {0} sts',
+    '前の目数を使用 · {0}目',
+    '沿用之前的针数 · {0} 针',
+    'Usar recuento anterior · {0} pts',
+  ],
+  '이 구간의 첫 단을 뜨기 전 코 수를 적으세요.': [
+    'Enter the stitch count before knitting the first row of this section.',
+    'この区間の1段目を編む前の目数を入力してください。',
+    '请输入本区段第一行开始前的针数。',
+    'Indica los puntos que tenías antes de la primera vuelta de esta sección.',
+  ],
+  '매 단에 같은 코 수를 표시해요. 비워 두면 표시를 지워요.': [
+    'Show the same stitch count on every row. Clear the field to remove it.',
+    '毎段同じ目数を表示します。空欄にすると表示を消せます。',
+    '每行显示相同的针数。清空即可移除。',
+    'Se mostrará la misma cantidad en cada vuelta. Deja el campo vacío para quitarla.',
+  ],
+  '코 수 입력을 누르거나 구간을 만들 때 시작 코 수를 적으세요. 매 단에 현재 코 수가 표시되고, 늘리거나 줄이는 단에는 증감 전후의 코 수가 함께 보여요.':
+    [
+      'Tap Set stitches or enter starting stitches when you create a section. Each row shows the current count. On shaping rows you’ll see both the starting and ending counts.',
+      '「目数を入力」を押すか、区間を作るときに開始目数を入力します。毎段の目数が表示され、増し目や減らし目の段では前後の目数を確認できます。',
+      '点击“输入针数”，或在创建区段时填写起始针数。每行都会显示当前针数，加减针的行会同时显示变化前后的针数。',
+      'Pulsa Indicar puntos o introduce los puntos iniciales al crear una sección. Verás el total en cada vuelta y, si hay aumentos o disminuciones, las cantidades inicial y final.',
+    ],
+  '이전 코 수 사용을 누르면 앞 구간의 마지막 코 수를 가져와요. 소매처럼 다른 부위를 시작할 때는 새 코 수를 적으세요.':
+    [
+      'Use previous count copies the ending stitch count from the previous section. Enter a new count when starting a different piece such as a sleeve.',
+      '「前の目数を使用」で前の区間の最終目数を引き継げます。袖など別のパーツを始めるときは新しい目数を入力してください。',
+      '点击“沿用之前的针数”可复制上一区段结束时的针数。开始织袖子等其他部位时，请输入新的针数。',
+      'Usar recuento anterior copia los puntos finales de la sección anterior. Si empiezas otra pieza, como una manga, indica la nueva cantidad.',
+    ],
   '뜨고 있는 단': ['Row in progress', '編んでいる段', '正在织的行', 'Vuelta en curso'],
   적용: ['Apply', '適用', '应用', 'Aplicar'],
   책갈피: ['Bookmark', 'しおり', '书签', 'Marcador'],
