@@ -5,6 +5,7 @@ import { positive, type Gauge } from './gauge.ts'
 import { inPassage, validLinks, type Links } from './links.ts'
 import { validLineGroups } from './groupBands.ts'
 import { validMotifs, type Motif } from './motifs.ts'
+import { validPath, type ChartPath } from './chartPath.ts'
 import {
   hasPartial,
   repeatPlan,
@@ -18,7 +19,17 @@ export type Point = [number, number]
 export type SavedPlace = { page: number; rect: Box; name?: string }
 export type Bookmark = SavedPlace & { x: number }
 export type ReferenceArea = SavedPlace & { expanded: boolean }
-export type Task = { label: string; start: number; interval: number; times: number; delta: number }
+export type Task = {
+  label: string
+  start: number
+  interval: number
+  times: number
+  delta: number
+  part?: number
+  within?: number
+  count?: number
+}
+export type StitchPart = { name: string; initial: number }
 export const modes = ['한 줄씩', '영역 고정', '구간 반복', '길이 도달', '수동 이동', '차트 ↑']
 export const faces = ['표시 안 함', '겉면 시작', '안면 시작', '원통뜨기']
 export const sizes = ['1줄', '3줄', '5줄', '전체']
@@ -41,6 +52,7 @@ export type Region = {
   face: number
   reverseChart?: boolean
   chartCorners?: Point[]
+  path?: ChartPath
   across?: Across
   bands: Point[]
   sourceBands?: Point[]
@@ -48,6 +60,7 @@ export type Region = {
   notes: Record<string, string>
   initial: number
   counters: Task[]
+  parts?: StitchPart[]
   motifs?: Motif[]
 }
 // A check with a boolean state is a reusable checkbox. Older round checks have no state.
@@ -190,6 +203,7 @@ export function duplicateRegion(r: Region): Region {
   copy.title = tr('{0} 사본', r.title)
   copy.done = 0
   copy.cursor = 0
+  copy.counters.forEach((t) => delete t.count)
   return copy
 }
 export function removeBookmark(b: Book) {
@@ -205,6 +219,8 @@ export function everyRow(r: Region) {
   const t = r.counters[0]
   return (
     r.counters.length === 1 &&
+    !r.parts &&
+    !t.within &&
     t.start === r.first &&
     t.interval === 1 &&
     t.delta !== 0 &&
@@ -389,6 +405,27 @@ export function move(b: Book, action: 1 | -1 | 0) {
   b.page = (next || r).page
   if (!next) b.focus = false
 }
+export function partCounts(r: Region) {
+  const row = r.first + r.done
+  return (
+    r.parts?.map(({ name, initial }, i) => {
+      const rules = r.counters.filter((t) => t.part === i)
+      const before = rules.reduce((n, t) => n + t.delta * hits(t, row - 1), initial)
+      const after = rules.reduce((n, t) => n + t.delta * hits(t, row), initial)
+      return { name, before, after }
+    }) ?? []
+  )
+}
+
+export function withinRow(r: Region) {
+  const row = r.first + r.done
+  return r.counters.flatMap((t, i) =>
+    t.within && hits(t, row) > hits(t, row - 1)
+      ? [{ i, label: t.label, count: t.count ?? 0, goal: t.within }]
+      : [],
+  )
+}
+
 export function status(r: Region) {
   const row = r.first + r.done
   const before = r.initial + r.counters.reduce((n, t) => n + t.delta * hits(t, row - 1), 0)
@@ -441,6 +478,7 @@ export function validateRegion(r: Region, completed = false) {
     return tr('반복할 단의 범위를 확인하세요.')
   if (!validLinks(r) || !validLineGroups(r)) return tr('단별 원문과 마지막 반복 단수를 확인하세요.')
   if (!validChartCorners(r)) return tr('차트의 네 모서리를 확인하세요.')
+  if (!validPath(r)) return tr('격자와 시작 칸을 확인하세요.')
   if (r.targetCm !== undefined && (!Number.isFinite(r.targetCm) || r.targetCm <= 0))
     return tr('목표 길이는 0보다 큰 숫자로 입력하거나 비워 두세요.')
   if (r.rowGauge != null && !positive(r.rowGauge)) return tr('10cm당 단수는 0보다 큰 숫자로 입력하세요.')
@@ -478,8 +516,38 @@ export function validateRegion(r: Region, completed = false) {
   if (!Number.isInteger(r.initial) || r.initial < 0 || r.initial > 99999)
     return tr('시작 코 수를 확인하세요.')
   const last = openEnd(r) ? Infinity : r.first + limit(r) - 1
+  if (
+    r.parts !== undefined &&
+    (!Array.isArray(r.parts) ||
+      !r.parts.length ||
+      r.parts.length > 50 ||
+      r.parts.some(
+        (p) =>
+          !p ||
+          typeof p.name !== 'string' ||
+          !p.name.trim() ||
+          p.name.length > 60 ||
+          !Number.isInteger(p.initial) ||
+          p.initial < 0,
+      ) ||
+      new Set(r.parts.map((p) => p.name.trim())).size !== r.parts.length ||
+      r.parts.reduce((n, p) => n + p.initial, 0) !== r.initial ||
+      !r.initial)
+  )
+    return tr('부위 이름과 시작 코 수를 확인하세요. 이름은 서로 다르게 입력해 주세요.')
   for (const t of r.counters) {
     if (!t.label.trim()) return tr('작업 이름을 입력하세요.')
+    if (
+      (t.part !== undefined && (!Number.isInteger(t.part) || !r.parts?.[t.part])) ||
+      (r.parts && t.delta && t.part === undefined)
+    )
+      return tr('코 수가 바뀌는 부위를 선택하세요.')
+    if (
+      (t.within !== undefined && (!Number.isInteger(t.within) || t.within < 1 || t.within > 99999)) ||
+      (t.count !== undefined &&
+        (!t.within || !Number.isInteger(t.count) || t.count < 0 || t.count > t.within))
+    )
+      return tr('한 단 안의 반복 횟수를 확인하세요.')
     if (
       ![t.start, t.interval, t.times, t.delta].every(Number.isSafeInteger) ||
       t.start < r.first ||
@@ -488,6 +556,18 @@ export function validateRegion(r: Region, completed = false) {
       t.start + Math.max(0, t.times - 1) * t.interval > last
     )
       return tr('작업의 첫 단, 간격, 횟수를 구간에 맞춰 주세요.')
+  }
+  for (const [index, part] of (r.parts ?? []).entries()) {
+    const rules = r.counters.filter((t) => t.part === index && t.delta)
+    const end = Number.isFinite(last) ? last : r.first + r.done - 1
+    if (rules.reduce((n, t) => n + Math.min(0, t.delta) * hits(t, end), part.initial) >= 0) continue
+    const changes = new Float64Array(Math.min(1000000, end - r.first + 1))
+    for (const t of rules) {
+      const count = hits(t, r.first + changes.length - 1)
+      for (let i = 0; i < count; i++) changes[t.start - r.first + i * t.interval] += t.delta
+    }
+    let n = part.initial
+    for (const delta of changes) if ((n += delta) < 0) return tr('{0}의 코 수가 음수가 돼요.', part.name)
   }
   if (
     r.initial &&

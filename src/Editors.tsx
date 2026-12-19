@@ -1,5 +1,6 @@
-import { ChartOptions } from './ChartTools'
+import { ChartOptions, RowSuggestion } from './ChartTools'
 import { ChartCorners, ChartGrid } from './ChartCorners'
+import { PathSetup } from './PathPicker'
 import { fitted, inView } from './chartGeometry'
 import { LengthFields } from './GaugeControls'
 import { decimal } from './gauge'
@@ -17,6 +18,7 @@ import {
   everyRow,
   shapingPreview,
   type Task,
+  type StitchPart,
   finalStitches,
   setRepeats,
   faces,
@@ -82,14 +84,88 @@ function FirstFace({ r, change }: { r: Region; change: EditRegion }) {
 }
 
 function TaskFields({ r, change, tasks }: { r: Region; change: EditRegion; tasks: boolean }) {
+  function setParts(parts: StitchPart[], removed?: number) {
+    change({
+      initial: parts.length ? parts.reduce((sum, p) => sum + p.initial, 0) : r.initial,
+      parts: parts.length ? parts : undefined,
+      counters: r.counters.map((t) => {
+        if (t.part === undefined || removed === undefined) return t
+        return { ...t, part: t.part === removed ? undefined : t.part - Number(t.part > removed) }
+      }),
+    })
+  }
   return (
     <>
-      <NumberField
-        label={tr('구간 시작 코 수')}
-        optional
-        n={r.initial}
-        change={(initial) => change({ initial })}
-      />
+      {!r.parts && (
+        <NumberField
+          label={tr('구간 시작 코 수')}
+          optional
+          n={r.initial}
+          change={(initial) => change({ initial })}
+        />
+      )}
+      <div className="partSetup">
+        {r.parts && (
+          <>
+            <div className="spread">
+              <b>
+                {tr('부위별 코 수')} · {r.initial}
+                {tr('코')}
+              </b>
+              <button
+                className="link"
+                onClick={() =>
+                  change({ parts: undefined, counters: r.counters.map((t) => ({ ...t, part: undefined })) })
+                }
+              >
+                {tr('합계만 사용')}
+              </button>
+            </div>
+            {r.parts.map((part, i) => {
+              const patch = (data: Partial<StitchPart>) =>
+                setParts(r.parts!.map((p, j) => (j === i ? { ...p, ...data } : p)))
+              return (
+                <div className="row" key={i}>
+                  <label>
+                    {tr('부위 이름')}
+                    <input
+                      maxLength={60}
+                      value={part.name}
+                      onChange={(e) => patch({ name: e.target.value })}
+                    />
+                  </label>
+                  <NumberField
+                    label={tr('시작 코 수')}
+                    min={0}
+                    n={part.initial}
+                    change={(initial) => patch({ initial })}
+                  />
+                  <Icon
+                    label={tr('부위 삭제')}
+                    icon={Trash2}
+                    onClick={() =>
+                      setParts(
+                        r.parts!.filter((_, j) => i !== j),
+                        i,
+                      )
+                    }
+                  />
+                </div>
+              )
+            })}
+          </>
+        )}
+        <button
+          className="soft"
+          disabled={r.parts?.length === 50}
+          onClick={() =>
+            setParts([...(r.parts ?? [{ name: '', initial: r.initial }]), { name: '', initial: 0 }])
+          }
+        >
+          <Plus size={16} />
+          {tr(r.parts ? '부위 추가' : '부위별 코 수')}
+        </button>
+      </div>
       {(tasks || r.counters.length > 0) && (
         <p>
           {tr(
@@ -98,8 +174,18 @@ function TaskFields({ r, change, tasks }: { r: Region; change: EditRegion; tasks
         </p>
       )}
       {r.counters.map((t, i) => {
-        const update = (field: keyof typeof t, v: string | number) =>
-          change({ counters: r.counters.map((u, j) => (i === j ? { ...u, [field]: v } : u)) })
+        const update = (field: keyof typeof t, v: string | number | undefined) =>
+          change({
+            counters: r.counters.map((u, j) =>
+              i === j
+                ? {
+                    ...u,
+                    [field]: v,
+                    count: ['start', 'interval', 'times', 'within'].includes(field) ? undefined : u.count,
+                  }
+                : u,
+            ),
+          })
         return (
           <div className="rule" key={i}>
             <div className="row">
@@ -126,7 +212,30 @@ function TaskFields({ r, change, tasks }: { r: Region; change: EditRegion; tasks
                   change={(v) => update(key, v)}
                 />
               ))}
+              {r.parts && (
+                <label>
+                  {tr('부위 선택')}
+                  <select
+                    value={t.part ?? ''}
+                    onChange={(e) => update('part', e.target.value === '' ? undefined : +e.target.value)}
+                  >
+                    <option value="">{tr('선택')}</option>
+                    {r.parts.map((p, j) => (
+                      <option value={j} key={j}>
+                        {p.name || j + 1}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <NumberField
+                label={tr('한 단 안의 반복')}
+                optional
+                n={t.within ?? 0}
+                change={(n) => update('within', n || undefined)}
+              />
             </div>
+            {!!t.within && <small>{tr('한 번씩 눌러 세세요. 코 증감은 이 단의 합계로 입력해요.')}</small>}
           </div>
         )
       })}
@@ -140,6 +249,20 @@ function TaskFields({ r, change, tasks }: { r: Region; change: EditRegion; tasks
       >
         <Plus />
         {tr('단별 작업 추가')}
+      </button>
+      <button
+        className="soft"
+        onClick={() =>
+          change({
+            counters: [
+              ...r.counters,
+              { label: '', interval: 1, start: r.first, times: 0, delta: 0, within: 2 },
+            ],
+          })
+        }
+      >
+        <Plus size={16} />
+        {tr('한 단 안의 반복')}
       </button>
     </>
   )
@@ -243,6 +366,16 @@ function RepeatSetup({
   const plan = repeatPlan(r)
   const partial = hasPartial(r)
   const rowsLabel = chart ? tr('단수') : tr('줄 수')
+  const setRows = (rows: number) => {
+    seek(undefined)
+    change({
+      rows,
+      bands: [],
+      path: undefined,
+      cursor: 0,
+      ...(perRow ? { counters: [{ ...r.counters[0], times: 0 }] } : {}),
+    })
+  }
   const ranges = (
     <RepeatToggle open={expanded} count={plan.blocks.length} toggle={() => expand(!expanded)} />
   )
@@ -291,20 +424,10 @@ function RepeatSetup({
               {chart ? tr('차트 단수') : tr('선택한 줄 수')}
               {chart && <small>{tr('숫자 칸 제외')}</small>}
             </span>
-            <Stepper
-              label={rowsLabel}
-              value={r.rows}
-              change={(rows) =>
-                change({
-                  rows,
-                  bands: [],
-                  cursor: 0,
-                  ...(perRow ? { counters: [{ ...r.counters[0], times: 0 }] } : {}),
-                })
-              }
-            />
+            <Stepper label={rowsLabel} value={r.rows} change={setRows} />
           </div>
         )}
+        {chart && !r.links && !r.sourceBands && <RowSuggestion book={book} r={r} apply={setRows} />}
         {!partial && (!expanded || r.rows < 2) && (
           <div className="spread">
             <span>
@@ -340,7 +463,7 @@ function RepeatSetup({
             r={at === undefined ? r : { ...r, done: at }}
             close={() => aligning(false)}
             apply={(chartCorners) => {
-              change({ chartCorners })
+              change({ chartCorners, path: undefined })
               aligning(false)
             }}
           />
@@ -400,6 +523,7 @@ function RepeatSetup({
 
 // The compact form edits one shaping rule. Other reminders keep their order and values.
 function shapingIndex(r: Region) {
+  if (r.parts || r.counters.some((t) => t.within)) return null
   const first = r.counters.findIndex((t) => t.delta !== 0)
   return first >= 0 && r.counters.slice(first + 1).some((t) => t.delta !== 0) ? null : first
 }
@@ -610,8 +734,10 @@ export function RegionEditor({
     >(),
   )
   // Resizing the selection only replaces its geometry. Keep the unsaved form intact.
+  const originalRect = useRef(initial.rect)
   useEffect(() => {
-    if (initial.rect === r.rect) return
+    if (initial.rect === originalRect.current) return
+    originalRect.current = initial.rect
     layouts.current.clear()
     seek(undefined)
     set((prev) => ({
@@ -619,12 +745,13 @@ export function RegionEditor({
       page: initial.page,
       rect: initial.rect,
       chartCorners: undefined,
+      path: undefined,
       bands: [],
       sourceBands: undefined,
       cursor: prev.mode === 5 ? prev.cursor : 0,
     }))
     fold(false)
-  }, [initial.rect, initial.page, r.rect])
+  }, [initial.rect, initial.page])
   const [stitchIndex, setStitchIndex] = useState(() => shapingIndex(initial))
   const change: EditRegion = (data) => set({ ...r, ...data })
   const detected = bands.length ? bands : (initial.sourceBands ?? initial.bands)
@@ -638,6 +765,7 @@ export function RegionEditor({
     across?.stitches !== initial.across?.stitches || across?.repeats !== initial.across?.repeats
   const draft = {
     ...r,
+    path: r.mode === 5 ? r.path : undefined,
     across,
     reverseChart: r.mode === 5 ? r.reverseChart : undefined,
     chartCorners: r.mode === 5 ? r.chartCorners : undefined,
@@ -786,9 +914,13 @@ export function RegionEditor({
               </button>
             </div>
             <RegionModes selected={goal} choose={mode} advanced={advanced} />
-            {preview && !r.links && (goal !== 0 || (!r.sourceBands && r.bands.length < 2)) && (
-              <Preview src={preview} r={previewDone === undefined ? r : { ...r, done: previewDone }} />
-            )}
+            {preview &&
+              initial.rect === r.rect &&
+              !r.path &&
+              !r.links &&
+              (goal !== 0 || (!r.sourceBands && r.bands.length < 2)) && (
+                <Preview src={preview} r={previewDone === undefined ? r : { ...r, done: previewDone }} />
+              )}
             {goal === 1 && (
               <div className="repeatBox">
                 <div className="spread">
@@ -847,7 +979,12 @@ export function RegionEditor({
                 seek={seek}
               />
             )}
-            {r.mode === 5 && <ChartOptions r={r} change={change} />}
+            {r.mode === 5 && (
+              <>
+                {!completed && <PathSetup r={r} book={book} change={change} fresh={index < 0} />}
+                <ChartOptions r={r} change={change} />
+              </>
+            )}
             {gridChanged && initial.across && initial.cursor > 0 && (
               <small>{tr('저장하면 이 단의 가로 카운트가 초기화돼요.')}</small>
             )}
@@ -860,10 +997,10 @@ export function RegionEditor({
                 valid={!issue}
               />
             )}
-            {simple && otherTasks > 0 && (
+            {simple && (otherTasks > 0 || r.parts) && (
               <button className="soft" onClick={toggleAdvanced}>
-                {tr('단별 작업')} {r.counters.length}
-                {tr('개 확인')} <ArrowRight size={16} />
+                {r.parts ? tr('부위별 코 수') : tr('단별 작업') + ' ' + r.counters.length + tr('개 확인')}{' '}
+                <ArrowRight size={16} />
               </button>
             )}
           </>
@@ -897,9 +1034,7 @@ export function RegionEditor({
           <button className="advancedToggle" aria-expanded={advanced} onClick={toggleAdvanced}>
             <span>{tr('고급 설정')}</span>
             <small>
-              {repeatable && r.mode !== 5
-                ? tr('시작 단 · 겉면/안면 · 단별 작업')
-                : tr('시작 단 · 단별 작업')}
+              {tr('단별 작업')} · {tr('부위별 코 수')} · {tr('한 단 안의 반복')}
             </small>
             <ChevronDown size={16} />
           </button>

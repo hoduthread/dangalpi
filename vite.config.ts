@@ -30,11 +30,38 @@ export default defineConfig({
         for (const part of ['cmaps', 'standard_fonts', 'wasm', 'iccs', 'LICENSE'])
           cpSync('node_modules/pdfjs-dist/' + part, join(out, 'pdf', part), { recursive: true })
         copyFileSync('node_modules/pretendard/dist/LICENSE.txt', join(out, 'pretendard-license.txt'))
-        const packages = ['lucide-react', 'fflate', 'react', 'react-dom', 'idb', 'scheduler']
+        const packages = [
+          'lucide-react',
+          'fflate',
+          'react',
+          'react-dom',
+          'idb',
+          'scheduler',
+          '@pdf-lib/upng',
+          'pako',
+          'pdf-lib',
+          '@pdf-lib/standard-fonts',
+          'tslib',
+        ]
         writeFileSync(
           join(out, 'third-party.txt'),
           packages
-            .map((n) => n + '\n' + readFileSync('node_modules/' + n + '/LICENSE', 'utf8'))
+            .map(
+              (n) =>
+                n +
+                '\n' +
+                readFileSync(
+                  'node_modules/' +
+                    n +
+                    '/LICENSE' +
+                    (n === 'tslib'
+                      ? '.txt'
+                      : n === 'pdf-lib' || n === '@pdf-lib/standard-fonts'
+                        ? '.md'
+                        : ''),
+                  'utf8',
+                ),
+            )
             .join('\n\n'),
         )
         const paths = readdirSync(out, { recursive: true, withFileTypes: true })

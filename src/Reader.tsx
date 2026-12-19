@@ -1,7 +1,8 @@
 import { AcrossBand } from './ChartTools'
 import { ScreenButton, type ReaderScreen } from './ReaderScreen'
 import { ChartOverlay, ChartPin, ChartOutline } from './ChartOverlay'
-import { fitted, gridBounds, gridContains, gridMap, gridPin } from './chartGeometry'
+import { fitted, gridBounds, gridContains, gridMap, gridPin, cornersOf } from './chartGeometry'
+import { pathRange, cellAt } from './chartPath'
 import { acrossProgress, chartDirection } from './chart'
 import { tr } from './i18n.ts'
 import { inPassage } from './links'
@@ -58,12 +59,14 @@ import {
   region,
   removeBookmark,
   sizes,
+  type Book,
   type Box,
   type Point,
   type Region,
   type Stroke,
 } from './model'
 import { detect, nearbyRow, useCanvas } from './render'
+import { PdfDetail } from './PdfDetail'
 import { Icon, type Base } from './ui'
 import { PageNote, StickyBar, updateSticky } from './StickyNotes'
 import { makeSticky } from './stickies'
@@ -225,7 +228,17 @@ function Marks({
     </svg>
   )
 }
-function Surface({ image, sizeMarks }: { image: HTMLCanvasElement; sizeMarks?: Box[] }) {
+function Surface({
+  image,
+  sizeMarks,
+  book,
+  page,
+}: {
+  image: HTMLCanvasElement
+  sizeMarks?: Box[]
+  book: Book
+  page: number
+}) {
   const host = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     host.current?.replaceChildren(image)
@@ -233,6 +246,7 @@ function Surface({ image, sizeMarks }: { image: HTMLCanvasElement; sizeMarks?: B
   return (
     <>
       <div className="image" ref={host} />
+      {book.kind === 'pdf' && <PdfDetail id={book.id} page={page} image={image} />}
       {sizeMarks?.map((area, i) => (
         <span className="sizeMark" key={i} aria-hidden="true" style={rect(area)} />
       ))}
@@ -298,7 +312,7 @@ function Reference({ b, edit, linked }: Base & { linked?: { page: number; rect: 
             }}
           >
             <div style={{ position: 'absolute', ...rect([-x / w, -y / h, 1 / w, 1 / h]) }}>
-              <Surface image={canvas} sizeMarks={sizeMarks} />
+              <Surface image={canvas} sizeMarks={sizeMarks} book={b} page={ref.page} />
               <Marks items={b.ink[ref.page] || []} ratio={canvas.height / canvas.width} />
             </div>
           </div>
@@ -408,6 +422,11 @@ export function Reader(props: Props) {
   }, [stickyMode, selectedNote?.id])
   const zoomKey = focus ? 'focusZoom' : 'zoom'
   const percent = b[zoomKey] ?? 100
+  const maxZoom = b.kind === 'pdf' ? 2400 : 400
+  const zoomStep = (up: boolean) => {
+    const value = percent - Number(!up)
+    return b.kind !== 'pdf' || value < 300 ? 10 : value < 600 ? 50 : value < 1200 ? 100 : 200
+  }
   const ratio = canvas ? canvas.height / canvas.width : 1.3
   const mobile = window.matchMedia('(max-width:660px)').matches
   const gutter = full ? (mobile ? 12 : 24) : mobile ? 16 : editing ? 24 : 105
@@ -500,7 +519,7 @@ export function Reader(props: Props) {
     return preview.toDataURL()
   }
   function zoom(val: number) {
-    const next = clamp(Math.round(val), 50, 400)
+    const next = clamp(Math.round(val), 50, maxZoom)
     if (next === percent) return
     const view = scroll.current,
       el = page.current
@@ -547,6 +566,7 @@ export function Reader(props: Props) {
       b.window,
       editing ? editing.rect.join(',') : '',
       editing && visibleRow ? band(visibleRow).join(',') : '',
+      visibleRow?.path ? JSON.stringify(pathRange(visibleRow, chartDirection(visibleRow) === 'rtl')) : '',
       editing ? space.w : '',
       editing ? space.h : '',
       locateEdit,
@@ -639,6 +659,18 @@ export function Reader(props: Props) {
           center(0.5, y + h / 2)
       } else if (guide && !here) center(guide.x, guide.rect[1])
       else view.scrollTo(0, 0)
+      if (here?.path && !editing) {
+        const rtl = chartDirection(here) === 'rtl'
+        const range = pathRange(here, rtl)
+        if (range) {
+          const [x] = gridMap(here.chartCorners ?? cornersOf(here.rect)).at(
+            rtl ? range.right : range.left,
+            (line(here) + 0.5) / here.rows,
+          )
+          const pos = page.current.getBoundingClientRect().x + x * p.width - v.x
+          if (pos < 55 || pos > v.width - 18) view.scrollLeft += pos - v.width * (rtl ? 0.8 : 0.2)
+        }
+      }
       if (here && across && !across.finished) {
         // Follow the next stitch only when it would be hidden at the current zoom.
         const [x, , w] = here.rect
@@ -753,7 +785,7 @@ export function Reader(props: Props) {
     function wheel(e: WheelEvent) {
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault()
-        zoom(percent - Math.sign(e.deltaY) * 10)
+        zoom(percent - Math.sign(e.deltaY) * zoomStep(e.deltaY < 0))
       }
     }
     el.addEventListener('wheel', wheel, { passive: false })
@@ -896,7 +928,7 @@ export function Reader(props: Props) {
     if (!pointers.current.has(e.pointerId)) return
     pointers.current.set(e.pointerId, [e.clientX, e.clientY])
     if (pointers.current.size === 2 && pinch.current) {
-      const val = clamp(Math.round(distance() / pinch.current / 2) * 2, 50, 400)
+      const val = clamp(Math.round(distance() / pinch.current / 2) * 2, 50, maxZoom)
       zoom(val)
       return
     }
@@ -985,6 +1017,14 @@ export function Reader(props: Props) {
         if (index >= 0 && inks[index].checked !== undefined) {
           commit(toggleBox(index))
           return
+        }
+        if (here?.path && gridContains(here, p)) {
+          const [x, y] = gridMap(here.chartCorners ?? cornersOf(here.rect)).inverse(p)
+          const row = line(here)
+          if (Math.floor(y * here.rows) === row && cellAt(here.path.runs[row], x)) {
+            props.open({ name: 'path', x })
+            return
+          }
         }
         if (here?.mode === 4 && inside(p, here.rect))
           edit((v) => (v.regions[v.index].cursor = locate(here, p[1])))
@@ -1166,7 +1206,7 @@ export function Reader(props: Props) {
             label={tr('축소')}
             icon={Minus}
             disabled={percent <= 50}
-            onClick={() => zoom(percent - 10)}
+            onClick={() => zoom(percent - zoomStep(false))}
           />
           <button title={tr('너비에 맞추기')} onClick={() => zoom(100)}>
             {percent}%
@@ -1174,8 +1214,8 @@ export function Reader(props: Props) {
           <Icon
             label={tr('확대')}
             icon={Plus}
-            disabled={percent >= 400}
-            onClick={() => zoom(percent + 10)}
+            disabled={percent >= maxZoom}
+            onClick={() => zoom(percent + zoomStep(true))}
           />
         </div>
         <div className="row readerActions">
@@ -1339,7 +1379,7 @@ export function Reader(props: Props) {
                     clearDrag()
                   }}
                 >
-                  <Surface image={canvas} sizeMarks={sizeMarks} />
+                  <Surface image={canvas} sizeMarks={sizeMarks} book={b} page={b.page} />
                   <Marks
                     ratio={ratio}
                     items={preview || inks}
@@ -1360,8 +1400,16 @@ export function Reader(props: Props) {
                       style={rect(reading.rect)}
                     />
                   )}
-                  {fitted(visibleRow) ? (
-                    <ChartOverlay r={visibleRow} width={width} height={height} editing={!!editing} />
+                  {visibleRow && (fitted(visibleRow) || visibleRow.path) ? (
+                    <ChartOverlay
+                      r={{
+                        ...visibleRow,
+                        chartCorners: visibleRow.chartCorners ?? cornersOf(visibleRow.rect),
+                      }}
+                      width={width}
+                      height={height}
+                      editing={!!editing}
+                    />
                   ) : (
                     visibleRow && (
                       <div

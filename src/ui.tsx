@@ -36,6 +36,7 @@ export type Dialog =
     }
   | { name: 'add' | 'text'; folder?: string }
   | { name: 'photoSetup'; files: File[]; folder?: string }
+  | { name: 'pdfBundle'; files: File[]; folder?: string }
   | { name: 'pdfSetup'; draft: Book; file: File; sizes?: SizeList }
   | {
       name: 'region'
@@ -47,6 +48,7 @@ export type Dialog =
     }
   | { name: 'completed'; index: number }
   | { name: 'advance'; keyboard: boolean }
+  | { name: 'path'; x?: number }
   | { name: 'counter'; id?: string }
 export type Base = { b: Book; edit: Edit; open: (d: Dialog) => void; notice: (s: string) => void }
 export function Icon({

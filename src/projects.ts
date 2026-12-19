@@ -61,6 +61,7 @@ export function newWork(source: Book) {
   b.independent?.forEach((c) => (c.value = 0))
   b.regions.forEach((r) => {
     r.done = r.cursor = 0
+    r.counters.forEach((t) => delete t.count)
   })
   b.pieces.forEach((p) => {
     p.setup_done = p.finished = false

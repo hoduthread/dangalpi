@@ -1,0 +1,139 @@
+.pathSetup {
+  display: grid;
+  gap: 6px;
+}
+.pathSetup small {
+  line-height: 1.45;
+}
+.pathSetup .soft,
+.pathDirections button,
+.pathPicker footer button {
+  min-height: 42px;
+}
+.pathSetup .soft:disabled {
+  opacity: 0.55;
+}
+dialog.wide:has(.pathPicker) {
+  width: min(900px, calc(100vw - 20px));
+  max-height: 96dvh;
+}
+.modal:has(> .pathPicker) {
+  padding: 16px;
+  gap: 6px;
+}
+.pathPicker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.pathPicker .spread {
+  flex-wrap: wrap;
+}
+.pathPicker .spread button {
+  font-size: 13px;
+  min-width: 38px;
+  min-height: 38px;
+}
+.pathPicker small {
+  line-height: 1.5;
+  color: var(--muted);
+}
+.pathViewport {
+  overflow: auto;
+  max-height: clamp(145px, calc(94dvh - 345px), 56dvh);
+  border: 1px solid var(--edge);
+  background: var(--tint);
+  border-radius: 10px;
+  overscroll-behavior: contain;
+}
+.pathSheet {
+  position: relative;
+  cursor: crosshair;
+  touch-action: pan-x pan-y;
+  user-select: none;
+}
+.pathSheet canvas {
+  display: block;
+  width: 100%;
+}
+.pathSheet svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.pathSheet rect {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1.6;
+}
+.pathOther {
+  fill: #31906b13;
+}
+.pathHere,
+.chartOverlay .pathCandidate {
+  fill: #16806533;
+  stroke: #12725d;
+  stroke-dasharray: 5 3;
+  stroke-width: 1.5;
+}
+.pathChosen {
+  fill: #ff8b473f;
+  stroke: var(--accent);
+}
+.pathCell {
+  fill: #df502a82;
+  stroke: #c64420;
+}
+.pathDirections {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.pathDirections button {
+  border-radius: 9px;
+  background: var(--tint);
+  gap: 6px;
+  font-size: 14px;
+}
+.pathDirections button[aria-pressed='true'] {
+  background: var(--green);
+  color: white;
+}
+.pathPicker footer {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pathPicker footer .link {
+  margin-right: auto;
+  font-size: 13px;
+  padding: 3px;
+}
+.pathPicker footer .link[aria-pressed='true'] {
+  color: var(--accent);
+}
+.changePath {
+  height: 34px;
+  border-radius: 8px;
+  color: var(--green);
+  background: var(--mint);
+  font-size: 13px;
+  gap: 5px;
+  margin: 6px auto;
+}
+.meter > .changePath {
+  grid-column: 1/-1;
+  width: 100%;
+}
+@media (max-width: 885px) {
+  .meter > .changePath {
+    grid-row: 10;
+    margin: 0;
+  }
+}
+@media (max-width: 420px) {
+  .pathPicker footer button {
+    padding: 5px 10px;
+    font-size: 13px;
+  }
+}

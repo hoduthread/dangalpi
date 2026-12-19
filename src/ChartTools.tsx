@@ -1,9 +1,39 @@
 import { ArrowLeft, ArrowRight, ArrowLeftRight, Check } from 'lucide-react'
+import { useMemo } from 'react'
+import { chartRowEstimate } from './chartRows'
+import { useCanvas } from './render'
 import { chartDirection, acrossProgress, countAcross, validAcross, type Across } from './chart'
 import { tr } from './i18n.ts'
-import { current, faces, type Region } from './model'
+import { current, faces, type Region, type Book } from './model'
 import { NumberField, type Edit } from './ui'
 import './chart.css'
+
+export function RowSuggestion({
+  book,
+  r,
+  apply,
+}: {
+  book: Book
+  r: Region
+  apply: (rows: number) => void
+}) {
+  const { canvas } = useCanvas(book, r.page, 'crop')
+  const count = useMemo(
+    () => canvas && chartRowEstimate(canvas, r.rect, r.chartCorners),
+    [canvas, r.rect, r.chartCorners],
+  )
+  if (!count || count === r.rows) return null
+  return (
+    <div className="rowSuggestion">
+      <button type="button" onClick={() => apply(count)} aria-label={tr('{0}단으로 추정', count)}>
+        <span>{tr('{0}단으로 추정', count)}</span>
+        <b>
+          {tr('적용')} <ArrowRight size={15} />
+        </b>
+      </button>
+    </div>
+  )
+}
 
 function directionLabel(r: Region) {
   return chartDirection(r) === 'rtl' ? tr('오른쪽에서 왼쪽으로') : tr('왼쪽에서 오른쪽으로')
@@ -22,7 +52,7 @@ export function ChartOptions({ r, change }: { r: Region; change: (data: Partial<
           {tr('첫 단의 면')}
           <select value={r.face} onChange={(e) => change({ face: +e.target.value })}>
             {faces.map((f, i) => (
-              <option key={i} value={i} disabled={!!a && i === 0}>
+              <option key={i} value={i} disabled={(!!a || !!r.path) && i === 0}>
                 {tr(f)}
               </option>
             ))}
@@ -49,6 +79,7 @@ export function ChartOptions({ r, change }: { r: Region; change: (data: Partial<
         <input
           type="checkbox"
           checked={!!a}
+          disabled={!!r.path}
           onChange={(e) =>
             change(
               e.target.checked

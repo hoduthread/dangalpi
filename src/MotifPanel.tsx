@@ -5,6 +5,7 @@ import type { Book, Region, SavedPlace } from './model'
 import { motifRow, validMotifs, type Motif } from './motifs.ts'
 import { places, placeName } from './places'
 import { useCanvas } from './render'
+import { usePdfStrip } from './PdfDetail'
 import { Icon, NumberField } from './ui'
 import './motifs.css'
 
@@ -25,16 +26,20 @@ export function MotifSetup({
   const invalid = !validMotifs(motifs)
   const refs = places(book, 'reference')
   const add = useRef<HTMLButtonElement>(null)
+  const focusNew = useRef(false)
+  useLayoutEffect(() => {
+    if (!focusNew.current) return
+    focusNew.current = false
+    const last = add.current?.previousElementSibling
+    last?.scrollIntoView({ block: 'nearest' })
+    last?.querySelector('input')?.select()
+  }, [motifs.length])
   const update = (next: Motif[]) => change({ motifs: next.length ? next : undefined })
   function append() {
     let n = 1
     while (motifs.some((m) => m.name === tr('무늬 {0}', n))) n++
+    focusNew.current = true
     update([...motifs, { name: tr('무늬 {0}', n), rows: 0, first: 1 }])
-    requestAnimationFrame(() => {
-      const last = add.current?.previousElementSibling
-      last?.scrollIntoView({ block: 'nearest' })
-      last?.querySelector('input')?.select()
-    })
   }
   return (
     <div className="motifSetup">
@@ -139,28 +144,50 @@ export function MotifSetup({
 }
 
 // Paint a three-row strip, retaining the horizontal scroll position while
-// knitting. Only the chart the reader has opened needs a page canvas.
+// knitting. Different motifs can scroll independently.
 function MotifStrip({
   book,
   chart,
   rows,
   row,
+  name,
 }: {
   book: Book
   chart: SavedPlace
   rows: number
   row: number
+  name?: string
 }) {
-  const { canvas, error } = useCanvas(book, chart.page, 'crop')
+  const isPdf = book.kind === 'pdf'
+  const source = useCanvas(book, isPdf ? -1 : chart.page, 'crop')
   const strip = useRef<HTMLCanvasElement>(null)
   const [scale, zoom] = useState(1)
   const [x, y, w, h] = chart.rect
   const count = Math.min(3, rows)
   const at = rows - row
   const top = Math.max(0, Math.min(at - 1, rows - count))
+  const pdf = usePdfStrip(isPdf ? book.id : undefined, chart, rows, top, count)
+  const { canvas, error } = isPdf ? (pdf ?? { canvas: undefined, error: undefined }) : source
+  const lastAspect = useRef<number>(0)
+  const aspect = canvas
+    ? isPdf
+      ? canvas.width / canvas.height
+      : (canvas.width * w) / (canvas.height * h * (count / rows))
+    : lastAspect.current
   useLayoutEffect(() => {
     const el = strip.current
-    if (!canvas || !el) return
+    if (!el) return
+    if (!canvas) {
+      el.width = 1
+      return
+    }
+    lastAspect.current = aspect
+    if (isPdf) {
+      el.width = canvas.width
+      el.height = canvas.height
+      el.getContext('2d')?.drawImage(canvas, 0, 0)
+      return
+    }
     const width = w * canvas.width
     const height = (h * canvas.height) / rows
     const ratio = Math.min(1, 3000 / width, 360 / (height * count))
@@ -177,7 +204,7 @@ function MotifStrip({
       el.width,
       el.height,
     )
-  }, [canvas, rows, count, top, x, y, w, h])
+  }, [canvas, rows, count, top, x, y, w, h, isPdf, aspect])
   useLayoutEffect(() => {
     const crop = strip.current?.parentElement
     const viewport = crop?.parentElement
@@ -191,8 +218,7 @@ function MotifStrip({
     observer.observe(viewport)
     return () => observer.disconnect()
   }, [at, top, count, canvas, scale])
-  if (!canvas) return <small>{error || tr('불러오는 중…')}</small>
-  const aspect = (canvas.width * w) / (canvas.height * h * (count / rows))
+  if (error || !aspect) return <small>{error || tr('불러오는 중…')}</small>
   return (
     <div className="motifView">
       <div className="motifScroll">
@@ -213,6 +239,7 @@ function MotifStrip({
         </div>
       </div>
       <div className="row">
+        {name && <b title={name}>{name}</b>}
         <small>
           {tr('{0}쪽', chart.page + 1)} · {tr('{0}단', row)}
         </small>
@@ -234,10 +261,17 @@ function MotifStrip({
 export function MotifProgress({ book, r, locked, edit }: Props & { locked: boolean; edit?: () => void }) {
   const [visible, setVisible] = useState<number>()
   const motifs = r.motifs ?? []
-  const active = visible === undefined ? undefined : motifs[visible]
+  const charts = motifs.flatMap((m, i) => (m.chart ? [{ ...m, chart: m.chart, i }] : []))
+  const all = visible === -1 && charts.length > 1
   return (
     <div className="motifProgress" role="group" aria-label={tr('무늬 함께 보기')} inert={locked}>
       <div className="motifList">
+        {charts.length > 1 && (
+          <button className="motifChip" aria-pressed={all} onClick={() => setVisible(all ? undefined : -1)}>
+            <Layers size={14} />
+            {tr('모든 차트')}
+          </button>
+        )}
         {motifs.map((m, i) => {
           const row = motifRow(m, r.done)
           const content = (
@@ -267,14 +301,22 @@ export function MotifProgress({ book, r, locked, edit }: Props & { locked: boole
         })}
         {edit && !locked && <Icon icon={SlidersHorizontal} label={tr('무늬 설정')} onClick={edit} />}
       </div>
-      {active?.chart && (
-        <MotifStrip
-          key={visible}
-          book={book}
-          chart={active.chart}
-          rows={active.rows}
-          row={motifRow(active, r.done)}
-        />
+      {visible !== undefined && (
+        <div className={all ? 'chartStack' : ''}>
+          {charts
+            .filter((m) => all || visible === m.i)
+            .map((m) => (
+              <div key={m.i}>
+                <MotifStrip
+                  name={all ? m.name : undefined}
+                  book={book}
+                  chart={m.chart}
+                  rows={m.rows}
+                  row={motifRow(m, r.done)}
+                />
+              </div>
+            ))}
+        </div>
       )}
     </div>
   )

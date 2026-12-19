@@ -14,10 +14,11 @@ import {
 } from './model'
 import { dailyRows, dayStart, duration, pauseTimer, rowsToday, timeLabel, timeTotals } from './workTime'
 import { photoId } from './photos'
+import { restoreCounts } from './chart'
 
 // Only progress is rewindable. Keep annotations, notes, and the pattern itself live.
 type Point =
-  | { index: number; rows: [number, number][]; freeRows?: number }
+  | { index: number; rows: [number, number][]; freeRows?: number; counts?: [number, number][] }
   | {
       piece: number
       progress: Pick<Piece, 'completed_rows' | 'manual_done' | 'setup_done' | 'finished' | 'corrections'>
@@ -42,6 +43,13 @@ function point(b: Book): Point {
     return {
       index: b.index,
       rows: b.regions.map((r) => [r.done, r.cursor]),
+      ...(current(b)?.counters.some((t) => t.count)
+        ? {
+            counts: current(b)!.counters.flatMap((t, i): [number, number][] =>
+              t.count ? [[i, t.count]] : [],
+            ),
+          }
+        : {}),
       freeRows: freeReading(b) || b.freeRows ? (b.freeRows ?? 0) : undefined,
     }
   const { completed_rows, manual_done, setup_done, finished, corrections } = p
@@ -192,6 +200,7 @@ function applyPoint(b: Book, target: Point) {
       const [done, cursor] = target.rows[i] ?? [0, 0]
       r.done = done
       r.cursor = cursor
+      restoreCounts(r, i === target.index ? target.counts : undefined)
     })
     b.page = (current(b) ?? b.regions.at(-1)!).page
     if (!current(b)) b.focus = false
@@ -199,7 +208,11 @@ function applyPoint(b: Book, target: Point) {
 }
 
 export function previewProgress(b: Book, entry: LogEntry) {
-  const temp = { ...b, pieces: b.pieces.map((p) => ({ ...p })), regions: b.regions.map((r) => ({ ...r })) }
+  const temp = {
+    ...b,
+    pieces: b.pieces.map((p) => ({ ...p })),
+    regions: b.regions.map((r) => ({ ...r, counters: r.counters.map((t) => ({ ...t })) })),
+  }
   applyPoint(temp, entry.point!)
   return position(temp)
 }
@@ -263,6 +276,10 @@ export function validLog(b: Book) {
       return (
         b.kind !== 'text' &&
         natural(t.index) &&
+        (t.counts === undefined ||
+          (Array.isArray(t.counts) &&
+            t.counts.length <= 1000 &&
+            t.counts.every((pair) => Array.isArray(pair) && pair.length === 2 && pair.every(natural)))) &&
         (t.freeRows === undefined || (natural(t.freeRows) && t.freeRows <= 999999)) &&
         Array.isArray(t.rows) &&
         t.index <= t.rows.length &&

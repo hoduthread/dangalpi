@@ -1,4 +1,5 @@
 import { acrossProgress, chartDirection } from './chart'
+import { pathRange } from './chartPath'
 import { gridMap, type gridPin } from './chartGeometry'
 import { line, type Region, type Point } from './model'
 
@@ -20,27 +21,40 @@ export function ChartOverlay({
     end = (row + 1) / r.rows
   const dir = chartDirection(r)
   const rtl = dir === 'rtl'
-  const [x, y] = map.at(rtl ? 1 : 0, (start + end) / 2)
+  const range = pathRange(r, rtl)
+  const [x, y] = map.at(rtl ? (range?.right ?? 1) : (range?.left ?? 0), (start + end) / 2)
   const pos = acrossProgress(r)
   const dx = (rtl ? 1 : -1) / width,
     dy = 6 / height
   return (
     <svg className="chartOverlay" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
       {editing && <polygon className="chartOutline" points={r.chartCorners.join(' ')} />}
-      <polygon
-        className="chartStripe"
-        data-testid="active-row"
-        data-direction={dir ?? undefined}
-        points={map.area(start, end).join(' ')}
-      />
-      <polygon
-        fill="#d95a30"
-        points={[
-          [x + dx * 3, y],
-          [x + dx * 10, y - dy],
-          [x + dx * 10, y + dy],
-        ].join(' ')}
-      />
+      {r.path && !range ? (
+        (r.path.runs[row]?.length ? r.path.runs[row] : [{ left: 0, right: 1 }]).map((s, i) => (
+          <polygon
+            key={i}
+            className="pathCandidate"
+            points={map.area(start, end, s.left, s.right).join(' ')}
+          />
+        ))
+      ) : (
+        <>
+          <polygon
+            className="chartStripe"
+            data-testid="active-row"
+            data-direction={dir ?? undefined}
+            points={map.area(start, end, range?.left, range?.right).join(' ')}
+          />
+          <polygon
+            fill="#d95a30"
+            points={[
+              [x + dx * 3, y],
+              [x + dx * 10, y - dy],
+              [x + dx * 10, y + dy],
+            ].join(' ')}
+          />
+        </>
+      )}
       {pos && (
         <g className="acrossBand">
           <polygon

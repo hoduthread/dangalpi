@@ -69,6 +69,12 @@ export function pdfSizes(text: string): string[] | undefined {
     ) {
       value += ' ' + lines[++i]
     }
+    // A sample annotation is not another size. Keep all unknown suffixes
+    // manual rather than silently accepting a truncated list.
+    const sample = value.match(
+      /\s*[/|·,;]\s*(?:샘플\s*사이즈|착용\s*사이즈|sample\s*size|size\s*shown|着用サイズ|サンプルサイズ|样衣尺码|talla\s+de\s+muestra)\s*[:\-]?\s*([a-z0-9]+)\s*\.?$/i,
+    )
+    if (sample) value = value.slice(0, sample.index)
     const list = readList(
       value
         .split(/\.\s|。/)[0]
@@ -76,7 +82,7 @@ export function pdfSizes(text: string): string[] | undefined {
         .trim(),
       titled,
     )
-    if (list) (titled ? explicit : plain).push(list)
+    if (list && (!sample || list.includes(sample[1]))) (titled ? explicit : plain).push(list)
   }
   const options = explicit.length ? explicit : plain
   const [first] = options

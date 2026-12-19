@@ -1,4 +1,5 @@
 import type { Book, Region } from './model.ts'
+import { pathFlip } from './chartPath.ts'
 
 export type Across = {
   stitches: number
@@ -20,7 +21,7 @@ export function validAcross(a: Across) {
 export function chartDirection(r: Region) {
   if (r.mode !== 5 || !r.face) return null
   const rightToLeft = r.face === 3 || (r.done + r.face) % 2 === 1
-  return rightToLeft !== !!r.reverseChart ? 'rtl' : 'ltr'
+  return (rightToLeft !== !!r.reverseChart) !== pathFlip(r) ? 'rtl' : 'ltr'
 }
 
 // Region.cursor is a line index in manual mode and the number of stitches
@@ -51,16 +52,28 @@ export function countAcross(r: Region, step: 1 | -1, byRepeat: boolean) {
 
 export function setChartRow(r: Region, done: number) {
   if (r.mode === 5 && r.done !== done) r.cursor = 0
+  if (r.done !== done) r.counters.forEach((t) => delete t.count)
   r.done = done
+}
+
+export function restoreCounts(r: Region, counts?: [number, number][]) {
+  r.counters.forEach((t) => delete t.count)
+  for (const [i, n] of counts ?? []) {
+    const task = r.counters[i]
+    if (task?.within && task.within >= n) task.count = n
+  }
 }
 
 export function undoChartRow(b: Book, r: Region) {
   setChartRow(r, r.done - 1)
-  if (r.mode !== 5 || !r.across) return
+  if ((r.mode !== 5 || !r.across) && !r.counters.some((t) => t.within)) return
   // track() saves a point just before advancing if any part of the row changed.
   const previous = b.log?.findLast((e) => {
     const p = e.point
     return p && 'rows' in p && p.index === b.index && p.rows[b.index]?.[0] === r.done
   })?.point
-  if (previous && 'rows' in previous) r.cursor = previous.rows[b.index][1]
+  if (previous && 'rows' in previous) {
+    if (r.mode === 5 && r.across) r.cursor = previous.rows[b.index][1]
+    restoreCounts(r, previous.counts)
+  }
 }

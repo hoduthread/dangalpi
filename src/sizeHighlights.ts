@@ -6,7 +6,8 @@ const number = String.raw`(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:-\d+(?:\.\d+)?)
 const group = /(?:\([\s\d.,、/-]+\)|\[[\s\d.,、/-]+\])/.source
 // Alternating values or a leading value followed by a list in brackets.
 const series = new RegExp(String.raw`(?<![\d.,-])${number}(?:\s*${group}(?:\s*${number})?)+`, 'g')
-const plainSeries = /(?<![\d.,-])\d+(?:\.\d+)?(?:(?:[ \t]+|[ \t]*-[ \t]*)\d+(?:\.\d+)?){3,}/g
+const plainSeries =
+  /(?<![\d.,-])\d+(?:\.\d+)?(?:(?:[ \t]+|[ \t]*-[ \t]*(?:\r?\n[ \t]*)?)\d+(?:\.\d+)?){3,}/g
 const unit =
   /^(?:코|단|번|회|볼|타래|目|段|回|针|針|行|次|cm\b|mm\b|m\b|g\b|yds?\b|inches\b|["”″]|sts?\b|stitches\b|rows?\b|rounds?\b|times?\b|puntos?\b|veces\b)/i
 
@@ -31,15 +32,19 @@ export function sizeHits(text: string, choice: SizeChoice) {
     const selected = values[index]
     hits.push({ start: match.index! + selected.index!, value: selected[0] })
   }
-  // A plain row of numbers needs a unit, and a short shaping formula is not a size list.
+  // A full hyphenated size list following a stitch verb may omit the unit.
+  // Only a trailing hyphen can carry a plain list across a line break.
   for (const match of text.matchAll(plainSeries)) {
     const values = [...match[0].matchAll(/\d+(?:\.\d+)?/g)]
-    if (
-      values.length !== labels.length ||
-      !unit.test(text.slice(match.index! + match[0].length).trimStart())
-    )
-      continue
-    if (/[\d[(,.-]\s*$/.test(text.slice(Math.max(0, match.index! - 8), match.index))) continue
+    if (values.length !== labels.length) continue
+    const before = text.slice(Math.max(0, match.index! - 20), match.index)
+    const after = text.slice(match.index! + match[0].length).trimStart()
+    const stitches =
+      /\b(?:knit|purl|k|p)\s*$/i.test(before) &&
+      match[0].split('-').length === labels.length &&
+      /^(?:[,;.)]|$)/.test(after)
+    if (!unit.test(after) && !stitches) continue
+    if (/[\d[(,.-]\s*$/.test(before)) continue
     const selected = values[index]
     hits.push({ start: match.index! + selected.index!, value: selected[0] })
   }
@@ -69,8 +74,57 @@ export function sizeHits(text: string, choice: SizeChoice) {
 
 export type SizeRun = { text: string; x: number; y: number; width: number; height: number }
 
+// Some PDFs emit a table as isolated text runs. Only follow a complete header
+// in the selected size order, and stop at the first broken or misaligned row.
+function tableCells(runs: SizeRun[], choice: SizeChoice): SizeRun[] {
+  const { labels, index } = choice
+  if (labels.length < 3 || !labels.some((label) => /\p{L}/u.test(label))) return []
+  const lines: SizeRun[][] = []
+  for (const run of runs) {
+    const last = lines.at(-1)
+    if (last && Math.abs(last[0].y - run.y) < run.height * 0.4) last.push(run)
+    else lines.push([run])
+  }
+  const center = (cell: SizeRun) => cell.x + cell.width / 2
+  const selected: SizeRun[] = []
+  for (const [i, line] of lines.entries()) {
+    if (line.length < labels.length) continue
+    const header = line.slice(-labels.length)
+    if (
+      !header.every(
+        (cell, k) =>
+          cell.text.trim() === labels[k] &&
+          (!k || cell.x - header[k - 1].x - header[k - 1].width > 3 * cell.height),
+      )
+    )
+      continue
+    let baseline = header[0].y
+    const values: SizeRun[] = []
+    for (let j = i + 1; j < lines.length; j++) {
+      const cells = lines[j].slice(-labels.length)
+      const dy = cells[0].y - baseline
+      if (
+        cells.length !== labels.length ||
+        dy <= 0 ||
+        dy > 2.5 * header[0].height ||
+        !cells.every(
+          (cell, k) =>
+            /^\d+(?:[.,]\d+)?$/.test(cell.text.trim()) &&
+            Math.abs(center(cell) - center(header[k])) < header[k].height * 0.7,
+        )
+      )
+        break
+      values.push(cells[index])
+      baseline = cells[0].y
+    }
+    if (values.length >= 2) selected.push(header[index], ...values)
+  }
+  return selected
+}
+
 // Use measured advances rather than character counts for mixed Korean and Latin text.
 export function markBoxes(runs: SizeRun[], choice: SizeChoice, measure: (s: string) => number): Box[] {
+  if (!hasSizeList(choice) || choice.highlight === false) return []
   let text = ''
   const parts: (SizeRun & { start: number })[] = []
   for (const run of runs) {
@@ -102,6 +156,10 @@ export function markBoxes(runs: SizeRun[], choice: SizeChoice, measure: (s: stri
       const pad = run.height * 0.09
       boxes.push([run.x + a - pad, run.y - run.height * 0.91, b - a + pad * 2, run.height * 1.13])
     }
+  }
+  for (const cell of tableCells(parts, choice)) {
+    const pad = cell.height * 0.09
+    boxes.push([cell.x - pad, cell.y - cell.height * 0.91, cell.width + pad * 2, cell.height * 1.13])
   }
   return boxes
 }

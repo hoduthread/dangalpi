@@ -526,7 +526,9 @@ export function checkBook(b: Book) {
         !validBox(b.readingLine.rect))) ||
     !Number.isFinite(b.zoom) ||
     (b.focusZoom !== undefined &&
-      (!Number.isFinite(b.focusZoom) || b.focusZoom < 50 || b.focusZoom > 400)) ||
+      (!Number.isFinite(b.focusZoom) ||
+        b.focusZoom < 50 ||
+        b.focusZoom > (b.kind === 'pdf' ? 2400 : 400))) ||
     !Array.isArray(b.pieces) ||
     typeof b.note !== 'string'
   )

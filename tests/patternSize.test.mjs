@@ -32,6 +32,55 @@ test('PDF size highlights follow exact positions, including repeated numbers and
   assert.deepEqual(sizeHits(text, { labels: ['M'], index: 0, position: 3 }), [])
 })
 
+test('size series wrap after a hyphen and stitch verbs can supply the unit', () => {
+  const choice = { labels: ['XS', 'S', 'M', 'L'], index: 2, position: 3 }
+  for (const line of [
+    '28-30-\n32-34 cm',
+    'Purl 28-30-32-34, knit 1',
+    'K28-30-\n32-34.',
+    'knit 28-30-32-34',
+  ]) {
+    assert.deepEqual(sizeHits(line, choice), [{ start: line.indexOf('32'), value: '32' }])
+  }
+  for (const line of [
+    '28-30\n32-34 cm',
+    '28-30-|32-34 cm',
+    '28-30-32-34,',
+    'Purl 28-30-32-34-36,',
+    'Purl 28 30 32 34,',
+    'Purl 28-30-\n\n32-34 sts',
+  ]) {
+    assert.deepEqual(sizeHits(line, choice), [])
+  }
+})
+
+test('only a complete centered size table extends the selected column to its numeric rows', () => {
+  const labels = ['XS', 'S', 'M', 'L']
+  const row = (y, values) =>
+    values.map((text, i) => ({
+      x: 60 + i * 55 - text.length * 3,
+      y,
+      width: text.length * 6,
+      height: 10,
+      text,
+    }))
+  const header = row(10, labels)
+  const a = row(27, ['7', '8', '9', '10'])
+  const b = row(44, ['12', '12', '14', '14'])
+  const runs = [...header, ...a, ...b, ...row(61, ['1', '2', '3']), ...row(78, ['1', '2', '3', '4'])]
+  const selected = (cells, index = 1, highlight = true) =>
+    markBoxes(cells, { labels, index, position: index + 1, highlight }, (s) => s.length)
+  for (let i = 0; i < labels.length; i++) {
+    const boxes = selected(runs, i)
+    assert.equal(boxes.length, 3)
+    assert.ok(boxes.every(([x, , w]) => Math.abs(x + w / 2 - (60 + i * 55)) < 0.1))
+  }
+  assert.deepEqual(selected(runs, 1, false), [])
+  assert.deepEqual(selected([...row(10, ['XS', 'M', 'S', 'L']), ...a, ...b]), [])
+  assert.deepEqual(selected([...header, ...a, ...b.map((v) => ({ ...v, x: v.x + 15 }))]), [])
+  assert.deepEqual(selected([...header, ...a, ...b.map((v) => ({ ...v, y: v.y + 100 }))]), [])
+})
+
 test('numbered sizes do not bridge separate section headings and instructions', () => {
   const choice = { labels: ['1', '2'], index: 1, position: 2 }
   assert.deepEqual(

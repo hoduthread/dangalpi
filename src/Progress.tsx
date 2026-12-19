@@ -18,6 +18,7 @@ import {
   NotebookPen,
   Plus,
   Repeat2,
+  Minus,
   RotateCcw,
   Scan,
   SlidersHorizontal,
@@ -41,6 +42,8 @@ import {
   phase,
   rowProgress,
   status,
+  partCounts,
+  withinRow,
   step,
   total,
 } from './model'
@@ -48,6 +51,7 @@ import { useId, useState, type ReactNode } from 'react'
 import { type Base, Icon, Modal } from './ui'
 import { Counters } from './Counters'
 import { MotifProgress } from './MotifPanel'
+import { pathRun } from './chartPath'
 import { Resume } from './RegionSummary'
 import { hasPartial, repeatStep } from './repeats'
 type Props = Base & {
@@ -183,7 +187,9 @@ export function Tasks({ r, open }: { r: Region; open: Base['open'] }) {
           <button className={'task ' + (due ? 'due' : '')} key={i} onClick={() => open({ name: 'tasks' })}>
             <span>
               <b>
+                {t.part !== undefined && r.parts?.[t.part]?.name + ' · '}
                 {t.label} {t.delta !== 0 && (t.delta > 0 ? ' +' : ' ') + t.delta + tr('코')}
+                {t.within && ' × ' + t.within}
               </b>
               <small>
                 {t.interval}
@@ -241,7 +247,13 @@ export function Progress(props: Props) {
   const info = r ? status(r) : null
   const part = r && hasPartial(r) ? repeatStep(r, r.done) : undefined
   const taskNames = info?.due
-    .map((t) => t.label + (t.delta ? ' ' + (t.delta > 0 ? '+' : '') + t.delta + tr('코') : ''))
+    .filter((t) => !t.within || t.delta)
+    .map(
+      (t) =>
+        (t.part !== undefined ? r?.parts?.[t.part]?.name + ' · ' : '') +
+        t.label +
+        (t.delta ? ' ' + (t.delta > 0 ? '+' : '') + t.delta + tr('코') : ''),
+    )
     .join(', ')
   const side = p
     ? state === 'row'
@@ -295,6 +307,13 @@ export function Progress(props: Props) {
     </div>
   )
   const compactTask = taskNames && taskNames.length <= 8 ? taskNames : undefined
+  const choosePath = !!r?.path && !pathRun(r)
+  const pathButton = r?.path && !choosePath && !locked && (
+    <button className="changePath" onClick={() => open({ name: 'path' })}>
+      <Target size={15} />
+      {tr('시작 칸 변경')}
+    </button>
+  )
   const dockAlert = [compactTask ? '' : taskNames, nowNote].filter(Boolean).join(' · ')
   const rowActions = (
     <div className="actions">
@@ -334,20 +353,73 @@ export function Progress(props: Props) {
       )}
       <button
         className="primary"
-        disabled={complete || !advanceLabel(b)}
+        disabled={complete || !advanceLabel(b) || (choosePath && locked)}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && e.repeat) e.preventDefault()
           if (e.key === ' ' && (e.shiftKey || e.altKey || e.ctrlKey || e.metaKey)) e.preventDefault()
         }}
         onClick={() => advance(1)}
       >
-        <Check />
-        {logLabel(advanceLabel(b) ?? '완료됨', true)}
+        {choosePath ? (
+          <>
+            <Target />
+            {tr('시작 칸 선택')}
+          </>
+        ) : (
+          <>
+            <Check />
+            {logLabel(advanceLabel(b) ?? '완료됨', true)}
+          </>
+        )}
       </button>
     </div>
   )
   const free = freeReading(b)
   const reading = b.readingLine
+  const repeats = r ? withinRow(r) : []
+  const details = r && (r.parts || repeats.length > 0) && (
+    <div className="rowTaskDetails">
+      {r.parts && (
+        <div className="partCounts" aria-label={tr('부위별 코 수')}>
+          {partCounts(r).map(({ name, before, after }) => (
+            <span key={name}>
+              {name}{' '}
+              <b>
+                {before}
+                {before !== after && ' → ' + after}
+                {tr('코')}
+              </b>
+            </span>
+          ))}
+        </div>
+      )}
+      {repeats.map(({ i, label, count, goal }) => {
+        const set = (value: number) =>
+          edit((d) => {
+            current(d)!.counters[i].count = value
+          })
+        return (
+          <div className="row withinRow" key={i}>
+            <span>{label}</span>
+            <Icon
+              icon={Minus}
+              label={label + ' −1'}
+              disabled={locked || !count}
+              onClick={() => set(count - 1)}
+            />
+            <button
+              className="soft"
+              aria-label={label + ' +1'}
+              disabled={locked || count === goal}
+              onClick={() => set(count + 1)}
+            >
+              {count === goal ? <Check size={16} /> : <Plus size={16} />} {count} / {goal}
+            </button>
+          </div>
+        )
+      })}
+    </div>
+  )
   if (props.full)
     return (
       <aside className="fullDock" aria-label={tr('현재 작업')}>
@@ -355,6 +427,8 @@ export function Progress(props: Props) {
           <MotifProgress key={b.id + ':' + b.index} book={b} r={r} locked={locked} />
         ) : null}
         {dockAlert && <div className="dockAlert">{dockAlert}</div>}
+        {pathButton}
+        {details}
         {r?.across && <AcrossControls r={r} edit={edit} locked={locked} />}
         {manualTools}
         {rowActions}
@@ -540,6 +614,7 @@ export function Progress(props: Props) {
             </div>
             {r?.across && <AcrossControls r={r} edit={edit} locked={locked} />}
             {rowActions}
+            {pathButton}
             {!complete && (taskNames || nowNote || est) && (
               <div
                 className={'alertsSlot' + (!taskNames && !nowNote ? ' estimateOnly' : '')}
@@ -565,6 +640,7 @@ export function Progress(props: Props) {
                 )}
               </div>
             )}
+            {details}
             {r?.motifs?.length ? (
               <MotifProgress
                 key={b.id + ':' + b.index}

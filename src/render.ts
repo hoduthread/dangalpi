@@ -10,7 +10,7 @@ import { applyScan, drawSource } from './photoScan'
 import { sheet } from './sample'
 import { clamp, type Book, type Box, type Point } from './model'
 const root = new URL(import.meta.env.DEV ? './node_modules/pdfjs-dist/' : './pdf/', document.baseURI).href
-async function pdf(file: Blob) {
+export async function pdf(file: Blob) {
   const [lib, worker] = await Promise.all([
     import('pdfjs-dist/legacy/build/pdf.mjs'),
     import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'),

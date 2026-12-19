@@ -74,6 +74,120 @@
   width: 100%;
   font-size: 14px;
 }
+.partSetup,
+.rowTaskDetails {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+.partSetup label {
+  min-width: 0;
+  flex: 1;
+}
+.partSetup .row {
+  align-items: end;
+}
+.partSetup .ico {
+  flex: none;
+}
+.meter .rowTaskDetails,
+.fullDock .rowTaskDetails {
+  grid-column: 1/-1;
+  margin-top: 8px;
+  max-height: 22dvh;
+  overflow: auto;
+}
+.partCounts {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.partCounts span {
+  background: var(--mint);
+  padding: 5px 8px;
+  border-radius: 7px;
+  overflow-wrap: anywhere;
+}
+.partCounts b {
+  color: var(--green);
+  white-space: nowrap;
+}
+.withinRow span {
+  flex: 1;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.withinRow button {
+  min-height: 40px;
+  flex: none;
+}
+.withinRow .soft {
+  min-width: 104px;
+  background: var(--mint);
+  color: var(--green);
+}
+.fullDock .rowTaskDetails {
+  width: min(410px, calc(100vw - 38px));
+  margin: 0 auto 6px;
+}
+.chartStack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  max-height: 40dvh;
+  overflow: auto;
+  margin-top: 8px;
+}
+.chartStack b {
+  font-size: 13px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  margin-right: 5px;
+}
+.chartStack small {
+  flex: none;
+}
+.chartStack .motifView {
+  margin-top: 0;
+}
+.chartStack .motifScroll {
+  max-height: min(60px, 9dvh);
+}
+.fullDock:has(.chartStack) .motifProgress {
+  width: min(1050px, calc(100vw - 36px));
+}
+.fullDock .chartStack {
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  max-height: 30dvh;
+}
+@media (max-width: 885px) {
+  .meter .rowTaskDetails {
+    grid-row: 8;
+    margin-top: 0;
+    max-height: 16dvh;
+  }
+  .meter:has(.across) .motifProgress {
+    grid-row: 9;
+  }
+  .chartStack {
+    max-height: 26dvh;
+  }
+}
+.fullDock:has(.chartStack),
+.fullDock:has(.rowTaskDetails) {
+  max-height: 58dvh;
+  overflow: auto;
+}
+@media (max-width: 885px) {
+  .meter:has(.chartStack),
+  .meter:has(.rowTaskDetails) {
+    max-height: 58dvh;
+    overflow: auto;
+  }
+}
 .meter .motifProgress {
   grid-column: 1/-1;
   min-width: 0;
@@ -137,8 +251,11 @@ button.motifChip[aria-pressed='true'] {
   margin: 0 auto 5px;
   width: fit-content;
 }
-.fullDock:has(.motifView) .motifProgress {
+.fullDock:has(.motifView):not(:has(.chartStack)) .motifProgress {
   width: min(430px, calc(100vw - 36px));
+}
+.fullDock:has(.chartStack) .motifProgress {
+  max-width: min(1050px, calc(100vw - 36px));
 }
 .fullDock .motifList {
   justify-content: center;

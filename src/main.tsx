@@ -1,6 +1,8 @@
 import './visits'
 import { HelpDialog } from './HelpDialog'
 import { acrossProgress, setChartRow } from './chart'
+import { pathRun } from './chartPath'
+import { PathPicker } from './PathPicker'
 import {
   tr,
   language,
@@ -63,9 +65,12 @@ import {
   move,
   movePiece,
   openEnd,
+  validateRegion,
   rowProgress,
   step,
   stitchesAfterStep,
+  withinRow,
+  partCounts,
   type Book,
   type Region,
 } from './model'
@@ -85,6 +90,7 @@ import { ScreenTools } from './ScreenTools'
 import { ScreenHint, useReaderScreen } from './ReaderScreen'
 import { inspect, inspectFile } from './render'
 import { PhotoSetup } from './PhotoSetup'
+import { PdfBundle, bundle } from './PdfBundle'
 import { PhotoScanDialog } from './PhotoScanDialog'
 import { needsCopy, setScan } from './photoScan'
 import { isPhotoFile, packPages } from './photoPages'
@@ -371,14 +377,23 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
   function importSelection(files: File[]) {
     if (!files.length || busy) return
     if (files.length === 1) return void upload(files[0])
+    if (files.every((f) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name))) {
+      open({ name: 'pdfBundle', files, folder: dialog?.name === 'add' ? dialog.folder : undefined })
+      return
+    }
     if (!files.every(isPhotoFile)) {
       notice(tr('JPG와 PNG 사진만 함께 묶을 수 있어요.'))
       return
     }
     open({ name: 'photoSetup', files, folder: dialog?.name === 'add' ? dialog.folder : undefined })
   }
-  async function upload(f: File, old?: NonNullable<Legacy['pdfs']>[number]) {
+  async function upload(input: File | File[], old?: NonNullable<Legacy['pdfs']>[number]) {
     await run(tr('도안을 여는 중…'), async () => {
+      const f = Array.isArray(input)
+        ? await bundle(input).catch(() => {
+            throw Error(tr('PDF를 묶지 못했어요. 암호 보호 여부를 확인하거나 각각 열어 주세요.'))
+          })
+        : input
       // Mobile file providers sometimes omit extensions and MIME metadata.
       const pdf =
         /\.pdf$/i.test(f.name) || f.type === 'application/pdf' || (await f.slice(0, 5).text()) === '%PDF-'
@@ -403,7 +418,8 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             f.name,
             pages,
           )
-      if (!old && dialog?.name === 'add' && dialog.folder) next.folder = dialog.folder
+      if (!old && (dialog?.name === 'add' || dialog?.name === 'pdfBundle') && dialog.folder)
+        next.folder = dialog.folder
       if (next.pages !== pages) throw Error(tr('원본 쪽 수가 기록과 달라요.'))
       if (pdf && !old) {
         open({ name: 'pdfSetup', draft: next, file: f, sizes })
@@ -460,8 +476,21 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
   }
   function advance(action: 1 | 0 | -1, keyboard = false) {
     if (action === 1) {
+      if (r?.path && !pathRun(r)) {
+        if (locked) notice(tr('도안 잠금을 풀고 시작 칸을 선택하세요.'))
+        else open({ name: 'path' })
+        return
+      }
       if (!advanceLabel(b)) return
-      if (advanceCheck === 'always' || (keyboard && advanceCheck === 'space')) {
+      if (r && partCounts(r).some((p) => p.after < 0)) {
+        notice(tr('부위별 코 수를 확인하세요.'))
+        return
+      }
+      if (
+        advanceCheck === 'always' ||
+        (keyboard && advanceCheck === 'space') ||
+        (r && withinRow(r).some((t) => t.count < t.goal))
+      ) {
         open({ name: 'advance', keyboard })
         return
       }
@@ -532,6 +561,21 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
   }
   function dialogUI(d: Dialog): ReactNode {
     switch (d.name) {
+      case 'path':
+        return (
+          r?.path && (
+            <PathPicker
+              book={b}
+              r={r}
+              x={d.x}
+              close={close}
+              apply={(patch) => {
+                edit((v) => Object.assign(current(v)!, patch))
+                close()
+              }}
+            />
+          )
+        )
       case 'welcome':
         return <Welcome close={close} practice={() => open({ name: 'tour' })} add={add} />
       case 'tour':
@@ -603,6 +647,14 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
                 <span>{r && !r.initial ? tr('시작 코 수 미설정') : tr('코 수를 직접 확인하세요.')}</span>
               )}
               {across && <span>{tr('가로 무늬 · {0}/{1}코 완료', across.done, across.total)}</span>}
+              {r &&
+                withinRow(r)
+                  .filter((t) => t.count < t.goal)
+                  .map((t) => (
+                    <b key={t.i}>
+                      {t.label} · {tr('반복 {0}/{1}회예요. 이대로 단을 완료할까요?', t.count, t.goal)}
+                    </b>
+                  ))}
               {d.keyboard && <span>{tr('8초 안에 스페이스바를 한 번 더 누르세요.')}</span>}
             </div>
             <footer className="advanceChoices">
@@ -641,7 +693,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
               >
                 <FileText size={34} />
                 <b>{tr('PDF 열기')}</b>
-                <span>{tr('파일 · 다운로드')}</span>
+                <span>{tr('파일 · 여러 PDF 묶기')}</span>
               </button>
               <button
                 className="fileDrop"
@@ -900,6 +952,10 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
               })
             }
           />
+        )
+      case 'pdfBundle':
+        return (
+          <PdfBundle files={d.files} busy={!!busy} close={close} save={(files) => void upload(files)} />
         )
       case 'photoSetup':
         return (
@@ -1207,6 +1263,14 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
                     prev.across?.repeats !== value.across?.repeats
                   )
                     clearChartOffsets(v, index)
+                  const schedules = (s: typeof value) =>
+                    s.counters.map((t) => (t.within ? [t.start, t.interval, t.times, t.within] : null))
+                  if (JSON.stringify(schedules(prev)) !== JSON.stringify(schedules(value))) {
+                    for (const entry of v.log ?? []) {
+                      const point = entry.point
+                      if (point && 'rows' in point && point.index === index) delete point.counts
+                    }
+                  }
                   v.regions[index] = value
                 }
                 if (v.index === (index < 0 ? v.regions.length - 1 : index)) v.page = value.page
@@ -1286,6 +1350,13 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             onSubmit={(e) => {
               e.preventDefault()
               const x = Number(new FormData(e.currentTarget).get('value'))
+              if (!measure && r?.parts && openEnd(r)) {
+                const issue = validateRegion({ ...r, done: x - r.first })
+                if (issue) {
+                  notice(issue)
+                  return
+                }
+              }
               edit((v) =>
                 track(v, measure ? '코 수 실측' : '단수 변경', () => {
                   if (measure) {
@@ -1351,6 +1422,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
           locked ||
           editing ||
           dialog?.name === 'pdfSetup' ||
+          dialog?.name === 'pdfBundle' ||
           dialog?.name === 'photoSetup' ||
           dialog?.name === 'scan' ||
           (dialog?.name === 'log' && e.currentTarget.querySelector('dialog[open] .recap')) ||
@@ -1366,10 +1438,10 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
         ref={pdfInput}
         hidden
         accept="application/pdf"
+        multiple
         aria-label={tr('도안 파일')}
         onChange={(e) => {
-          const f = e.target.files?.[0]
-          if (f) upload(f)
+          importSelection(Array.from(e.target.files ?? []))
           e.target.value = ''
         }}
       />

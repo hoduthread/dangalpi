@@ -113,7 +113,7 @@ export function projection(points: Point[], w: number, h: number) {
   }
 }
 
-async function rectify(src: ImageData, points: Point[], signal?: AbortSignal) {
+export async function rectify(src: ImageData, points: Point[], signal?: AbortSignal) {
   const { width: w, height: h, data: s } = src
   const m = projection(points, w, h)
   const out = new ImageData(m.width, m.height)

@@ -23,6 +23,43 @@ test('animated preview opens from welcome and the help menu without changing wor
 
 test.describe('interactive samples', () => {
   test.use({ reducedMotion: 'reduce' })
+  test('size columns and separated chart runs can be tried without a pattern', async ({ page }, info) => {
+    await page.goto('/about.html')
+    const text = page.locator('.textDemo')
+    const chart = page.locator('.chartDemo')
+    await text.getByRole('button', { name: '사이즈 표' }).click()
+    await expect(text.locator('.selectedSize')).toHaveText(['7', '16', '25', '34'])
+    await text.getByRole('button', { name: 'XL', exact: true }).click()
+    await expect(text.locator('.selectedSize')).toHaveText(['9', '20', '31', '42'])
+    await text.getByRole('button', { name: '다음 사이즈' }).click()
+    await expect(text.getByRole('button', { name: 'S', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await chart.getByRole('button', { name: '격자 따라가기' }).click()
+    await chart.getByRole('button', { name: '왼쪽', exact: true }).click()
+    const guide = chart.locator('rect[stroke="#286447"]')
+    await expect(guide).toHaveAttribute('width', '80')
+    const left = (await guide.boundingBox())!.x
+    await chart.locator('.step').click()
+    await chart.locator('.step').click()
+    await expect(guide).toHaveAttribute('width', '100')
+    await chart.getByRole('button', { name: '오른쪽', exact: true }).click()
+    expect((await guide.boundingBox())!.x).toBeGreaterThan(left + 60)
+    await page.locator('.demos').screenshot({ path: info.outputPath('new-scenes.png') })
+    const sections = page.locator('.collections .collection')
+    for (const [i, name] of [
+      [0, '사이즈 표'],
+      [1, '차트 단수'],
+      [1, '격자 따라가기'],
+      [1, '모든 차트'],
+    ] as const) {
+      await sections.nth(i).getByRole('button', { name, exact: true }).click()
+      await expect(sections.nth(i).getByRole('region', { name, exact: true })).toBeVisible()
+    }
+    for (const name of ['PDF 묶기', '한 단 안의 반복', '부위별 코 수'])
+      await expect(page.locator('#features').getByRole('button', { name, exact: true })).toHaveCount(1)
+  })
   test('manual preview of written repeats and chart stitches', async ({ page }) => {
     await page.goto('/about.html')
     const lines = page.locator('.textDemo')
@@ -65,7 +102,12 @@ test.describe('interactive samples', () => {
       await page.reload()
       await expect(page.locator('html')).toHaveAttribute('lang', lang)
       await expect(page.locator('.textDemo')).toBeVisible()
+      await page.locator('.textDemo .sceneSelect button').last().click()
+      await expect(page.locator('.sizeSample')).toBeVisible()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), lang).toBe(true)
       await page.locator('.switchPreview button').last().click()
+      await page.locator('.chartDemo .sceneSelect button').last().click()
+      await expect(page.locator('.splitLegend')).toBeVisible()
       await expect(page.locator('.chartDemo')).toBeVisible()
       await expect(page.locator('.textDemo')).toBeHidden()
       await page.locator('.collections .features button').first().click()

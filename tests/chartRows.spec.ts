@@ -1,0 +1,23 @@
+import { test, expect } from '@playwright/test'
+import { openWorkspace } from './openWorkspace'
+test('row estimate is opt-in and reversible even in a saved chart', async ({ page: p }, info) => {
+  await openWorkspace(p, '/')
+  const click = (name: string) => p.getByRole('button', { name, exact: true }).click()
+  await click('차트')
+  const input = p.getByLabel('단수', { exact: true })
+  await input.fill('16')
+  const suggest = p.getByRole('button', { name: '24단으로 추정' })
+  await expect(suggest).toBeVisible()
+  await expect(input).toHaveValue('16')
+  await p.setViewportSize({ width: 375, height: 812 })
+  await suggest.scrollIntoViewIfNeeded()
+  await p.locator('.repeatBox').screenshot({ path: info.outputPath('suggest.png') })
+  await suggest.click()
+  await expect(input).toHaveValue('24')
+  await expect(suggest).toHaveCount(0)
+  await input.fill('18')
+  await click('취소')
+  await click('차트')
+  await expect(input).toHaveValue('24')
+  await expect(suggest).toHaveCount(0)
+})
