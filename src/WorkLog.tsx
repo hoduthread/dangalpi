@@ -1,4 +1,5 @@
 import { tr, logLabel } from './i18n.ts'
+import { countFeature } from './visits'
 import { useState } from 'react'
 import {
   CalendarDays,
@@ -96,6 +97,7 @@ function useClock({ b, edit, estimate, resumeAuto }: TimerProps) {
     if (stopped || paused) resumeAuto()
     else if (estimate) edit((book) => pauseEstimate(book, estimate))
     else edit(running ? pauseTimer : (book) => startManual(book))
+    if (state === 'idle' && b.kind !== 'demo') countFeature('timer')
   }
   return { now, state, manual, paused, running, stopped, time, status, action, toggle }
 }
@@ -162,7 +164,10 @@ function Today({ summary, card, ...props }: TimerProps & { summary: () => void; 
             <button
               className="timerStop"
               title={tr('수동 타이머 시작')}
-              onClick={() => edit((book) => startManual(book, estimate))}
+              onClick={() => {
+                edit((book) => startManual(book, estimate))
+                if (b.kind !== 'demo') countFeature('timer')
+              }}
             >
               <Timer size={16} />
               {tr('수동 시작')}
@@ -272,7 +277,14 @@ export function WorkLog({ b, edit, estimate, resumeAuto, close, restored, saveRe
         <Images size={16} />
         {tr('사진')}
       </button>
-      <button className="openRecap" onClick={() => showRecap(true)} aria-haspopup="dialog">
+      <button
+        className="openRecap"
+        onClick={() => {
+          showRecap(true)
+          countFeature('recap')
+        }}
+        aria-haspopup="dialog"
+      >
         <ChartColumn size={16} />
         {tr('뜨개 결산')}
       </button>

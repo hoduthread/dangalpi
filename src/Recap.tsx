@@ -16,6 +16,7 @@ import {
   Grid2X2,
 } from 'lucide-react'
 import { tr, language } from './i18n'
+import { countFeature } from './visits'
 import { fonts, fontLabel, getFont, type AppFont } from './fonts'
 import { type CalendarBook } from './calendar'
 import { Modal, Icon } from './ui'
@@ -75,6 +76,7 @@ function RecapActions({ ready }: { ready?: CardFile }) {
     setState('copying')
     try {
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': ready.file })])
+      countFeature('copy')
       setState('copied')
     } catch {
       setState('failed')
@@ -83,7 +85,7 @@ function RecapActions({ ready }: { ready?: CardFile }) {
   return (
     <>
       <div className="cardButtons">
-        <SaveImage ready={ready} />
+        <SaveImage ready={ready} onDownload={() => countFeature('download')} />
         <button className="soft" disabled={!ready || state === 'copying'} onClick={copy}>
           {state === 'copied' ? <Check /> : <Copy />}
           <span aria-live="polite">{state === 'copied' ? tr('복사 완료') : tr('복사하기')}</span>

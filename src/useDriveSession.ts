@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, useRef } from 'react'
 import { connect, disconnected, Drive, driveEnabled, prepareGoogle } from './drive'
 import { authOrigin, clearSession, hasSession, rememberResume, wantsResume } from './driveSession'
 import { tr } from './i18n'
+import { countFeature } from './visits'
 import { lastFolder } from './storage'
 import { usedSync, type Connection } from './useDriveSync'
 
@@ -142,6 +143,7 @@ export function useDriveSession(notice: (s: string) => void) {
       const folder = await drive.resumeFolder(lastFolder())
       if (current !== attempt.current) return
       change({ drive, folder })
+      countFeature('drive')
       if (!folder) showPanel()
     } catch (e) {
       if (current !== attempt.current) return

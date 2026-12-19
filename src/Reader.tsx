@@ -1,4 +1,5 @@
 import { AcrossBand } from './ChartTools'
+import { countFeature } from './visits'
 import { ScreenButton, type ReaderScreen } from './ReaderScreen'
 import { ChartOverlay, ChartPin, ChartOutline } from './ChartOverlay'
 import { fitted, gridBounds, gridContains, gridMap, gridPin, cornersOf } from './chartGeometry'
@@ -992,7 +993,10 @@ export function Reader(props: Props) {
       })
       setTool('pan')
     } else if (['check', 'pen', 'eraser', 'highlight'].includes(d.action)) {
-      if (d.items !== inks) commit(d.items)
+      if (d.items !== inks) {
+        commit(d.items)
+        if (d.action === 'highlight' && b.kind !== 'demo') countFeature('highlight')
+      }
     } else if (d.action === 'sticky' && tap && stickyMode) {
       if (b.hideStickies) return
       if (selectedNote) {
@@ -1056,6 +1060,7 @@ export function Reader(props: Props) {
       if (inGrid && here.mode === 4) v.regions[v.index].cursor = i
       v.stitch = stitch
     })
+    if (!stitch && b.kind !== 'demo') countFeature('bookmark')
   }
   const drawing = ['highlight', 'pen', 'check', 'eraser'].includes(tool)
   const hints: Partial<Record<Tool, string>> = {

@@ -1,4 +1,5 @@
 import { tr } from './i18n.ts'
+import { countFeature } from './visits'
 import { Cloud, CloudUpload, FolderPlus, RefreshCw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { connect, disconnected, driveEnabled, prepareGoogle, forgetServer, type Drive } from './drive'
@@ -189,7 +190,10 @@ export function DrivePanel({
                 onClick={() =>
                   run(tr('Google 연결 중…'), async () => {
                     const next = await connect(false, session.remember)
-                    if (!closed.current) change({ drive: next })
+                    if (!closed.current) {
+                      change({ drive: next })
+                      countFeature('drive')
+                    }
                   })
                 }
               >

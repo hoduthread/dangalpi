@@ -1,4 +1,4 @@
-import './visits'
+import { countFeature } from './visits'
 import { HelpDialog } from './HelpDialog'
 import { acrossProgress, setChartRow } from './chart'
 import { pathRun } from './chartPath'
@@ -77,7 +77,7 @@ import {
 import { advanceLabel, Progress, TextReader, WorkManager } from './Progress'
 import { Reader, type Tool } from './Reader'
 import { LibraryDialog } from './LibraryDialog'
-import { SettingsDialog } from './SettingsDialog'
+import { SettingsDialog, StatsChoice } from './SettingsDialog'
 import { Support } from './Support'
 import { NewsDialog } from './Feedback'
 import { feedbackEnabled } from './feedbackConfig'
@@ -268,6 +268,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
     }
   }
   function open(d: Dialog) {
+    if (d.name === 'tour') countFeature('tour')
     if (d.name === 'region' || d.name === 'tasks') {
       screen.leave()
       if (!editing) {
@@ -307,6 +308,14 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
     journal(copy)
     save(copy)
       .then(() => {
+        if (copy.kind !== 'demo') {
+          if (entry && /^\d+단 완료$/.test(entry.action)) countFeature('row')
+          if (!before.focus && copy.focus) countFeature('focus')
+          if ((copy.stickies?.length ?? 0) > (before.stickies?.length ?? 0)) countFeature('sticky')
+          if (copy.regions.length > before.regions.length) {
+            countFeature(copy.regions.at(-1)?.mode === 5 ? 'chart' : 'region')
+          }
+        }
         sync?.edited(copy)
         if (key === serial.current) {
           clearJournal()
@@ -426,6 +435,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
         return
       }
       await activate(next, f)
+      if (!old) countFeature('image')
     })
   }
   function restoreFile(f: File) {
@@ -902,6 +912,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
                 <ChevronRight size={16} />
               </button>
             )}
+            <StatsChoice />
             <Support />
             <div className="settingsLinks">
               {feedbackEnabled && (
@@ -978,6 +989,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
                 const next = makeBook(id, title, 'image', title + '.' + ext, pages.length)
                 if (d.folder) next.folder = d.folder
                 await activate(next, blob)
+                countFeature('image')
               })
             }
           />
@@ -1002,6 +1014,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
                   return
                 }
                 await activate({ ...d.draft, title, sizeChoice }, d.file)
+                countFeature('pdf')
               })
             }
           />
@@ -1215,13 +1228,14 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
                 edit((v) => (v.active = v.pieces.push(piece) - 1))
                 close()
               } else
-                run(tr('도안 저장 중…'), () =>
-                  activate({
+                run(tr('도안 저장 중…'), async () => {
+                  await activate({
                     ...makeBook(crypto.randomUUID(), title.trim(), 'text'),
                     folder: d.folder,
                     pieces: [piece],
-                  }),
-                )
+                  })
+                  countFeature('text')
+                })
             }}
           />
         )

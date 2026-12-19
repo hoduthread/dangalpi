@@ -159,6 +159,12 @@ const copy: Record<string, Record<Exclude<ReturnType<typeof language>, 'ko'>, st
     'zh-Hans': '为了解网站使用情况，Dangalpi 会在打开页面时向 GoatCounter 发送公开页面路径、屏幕尺寸和可识别的主要来源网站域名。我们按国家、浏览器和操作系统汇总统计，不会发送图解、文件名、笔记、编织记录或账号信息。',
     es: 'Al abrir una página, Dangalpi envía a GoatCounter la ruta pública, el tamaño de pantalla y, si se reconoce, el dominio del sitio de origen. Para conocer el uso del sitio, agrupamos las visitas por país, navegador y sistema operativo. No enviamos patrones, nombres de archivos, notas, registros de trabajo ni datos de la cuenta.',
   },
+  usageData: {
+    en: 'In the reader, we send GoatCounter fixed labels for cumulative visible-tab time thresholds and actions such as adding a pattern, completing a row, adding a note, saving a recap or connecting Drive. We do not send exact durations, row numbers or user identifiers. Turn off visits and usage counts in this browser under Settings & backup → Display → Send usage statistics.',
+    ja: 'リーダーではタブの表示時間が一定の長さに達したときや、編み図の追加、段の完了、メモの追加、まとめの保存、Drive 連携などの際に、決まった項目名だけを GoatCounter に送ります。正確な滞在時間、段番号、ユーザー識別子は送りません。設定・バックアップ → 表示設定 → 利用統計を送信 で、このブラウザの訪問・利用統計を停止できます。',
+    'zh-Hans': '在阅读器中，标签页累计可见时长达到指定阈值，或添加图解、完成一行、添加笔记、保存总结、连接 Drive 时，我们只向 GoatCounter 发送固定的事件名称。不会发送精确时长、行号或用户标识符。可在设置与备份 → 显示设置 → 发送使用统计中关闭此浏览器的访问和使用统计。',
+    es: 'En el lector enviamos a GoatCounter etiquetas fijas al alcanzar ciertos tiempos acumulados con la pestaña visible o al añadir un patrón, terminar una vuelta, añadir una nota, guardar un resumen o conectar Drive. No enviamos duraciones exactas, números de vuelta ni identificadores de usuario. Puedes desactivar las estadísticas de este navegador en Ajustes y copias → Pantalla → Enviar estadísticas de uso.',
+  },
   visitPrivacy: {
     en: 'GoatCounter distinguishes repeat visits without cookies by processing IP addresses and browser details in memory for up to 8 hours. Individual pageviews are not stored. We skip counting when your browser signals DNT or GPC. [GoatCounter privacy policy]',
     ja: 'GoatCounterはCookieを使わず、IPアドレスとブラウザ情報を最大8時間メモリ上で処理し、重複したアクセスを判別します。個別の閲覧履歴は保存しません。ブラウザがDNTまたはGPCを送信した場合は集計しません。[GoatCounterのプライバシーポリシー]',

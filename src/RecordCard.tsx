@@ -158,7 +158,7 @@ function CardActions({ ready, fail }: { ready?: CardFile | false; fail: (message
     </div>
   )
 }
-export function SaveImage({ ready }: { ready?: CardFile | false }) {
+export function SaveImage({ ready, onDownload }: { ready?: CardFile | false; onDownload?: () => void }) {
   return (
     <button
       disabled={!ready}
@@ -169,6 +169,7 @@ export function SaveImage({ ready }: { ready?: CardFile | false }) {
         a.href = ready.url
         a.download = ready.file.name
         a.click()
+        onDownload?.()
       }}
     >
       <Download />

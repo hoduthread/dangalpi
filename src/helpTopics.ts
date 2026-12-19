@@ -743,6 +743,16 @@ export const topics: HelpTopic[] = [
         aliases: '폰트 언어 확인 팝업',
       },
       {
+        name: '이용 통계 보내기',
+        path: ['설정 및 백업', '화면 설정'],
+        icon: ChartColumn,
+        details: [
+          'GoatCounter로 방문 수, 탭이 보인 시간 구간, 기능 사용 횟수를 집계해요. 도안 내용은 보내지 않아요.',
+          '이 브라우저에서 통계를 보내지 않으려면 체크를 해제하세요. 작업 타이머와 결산은 계속 사용할 수 있어요.',
+        ],
+        aliases: '개인정보 방문 통계 수집 해제 추적 GoatCounter',
+      },
+      {
         name: '기기에 저장됨',
         path: ['상단 메뉴'],
         icon: CircleCheck,

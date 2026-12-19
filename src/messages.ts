@@ -1,5 +1,29 @@
 // Korean UI strings mapped to English, Japanese, Simplified Chinese and Spanish.
 export const messages: Record<string, readonly [string, string, string, string]> = {
+  '이 브라우저에서 통계를 보내지 않으려면 체크를 해제하세요. 작업 타이머와 결산은 계속 사용할 수 있어요.': [
+    'Uncheck to stop sending statistics from this browser. The timer and recaps still work.',
+    'このブラウザから統計を送らない場合はチェックを外してください。タイマーとまとめは引き続き使えます。',
+    '取消勾选即可停止从此浏览器发送统计数据。计时器和总结功能仍可使用。',
+    'Desmarca la casilla para dejar de enviar estadísticas desde este navegador. El temporizador y los resúmenes seguirán funcionando.',
+  ],
+  '이용 통계 보내기': [
+    'Send usage statistics',
+    '利用統計を送信',
+    '发送使用统计',
+    'Enviar estadísticas de uso',
+  ],
+  '브라우저의 추적 방지 설정에 따라 통계를 보내지 않아요.': [
+    'Your browser’s privacy signal disables statistics.',
+    'ブラウザの追跡防止設定に従い、統計を送信しません。',
+    '根据浏览器的防跟踪设置，不发送统计数据。',
+    'La señal de privacidad del navegador desactiva las estadísticas.',
+  ],
+  'GoatCounter로 방문 수, 탭이 보인 시간 구간, 기능 사용 횟수를 집계해요. 도안 내용은 보내지 않아요.': [
+    'GoatCounter counts visits, time thresholds for visible tabs and feature uses. Pattern content stays private.',
+    'GoatCounterで訪問数、タブの表示時間の区分、機能の利用回数を集計します。編み図の内容は送りません。',
+    'GoatCounter 统计访问次数、标签页可见时长区间及功能使用次数。不会发送图解内容。',
+    'GoatCounter cuenta visitas, intervalos de tiempo con la pestaña visible y usos de funciones. No enviamos el contenido de los patrones.',
+  ],
   '사이즈 표': ['Size table', 'サイズ表', '尺码表', 'Tabla de tallas'],
   '이전 사이즈': ['Previous size', '前のサイズ', '上一尺码', 'Talla anterior'],
   '다음 사이즈': ['Next size', '次のサイズ', '下一尺码', 'Talla siguiente'],
