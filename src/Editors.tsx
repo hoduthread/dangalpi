@@ -5,6 +5,7 @@ import { LengthFields } from './GaugeControls'
 import { decimal } from './gauge'
 import { RowLinks } from './RowLinks'
 import { LineGroups } from './LineGroups'
+import { MotifSetup } from './MotifPanel'
 import { OrderPreview, RepeatPicker, RepeatToggle } from './RepeatControls'
 import { hasPartial, repeatPlan, validRepeat } from './repeats'
 import { tr } from './i18n.ts'
@@ -867,6 +868,12 @@ export function RegionEditor({
             )}
           </>
         )}
+        <MotifSetup
+          book={book}
+          r={r}
+          change={change}
+          done={previewDone ?? (completed ? Math.max(0, r.done - 1) : r.done)}
+        />
         {!tasks && initial.done > 0 && initial.mode !== r.mode && (
           <small>
             {tr('완료한')} {initial.done}

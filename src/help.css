@@ -88,6 +88,17 @@ dialog.wide:has(.helpSearch) {
 .helpStart strong {
   font-size: 17px;
 }
+.helpStart a {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 12px;
+  padding: 8px 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: inherit;
+  font-size: 14px;
+  font-weight: 650;
+}
 .helpStart p,
 .helpEntries p {
   font-size: 14px;

@@ -4,6 +4,7 @@ import { tr } from './i18n.ts'
 import { positive, type Gauge } from './gauge.ts'
 import { inPassage, validLinks, type Links } from './links.ts'
 import { validLineGroups } from './groupBands.ts'
+import { validMotifs, type Motif } from './motifs.ts'
 import {
   hasPartial,
   repeatPlan,
@@ -47,6 +48,7 @@ export type Region = {
   notes: Record<string, string>
   initial: number
   counters: Task[]
+  motifs?: Motif[]
 }
 // A check with a boolean state is a reusable checkbox. Older round checks have no state.
 export type Stroke = {
@@ -430,6 +432,8 @@ export function upcoming(r: Region) {
 }
 export function validateRegion(r: Region, completed = false) {
   if (!r.title.trim()) return tr('구간 이름을 입력하세요.')
+  if (!validMotifs(r.motifs))
+    return tr('무늬 이름과 단수를 확인하세요. 시작 위치는 무늬 단수 이내로 입력하세요.')
   if (
     (r.repeatRange !== undefined || r.repeatRanges !== undefined) &&
     (![0, 2, 5].includes(r.mode) || !validRepeat(r))

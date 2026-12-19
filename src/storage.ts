@@ -1,6 +1,7 @@
 import { tr, language } from './i18n.ts'
 import { validBox } from './links.ts'
 import { validPlaces } from './places.ts'
+import { validMotifs } from './motifs.ts'
 import { validScans } from './photoScan.ts'
 import { validGauge } from './gauge.ts'
 import { validMaterials } from './materials.ts'
@@ -581,6 +582,7 @@ export function checkBook(b: Book) {
       r.mode < 0 ||
       r.mode > 5 ||
       !Array.isArray(r.counters) ||
+      !validMotifs(r.motifs, b.pages) ||
       !Array.isArray(r.bands) ||
       r.bands.some((p) => !Number.isFinite(p[0]) || !(p[1] > p[0])) ||
       Object.values(r.notes).some((s) => typeof s !== 'string') ||

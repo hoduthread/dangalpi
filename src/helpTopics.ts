@@ -1,4 +1,4 @@
-import { feedbackEnabled } from './Feedback'
+import { feedbackEnabled } from './feedbackConfig'
 import {
   type LucideIcon,
   ArrowLeftRight,
@@ -19,6 +19,8 @@ import {
   Eraser,
   EyeOff,
   FolderOpen,
+  FileText,
+  Grid2X2,
   Hand,
   HardDrive,
   Highlighter,
@@ -28,6 +30,7 @@ import {
   Copy,
   Download,
   Keyboard,
+  Layers,
   Lightbulb,
   LockKeyholeOpen,
   Maximize,
@@ -39,6 +42,7 @@ import {
   Play,
   Plus,
   Repeat2,
+  RotateCcw,
   Rows3,
   Ruler,
   Scan,
@@ -407,6 +411,16 @@ export const topics: HelpTopic[] = [
         aliases: '기호 도안 네 모서리 맞춤',
       },
       {
+        name: '무늬 함께 보기',
+        path: ['구간 수정'],
+        icon: Layers,
+        details: [
+          '구간에서 무늬 추가를 누르고 각 무늬의 단수와 시작 위치를 정하세요. 단을 올리거나 되돌리면 모두 함께 움직여요. 참고 자료를 연결한 무늬는 이름을 누르면 지금 뜰 줄이 보여요.',
+          '차트도 보려면 작업 관리 → 참고 고정으로 한 무늬의 격자만 저장하세요. 아래에서 위로 읽어요.',
+        ],
+        aliases: '무늬 추적 무늬 반복 주기 동시에 차트 무늬 추가',
+      },
+      {
         name: '가로 무늬 반복',
         path: ['구간 지정', '차트 ↑'],
         icon: ArrowLeftRight,
@@ -423,6 +437,46 @@ export const topics: HelpTopic[] = [
           '뜨개 도구 → 게이지 계산기에서 작품의 게이지를 저장하세요. 길이 도달 구간에 10cm당 단수를 직접 적어도 돼요. 밑단부터 30cm가 목표이고 이미 12cm를 떴다면 시작 길이에 12를 적으세요. 남은 18cm를 기준으로 계산해요.',
         ],
         aliases: 'cm 센티',
+      },
+      {
+        name: '참고 창에도 단별 원문 지정',
+        icon: FileText,
+        path: ['단별 원문 지정'],
+        details: [
+          '글 한 줄을 여러 단에 쓰거나 같은 단에 두 곳의 설명이 필요할 때 참고 창의 원문도 지정할 수 있어요.',
+        ],
+      },
+      {
+        name: '마지막 반복 단수',
+        icon: RotateCcw,
+        path: ['단별 원문 지정', '반복 횟수'],
+        details: ['단별 원문을 지정한 뒤 마지막 반복을 어디까지 뜰지 정하세요.'],
+      },
+      {
+        name: '네 모서리 맞춤',
+        icon: Grid2X2,
+        path: ['구간 지정', '차트 ↑'],
+        details: ['차트 격자에 맞춰 네 모서리를 각각 움직이면 기울어진 차트도 단에 맞춰 표시돼요.'],
+      },
+      {
+        name: '방향 반전',
+        icon: ArrowLeftRight,
+        path: ['구간 지정', '차트 ↑'],
+        details: [
+          '첫 단의 면이나 원통뜨기를 고르세요. 반대 방향으로 읽는 차트라면 화살표를 바꿀 수 있어요.',
+        ],
+      },
+      {
+        name: '영역 고정',
+        icon: Scan,
+        path: ['구간 지정'],
+        details: ['같은 설명을 보면서 단수만 세고 싶을 때 사용하세요.'],
+      },
+      {
+        name: '수동 이동',
+        icon: Hand,
+        path: ['구간 수정', '고급 설정'],
+        details: ['단수와 읽는 줄을 따로 옮깁니다. 종료는 직접 해주세요.'],
       },
       {
         name: '구간 수정',

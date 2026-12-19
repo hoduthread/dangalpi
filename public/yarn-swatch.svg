@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 244 156" fill="none">
+  <defs>
+    <pattern id="knit" width="12" height="11" patternUnits="userSpaceOnUse">
+      <path d="M1 0Q.5 6 5 10Q6 3 1 0M11 0Q11 7 7 10Q5 4 11 0" fill="#9dc4a6"/>
+      <path d="M1 1Q2 6 5 9M11 1Q9 6 7 9" stroke="#c5d9b7" stroke-width="1.3" stroke-linecap="round"/>
+    </pattern>
+    <g id="loop">
+     <path d="M1 12C-2 1 3-3 7 1Q10 4 9 12" stroke="#3d755d" stroke-width="6" stroke-linecap="round"/>
+     <path d="M0 9 Q-1 -2 5 0" stroke="#a1c9a7" stroke-width="2.5" stroke-linecap="round"/>
+    </g>
+    <g id="needle">
+      <path d="M0 0H139L157 3.3L139 7H0Z" fill="#b8773d"/>
+      <path d="M0 0H139L157 3.3L139 4H0Z" fill="#edbd77"/>
+      <circle cy="3" r="8" fill="#bb7741"/><circle cx="-1" cy="1" r="6" fill="#e6a962"/><circle cx="-3" cy="-1" r="2.3" fill="#ffe2a2"/>
+    </g>
+  </defs>
+  <ellipse cx="111" cy="135" rx="61" ry="5" fill="#e3dfcf" opacity=".65"/>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M2 110Q22 120 43 107C79 88 86 129 64 126C43 122 72 88 93 103" stroke="#739c7c" stroke-width="3.7"/>
+    <use href="#needle" transform="translate(174 17) rotate(153)"/>
+    <g transform="translate(64 28) rotate(11)">
+      <path d="M1 7 Q45 10 109 7 L109 78 Q105 89 96 87Q54 83 14 88Q0 88 0 80Z" fill="#437a62"/>
+      <path d="M1 11H108V78Q104 84 96 82Q55 81 15 84Q1 84 1 78Z" fill="url(#knit)"/>
+      <path d="M5 82Q50 78 101 82" stroke="#77a58b" stroke-dasharray="3 5" stroke-width="6"/>
+      <use href="#needle" transform="translate(-29 0)"/>
+      <use href="#loop"/><use href="#loop" x="12"/><use href="#loop" x="24"/><use href="#loop" x="36"/><use href="#loop" x="48"/><use href="#loop" x="60"/><use href="#loop" x="72"/><use href="#loop" x="84"/><use href="#loop" x="96"/>
+      <path d="M107 8C138 17 129 47 157 29Q168 23 178 29" stroke="#53866a" stroke-width="4"/>
+    </g>
+    <path d="M119 14V4M114 9h10M205 114v13m-6-7h12" stroke="#d69440" stroke-width="3"/>
+    <path d="m22 68 9 3m-1-17 8 8" stroke="#d67250" stroke-width="3.5"/>
+  </g>
+</svg>

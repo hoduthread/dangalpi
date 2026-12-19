@@ -127,6 +127,9 @@ export function HelpDialog({ close, practice }: { close: () => void; practice: (
                 <CirclePlay size={18} />
                 {tr('예시 도안으로 둘러보기')} <ChevronRight size={15} />
               </button>
+              <a href="./about.html" target="_blank" rel="noopener noreferrer">
+                {tr('기능 미리보기')} <ChevronRight size={15} />
+              </a>
             </div>
             <nav className="helpTopics" aria-label={tr('도움말 목차')}>
               {topics.map((item) => (

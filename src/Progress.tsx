@@ -47,6 +47,7 @@ import {
 import { useId, useState, type ReactNode } from 'react'
 import { type Base, Icon, Modal } from './ui'
 import { Counters } from './Counters'
+import { MotifProgress } from './MotifPanel'
 import { Resume } from './RegionSummary'
 import { hasPartial, repeatStep } from './repeats'
 type Props = Base & {
@@ -350,6 +351,9 @@ export function Progress(props: Props) {
   if (props.full)
     return (
       <aside className="fullDock" aria-label={tr('현재 작업')}>
+        {r?.motifs?.length ? (
+          <MotifProgress key={b.id + ':' + b.index} book={b} r={r} locked={locked} />
+        ) : null}
         {dockAlert && <div className="dockAlert">{dockAlert}</div>}
         {r?.across && <AcrossControls r={r} edit={edit} locked={locked} />}
         {manualTools}
@@ -561,6 +565,15 @@ export function Progress(props: Props) {
                 )}
               </div>
             )}
+            {r?.motifs?.length ? (
+              <MotifProgress
+                key={b.id + ':' + b.index}
+                book={b}
+                r={r}
+                locked={locked}
+                edit={() => open({ name: 'tasks' })}
+              />
+            ) : null}
             {manualTools}
           </>
         ) : (

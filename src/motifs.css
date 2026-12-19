@@ -1,0 +1,221 @@
+.motifSetup {
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  background: white;
+}
+.motifToggle {
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+  font-size: 14px;
+  min-height: 44px;
+  border-radius: 12px;
+  padding: 7px 10px;
+  color: #345e48;
+}
+.motifToggle span {
+  font-weight: 700;
+}
+.motifToggle small {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted);
+}
+.motifToggle[aria-expanded='true'] svg:last-child {
+  transform: rotate(180deg);
+}
+.motifToggle[aria-expanded='true'] {
+  background: var(--mint);
+  border-radius: 12px 12px 0 0;
+}
+.motifFields,
+.motifField {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  min-width: 0;
+}
+.motifFields small {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #696960;
+  word-break: keep-all;
+}
+.motifField {
+  background: var(--tint);
+  border-radius: 10px;
+  padding: 10px;
+}
+.motifField .row input,
+.motifField label,
+.motifField select {
+  min-width: 0;
+  width: 100%;
+}
+.motifField .fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.motifSample {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--green);
+}
+.motifSample b {
+  font-weight: 600;
+}
+.motifFields .soft {
+  width: 100%;
+  font-size: 14px;
+}
+.meter .motifProgress {
+  grid-column: 1/-1;
+  min-width: 0;
+  max-width: 100%;
+  margin-top: 12px;
+}
+.motifList {
+  display: flex;
+  max-height: 126px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.motifChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 10px;
+  min-height: 36px;
+  border-radius: 10px;
+  background: var(--mint);
+  color: #27563f;
+  font-size: 13px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  max-width: 100%;
+  min-width: 0;
+}
+.motifChip span {
+  max-width: 11em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 580;
+}
+.motifChip b {
+  font-size: 15px;
+  letter-spacing: -0.02em;
+}
+.motifChip small {
+  font-size: 12px;
+  opacity: 0.85;
+  color: inherit;
+}
+button.motifChip {
+  box-shadow: inset 0 0 0 1px #ccdfd1;
+}
+button.motifChip[aria-pressed='true'] {
+  background: var(--green);
+  color: white;
+}
+.motifList > .ico {
+  width: 34px;
+  height: 34px;
+  margin-left: auto;
+  color: #686960;
+}
+.fullDock .motifProgress {
+  max-width: min(580px, calc(100vw - 36px));
+  margin: 0 auto 5px;
+  width: fit-content;
+}
+.fullDock:has(.motifView) .motifProgress {
+  width: min(430px, calc(100vw - 36px));
+}
+.fullDock .motifList {
+  justify-content: center;
+  max-height: 78px;
+}
+.motifView {
+  margin-top: 6px;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  background: white;
+  overflow: hidden;
+}
+.motifScroll {
+  overflow: auto;
+  max-height: 112px;
+  scrollbar-width: thin;
+  overscroll-behavior-x: contain;
+}
+.motifCrop {
+  position: relative;
+  margin: auto;
+}
+.motifCrop canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+}
+.motifGuide {
+  position: absolute;
+  width: 100%;
+  left: 0;
+  background: #f9913629;
+  box-shadow:
+    inset 0 1px var(--accent),
+    inset 0 -1px var(--accent);
+  pointer-events: none;
+}
+.motifView .row {
+  border-top: 1px solid var(--edge);
+  padding: 0 6px;
+  gap: 1px;
+}
+.motifView .row small {
+  margin-right: auto;
+  font-size: 12px;
+  color: var(--muted);
+}
+.motifView .row button {
+  min-width: 35px;
+  height: 34px;
+  font-size: 13px;
+}
+@media (max-width: 885px) {
+  .meter .motifProgress {
+    margin-top: 0;
+    grid-row: 7;
+  }
+  .motifList {
+    gap: 4px;
+  }
+  .motifChip {
+    padding: 5px 8px;
+    min-height: 32px;
+  }
+  .motifChip span {
+    max-width: 7em;
+  }
+  .motifScroll {
+    max-height: 80px;
+  }
+}
+@media (hover: hover) {
+  .motifToggle:hover,
+  button.motifChip:enabled:not([aria-pressed='true']):hover {
+    color: var(--accent);
+    background: var(--pale);
+  }
+}

@@ -3,11 +3,9 @@ import { CheckCircle2, Send } from 'lucide-react'
 import { tr } from './i18n'
 import { ReleaseNotes } from './News'
 import { Modal } from './ui'
+import { feedbackEnabled, formKey } from './feedbackConfig'
 import './feedback.css'
 
-// Web3Forms public form identifier, never an account token.
-const formKey = import.meta.env.VITE_WEB3FORMS_ACCESS_KEY?.trim() ?? ''
-export const feedbackEnabled = /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(formKey)
 const categories = ['사용 중 불편', '오류 신고', '기능 제안', '기타'] as const
 const cooldownKey = 'dangalpi.feedback.lastSent'
 const cooldownMs = 30_000
