@@ -1741,6 +1741,11 @@ dialog:has(.fontPicker) {
   font-size: 13px;
   min-height: 30px;
 }
+.stitchCountField .link:disabled {
+  color: var(--green);
+  cursor: default;
+  opacity: 1;
+}
 .shapingPreview {
   display: grid;
   gap: 4px;

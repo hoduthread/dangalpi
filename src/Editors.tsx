@@ -101,14 +101,6 @@ function TaskFields({ r, change, tasks }: { r: Region; change: EditRegion; tasks
   }
   return (
     <>
-      {!r.parts && (
-        <NumberField
-          label={tr('구간 시작 코 수')}
-          optional
-          n={r.initial}
-          change={(initial) => change({ initial })}
-        />
-      )}
       <div className="partSetup">
         {r.parts && (
           <>
@@ -537,19 +529,19 @@ function StitchCountField({
   value,
   change,
   previous,
-  free = false,
+  label,
   autoFocus = false,
 }: {
   value: number
   change: (count: number) => void
   previous?: number
-  free?: boolean
+  label: string
   autoFocus?: boolean
 }) {
   return (
     <div className="stitchCountField">
       <label className="openingCount">
-        {tr(free ? '현재 코 수' : '시작 코 수')}
+        {label}
         <input
           type="number"
           inputMode="numeric"
@@ -562,8 +554,14 @@ function StitchCountField({
           onChange={(e) => change(+e.target.value)}
         />
       </label>
-      {!!previous && !value && (
-        <button type="button" className="link" onClick={() => change(previous)}>
+      {!!previous && (
+        <button
+          type="button"
+          className="link"
+          disabled={value === previous}
+          onClick={() => change(previous)}
+        >
+          {value === previous && <Check size={16} aria-hidden />}
           {tr('이전 코 수 사용 · {0}코', previous)}
         </button>
       )}
@@ -595,7 +593,7 @@ export function StitchCountEditor({ book, edit, close }: { book: Book; edit: Edi
         <StitchCountField
           value={value}
           change={set}
-          free={free}
+          label={tr(free ? '현재 코 수' : '시작 코 수')}
           autoFocus
           previous={free ? undefined : previousStitches(book, book.index)}
         />
@@ -837,6 +835,14 @@ export function RegionEditor({
   const repeatable = [0, 2, 5].includes(r.mode)
   const goal = r.mode === 2 ? 0 : r.mode
   const simple = !advanced && !tasks && goal !== 4
+  const startCount = !r.parts && (
+    <StitchCountField
+      label={tr(simple ? '시작 코 수' : '구간 시작 코 수')}
+      value={r.initial}
+      change={(initial) => change({ initial })}
+      previous={previousStitches(book, index)}
+    />
+  )
   const shaping = simple && stitchIndex !== null ? r.counters[stitchIndex] : undefined
   const otherTasks = r.counters.length - Number(!!shaping)
   const across = r.mode === 5 ? r.across : undefined
@@ -1089,13 +1095,7 @@ export function RegionEditor({
             {gridChanged && initial.across && initial.cursor > 0 && (
               <small>{tr('저장하면 이 단의 가로 카운트가 초기화돼요.')}</small>
             )}
-            {simple && !r.parts && (
-              <StitchCountField
-                value={r.initial}
-                change={(initial) => change({ initial })}
-                previous={previousStitches(book, index)}
-              />
-            )}
+            {simple && startCount}
             {simple && stitchIndex !== null && (
               <StitchSetup
                 r={r}
@@ -1200,6 +1200,7 @@ export function RegionEditor({
                   )}
               </>
             )}
+            {startCount}
             <TaskFields r={r} change={change} tasks={tasks} />
             {erase && !tasks && (
               <button className="danger" onClick={() => (remove ? erase() : ask(true))}>
