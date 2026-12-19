@@ -119,8 +119,62 @@ dialog.wide:has(.recap) {
   min-width: 0;
   padding-inline: 3px;
 }
-html:lang(es) .recapPeriods button {
-  flex: 1 0 auto;
+.recapOptions .recapPeriods {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+html:is(:lang(es), :lang(en)) .recapOptions .recapPeriods {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.recapMissing {
+  text-align: center;
+  color: var(--muted);
+}
+.recapProject {
+  display: grid;
+  gap: 6px;
+}
+.recapDates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.recapDates label,
+.recapDates input {
+  min-width: 0;
+  width: 100%;
+  font-size: 14px;
+}
+.recapDates input {
+  padding-inline: 7px;
+  min-height: 40px;
+}
+.recapDateActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.recapDateActions button,
+.recapUseTitle {
+  font-size: 13px;
+  min-height: 32px;
+  justify-self: start;
+}
+.recapDateActions svg {
+  width: 15px;
+  height: 15px;
+}
+.recapProject small {
+  color: var(--muted);
+}
+@media (max-width: 369px) {
+  .recapOptions .recapPeriods {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .recapDates input {
+    padding-inline: 3px;
+    font-size: 13px;
+  }
 }
 .recapSection {
   border-top: 1px solid var(--edge);

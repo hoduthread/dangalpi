@@ -20,7 +20,7 @@ import {
   type ProjectDay,
 } from './calendar'
 import { logDay, logTime, logCount } from './log'
-import { dayStart } from './workTime'
+import { dayStart, type Estimate } from './workTime'
 import { library, readCalendarExclusions, saveCalendarExclusions } from './storage'
 import { Icon, Modal } from './ui'
 import { LogCopy } from './LogCopy'
@@ -79,8 +79,8 @@ function ProjectRecord({ project, card }: { project: ProjectDay; card: () => voi
   )
 }
 
-function calendarBook({ id, title, folder, log, workTime, updated }: CalendarBook) {
-  return { id, title, folder, log, workTime, updated }
+function calendarBook({ id, title, folder, log, workTime, updated, projectState }: CalendarBook) {
+  return { id, title, folder, log, workTime, updated, projectState }
 }
 function named(book: CalendarBook) {
   return book.folder ? book.folder + ' / ' + book.title : book.title
@@ -88,12 +88,14 @@ function named(book: CalendarBook) {
 
 export function WorkCalendar({
   b,
+  estimate,
   tabs,
   close,
   recap,
   back,
 }: {
   b: CalendarBook
+  estimate?: Estimate
   tabs: ReactNode
   close: () => void
   recap: boolean
@@ -156,7 +158,16 @@ export function WorkCalendar({
   }
 
   if (recap && others)
-    return <Recap books={books} excluded={excluded} initialScope={scope} at={selected} close={back} />
+    return (
+      <Recap
+        books={books}
+        estimate={estimate}
+        excluded={excluded}
+        initialScope={scope}
+        at={selected}
+        close={back}
+      />
+    )
   if (card) return <RecordCard {...card} close={() => setCard(undefined)} />
   if (draft !== undefined)
     return (

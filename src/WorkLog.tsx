@@ -279,7 +279,16 @@ export function WorkLog({ b, edit, estimate, resumeAuto, close, restored, saveRe
     </div>
   )
   if (view === 'calendar' || recap)
-    return <WorkCalendar b={b} tabs={tabs} close={close} recap={recap} back={() => showRecap(false)} />
+    return (
+      <WorkCalendar
+        b={b}
+        estimate={estimate}
+        tabs={tabs}
+        close={close}
+        recap={recap}
+        back={() => showRecap(false)}
+      />
+    )
   if (view === 'photos')
     return (
       <Modal title={tr('작업 로그')} actions={tabs} close={close} wide>

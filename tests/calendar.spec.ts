@@ -12,7 +12,15 @@ const seed = async () => {
   source.onsuccess = () => {
     for (const [i, title] of ['루루 슬립오버', '덴덴후드티'].entries()) {
       const id = 'calendar-' + i
-      const book = { ...source.result, title, id, kind: 'image', log: [], workTime: { spans: [] } }
+      const book = {
+        ...source.result,
+        title,
+        id,
+        kind: 'image',
+        projectState: i ? 'finished' : 'knitting',
+        log: [],
+        workTime: { spans: [] },
+      }
       const when = (day: number) => new Date(2026, 11, day, 13 + i * 2).getTime()
       for (const day of i ? [3, 6, 9, 12] : [1, 5, 6, 12]) {
         const at = when(day)
@@ -47,6 +55,51 @@ const seed = async () => {
   })
   db.close()
 }
+
+test('project recap isolates each work, suggests CO and FO, and exports edited dates only for this card', async ({
+  page: p,
+}) => {
+  await p.clock.setFixedTime(new Date(2026, 11, 16, 12))
+  await openWorkspace(p, '/')
+  await p.evaluate(seed)
+  await button(p, '작업 로그').click()
+  await button(p, '뜨개 결산').click()
+  await button(p, '작품별').click()
+  const choose = p.getByLabel('결산할 작품')
+  const co = p.getByLabel('CO · 첫 코')
+  const fo = p.getByLabel('FO · 완성일')
+  const card = p.locator('.recap canvas')
+  await expect(co).toHaveValue('')
+  await expect(card).toHaveCount(0)
+  await choose.selectOption('calendar-0')
+  await expect(co).toHaveValue('2026-12-01')
+  await expect(fo).toHaveValue('')
+  await expect(card).toHaveAccessibleName(/전체 기간 16일.*작업 시간 3시간 20분.*작업한 날 4일.*쉰 날 12일/)
+  await button(p, '마지막 작업일로 완성').click()
+  await button(p, '작품명 사용').click()
+  await expect(card).toHaveAccessibleName(/루루 슬립오버.*FO 2026.12.12.*쉰 날 8일/)
+  await choose.selectOption('calendar-1')
+  await expect(fo).toHaveValue('2026-12-12')
+  await expect(card).toHaveAccessibleName(
+    /작품 결산.*전체 기간 10일.*작업 시간 2시간 20분.*작업한 날 4일.*쉰 날 6일/,
+  )
+  await expect(card).not.toHaveAccessibleName(/루루|덴덴/)
+  await co.fill('2026-12-15')
+  await expect(card).toHaveCount(0)
+  await co.fill('2026-12-06')
+  await expect(card).toHaveAccessibleName(/전체 기간 7일.*작업 시간 1시간 45분.*작업한 날 3일.*쉰 날 4일/)
+  await button(p, '하루 한 코').click()
+  const file = p.waitForEvent('download')
+  await button(p, '이미지 저장').click()
+  expect((await file).suggestedFilename()).toBe('dangalpi-project-2026-12-06.png')
+  await button(p, '월간').click()
+  await expect(choose).toHaveValue('')
+  await button(p, '닫기').click()
+  await button(p, '뜨개 결산').click()
+  await button(p, '작품별').click()
+  await choose.selectOption('calendar-1')
+  await expect(co).toHaveValue('2026-12-03')
+})
 
 test('calendar browses multiple projects without activating them or changing the reader', async ({
   page: p,

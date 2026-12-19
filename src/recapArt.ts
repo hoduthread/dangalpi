@@ -205,7 +205,42 @@ export function paint(canvas: HTMLCanvasElement, art: Artwork) {
   }
   const graphTop = strip ? 632 : 323
   const graphBottom = strip ? 913 : 813
-  if (chart && data.period === 'month') {
+  if (chart && data.period === 'project') {
+    // One stitch per local day from CO to FO, left to right, then top to bottom.
+    const height = graphBottom - graphTop - 82
+    // Balance the rows before sizing the stitches so the last line isn't a lone stitch.
+    const lines = Math.max(1, Math.round(Math.sqrt((data.active.length * height) / 920)))
+    const cols = Math.ceil(data.active.length / lines)
+    const step = Math.min(920 / cols, height / lines, strip ? 82 : 114)
+    const stitch = (x: number, y: number, size: number, worked: boolean) => {
+      c.save()
+      c.translate(x, y)
+      c.scale(size, size)
+      c.fillStyle = worked ? fill : tint
+      c.strokeStyle = ink + '70'
+      c.lineWidth = 0.032
+      for (const side of [-1, 1]) {
+        c.beginPath()
+        c.ellipse(side * 0.182, 0, 0.118, 0.4, side * 0.42, 0, Math.PI * 2)
+        c.fill()
+        if (!worked) c.stroke()
+      }
+      c.restore()
+    }
+    data.active.forEach((worked, i) => {
+      const row = Math.floor(i / cols)
+      const rowLength = Math.min(cols, data.active.length - row * cols)
+      const x = 540 + ((i % cols) + 0.5 - rowLength / 2) * step
+      const y = graphTop + height / 2 + (row + 0.5 - lines / 2) * step
+      stitch(x, y, step, worked)
+    })
+    const y = graphBottom - 28
+    text(tr('하루 한 코'), 80, y, 34, 295, 700, accent, 'left')
+    stitch(443, y, 40, true)
+    text(tr('작업한 날'), 479, y, 31, 210, 560, ink, 'left')
+    stitch(758, y, 40, false)
+    text(tr('쉰 날'), 794, y, 31, 212, 560, ink, 'left')
+  } else if (chart && data.period === 'month') {
     const lines = Math.ceil((data.series.length + data.offset) / 7)
     const gap = (graphBottom - graphTop) / (lines + 1)
     const step = 918 / 7
@@ -222,7 +257,7 @@ export function paint(canvas: HTMLCanvasElement, art: Artwork) {
         box(x - step * 0.45, y - gap * 0.438, step * 0.9, gap * 0.876, Math.min(15, gap * 0.24), tint)
       text(String(i + 1), x, y, strip ? 27 : 35, 102, worked ? 780 : 510, worked ? paper : ink)
     })
-  } else if (chart && data.period !== 'day') {
+  } else if (chart && data.period !== 'day' && data.period !== 'project') {
     const { series } = data
     const step = 920 / series.length
     const max = Math.max(...series, 1)
@@ -263,7 +298,7 @@ export function paint(canvas: HTMLCanvasElement, art: Artwork) {
     const size = Math.min(h * 0.405, cols === 3 ? 67 : cols === 2 ? 96 : 132)
     const center = y + h * 0.5
     text(tr(metrics[field]), x, center - size * 0.61, Math.min(h * 0.227, 37), width - 24, 560, accent)
-    text(data.values[field], x, center + size * 0.31, size, width - 30, 760)
+    text(data.values[field] ?? '—', x, center + size * 0.31, size, width - 30, 760)
     if (i % cols !== 0) box(x - width * 0.5, y + h * 0.2, 2, h * 0.6, 0, ink + '28')
     if (line > 0 && i % cols === 0) rule(y)
   })

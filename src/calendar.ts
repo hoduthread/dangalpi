@@ -3,7 +3,10 @@ import type { LogEntry } from './log'
 import { language, tr } from './i18n.ts'
 import { dayStart, duration, rowsToday, timeLabel, timeTotals } from './workTime.ts'
 
-export type CalendarBook = Pick<Book, 'id' | 'title' | 'log' | 'workTime' | 'folder' | 'updated'>
+export type CalendarBook = Pick<
+  Book,
+  'id' | 'title' | 'log' | 'workTime' | 'folder' | 'updated' | 'projectState'
+>
 export type ProjectDay = {
   id: string
   title: string
