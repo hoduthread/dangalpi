@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-Hans" data-guide>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="../icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../src/about.css" />
+  </head>
+  <body>
+    <!-- navigation -->
+    <main class="wrap">
+      <div class="hero">
+        <img src="../yarn-swatch.svg" class="swatch" alt="" />
+        <div>
+          <p class="eyebrow">免费编织图解阅读器 · 行数计数器</p>
+          <h1>一眼看清正在织的那一行</h1>
+          <p>
+            在 PDF 或照片上选出要织的区域。每完成一行，Dangalpi
+            就会高亮下一行。无需安装或注册，直接试试下面的示例。
+          </p>
+        </div>
+        <img src="../yarn-ball.svg" class="ball" alt="" />
+      </div>
+      <div id="showcase"></div>
+      <div class="guideTips">
+        <section>
+          <h2>让高亮对齐图解网格</h2>
+          <p>
+            框选网格时，避开外围的行号和针数。输入总行数，在“调整四角”中选择“自动对齐网格”。放大查看首行、中间行和末行，确认高亮位置。
+          </p>
+        </section>
+        <section>
+          <h2>一行织法写了两行文字？</h2>
+          <p>
+            把第 2 行的两行文字合并为一个编织行。织完后只要点一次就能跳到第 3
+            行。还可以用荧光笔标出自己尺码对应的针数。
+          </p>
+        </section>
+        <section>
+          <h2>记录花样重复次数</h2>
+          <p>
+            先织第 1、2 行，再把第 3 至 5 行重复 5 次。只需设置要重复的行和次数，计数器就会记录进度，第 5
+            次织完后会跳到第 6 行。
+          </p>
+        </section>
+      </div>
+      <div id="save" class="save">
+        <section>
+          <h2>从上次停下的地方继续</h2>
+          <p>图解、行数、针目标记和便签保存在当前浏览器中。清除浏览器数据前，请先下载备份。</p>
+        </section>
+        <section>
+          <h2>在其他设备上继续编织</h2>
+          <p>
+            在另一台设备上打开备份文件，或者在“设置与备份”中连接 Google
+            云端硬盘，同步选定的图解。无需登录即可免费使用所有编织功能。
+          </p>
+        </section>
+      </div>
+      <div id="support"></div>
+    </main>
+    <!-- footer -->
+    <script type="module" src="../src/about.tsx"></script>
+  </body>
+</html>

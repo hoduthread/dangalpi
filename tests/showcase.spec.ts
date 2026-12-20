@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test'
 test('animated preview opens from welcome and the help menu without changing work', async ({ page }) => {
   await page.goto('/')
   const link = page.getByRole('link', { name: '기능 미리보기' })
-  await expect(link).toHaveAttribute('href', './about.html')
+  await expect(link).toHaveAttribute('href', './ko/')
   await page.locator('.welcomeSkip').click()
   await page.locator('.openHelp').click()
   const next = page.waitForEvent('popup')
@@ -114,7 +114,12 @@ test.describe('interactive samples', () => {
       await expect(page.locator('.featureDetail p').first()).toBeVisible()
       expect(await page.locator('.features button').count()).toBeGreaterThanOrEqual(69)
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-      if (lang !== 'ko') await expect(page.locator('body')).not.toContainText(/[가-힣]/)
+      if (lang !== 'ko') {
+        await expect(page.locator('main')).not.toContainText(/[가-힣]/)
+        await expect(page.locator('header')).not.toContainText(/[가-힣]/)
+        for (const link of await page.locator('footer > a').all())
+          await expect(link).not.toContainText(/[가-힣]/)
+      }
       await expect(page.locator('.launch')).toHaveAttribute('href', './')
     }
   })

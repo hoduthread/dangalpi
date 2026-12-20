@@ -2,6 +2,11 @@
 const pages = new Set([
   '/',
   '/about.html',
+  '/ko/',
+  '/en/',
+  '/ja/',
+  '/zh/',
+  '/es/',
   '/privacy.html',
   '/tools/gauge/',
   '/tools/shaping/',

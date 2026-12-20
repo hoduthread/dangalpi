@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import { createHash } from 'node:crypto'
 import { copyFileSync, cpSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { guideEntries, guides } from './guides'
 
 // Keep the offline cache tied to this Pages subdirectory and these exact build bytes.
 export default defineConfig({
@@ -13,6 +14,7 @@ export default defineConfig({
       input: [
         'index.html',
         'about.html',
+        ...guideEntries,
         'privacy.html',
         'tools/gauge/index.html',
         'tools/shaping/index.html',
@@ -22,6 +24,7 @@ export default defineConfig({
     },
   },
   plugins: [
+    guides(),
     react(),
     {
       name: 'local-assets',

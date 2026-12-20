@@ -197,7 +197,7 @@ const copy: Record<string, Record<Exclude<ReturnType<typeof language>, 'ko'>, st
   },
 }
 const lang = language()
-if (lang !== 'ko') {
+if (lang !== 'ko' && !document.documentElement.hasAttribute('data-guide')) {
   document.documentElement.lang = lang
   document.querySelectorAll<HTMLElement>('[data-copy]').forEach((el) => {
     const id = el.dataset.copy!

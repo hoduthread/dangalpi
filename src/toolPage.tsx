@@ -1,7 +1,7 @@
 import './visits'
 import { createRoot } from 'react-dom/client'
 import './style.css'
-import { language, tr } from './i18n'
+import { guidePath, language, tr } from './i18n'
 import { Calculator, tools } from './KnittingTools'
 import './toolPage.css'
 
@@ -58,5 +58,11 @@ if (lang !== 'ko') {
   document.querySelector('h2')!.textContent = example
   document.querySelector('section p')!.textContent = examples[tools.indexOf(tool)]
   document.querySelectorAll('footer a').forEach((el, i) => (el.textContent = i ? about : open))
+}
+if (new URLSearchParams(location.search).get('lang') === lang) {
+  document.querySelectorAll<HTMLAnchorElement>('.toolHome, nav a, footer a').forEach((link) => {
+    if (link.pathname.endsWith('/about.html')) link.href = '../../' + guidePath(lang)
+    else link.search = '?lang=' + lang
+  })
 }
 createRoot(root).render(<Calculator id={tool.id} />)

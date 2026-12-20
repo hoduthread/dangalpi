@@ -33,7 +33,7 @@ test('the sitemap resolves to canonical static pages with headings and offline c
 }) => {
   const xml = await (await request.get('/sitemap.xml')).text()
   const paths = Array.from(xml.matchAll(/<loc>https:\/\/dangalpi\.com(.*?)<\/loc>/g), (m) => m[1])
-  expect(paths).toHaveLength(7)
+  expect(paths).toHaveLength(12)
   expect(paths).toContain('/tools/profile/')
   for (const path of paths) {
     const html = await (await request.get(path)).text()

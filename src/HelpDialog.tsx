@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { ArrowLeft, ChevronRight, CirclePlay, Search, X } from 'lucide-react'
-import { tr } from './i18n'
+import { guidePath, tr } from './i18n'
 import { Modal } from './ui'
 import { topics, type HelpTopic } from './helpTopics'
 import './help.css'
@@ -128,7 +128,7 @@ export function HelpDialog({ close, practice }: { close: () => void; practice: (
                   <CirclePlay />
                   {tr('예시 도안으로 둘러보기')} <ChevronRight />
                 </button>
-                <a href="./about.html" target="_blank" rel="noopener noreferrer">
+                <a href={'./' + guidePath()} target="_blank" rel="noopener noreferrer">
                   {tr('기능 미리보기')} <ChevronRight />
                 </a>
               </div>

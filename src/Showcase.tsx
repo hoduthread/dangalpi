@@ -563,8 +563,8 @@ function Collection({
   )
 }
 
-export function Showcase() {
-  const [chart, choose] = useState(false)
+export function Showcase({ chartFirst = false }: { chartFirst?: boolean }) {
+  const [chart, choose] = useState(chartFirst)
   useEffect(() => {
     if (['#features', '#preview', '#save'].includes(location.hash))
       document.getElementById(location.hash.slice(1))?.scrollIntoView()

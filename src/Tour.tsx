@@ -10,7 +10,7 @@ import {
   StickyNote,
   X,
 } from 'lucide-react'
-import { tr } from './i18n'
+import { guidePath, tr } from './i18n'
 import { move } from './model'
 import { demo } from './sample'
 import { Reader, type Tool } from './Reader'
@@ -35,7 +35,7 @@ export function Welcome({ close, practice, add }: Actions & { practice: () => vo
         </button>
         <div className="welcomeTools">
           <a href="./tools/gauge/">{tr('뜨개 도구')}</a>
-          <a href="./about.html">{tr('기능 미리보기')}</a>
+          <a href={'./' + guidePath()}>{tr('기능 미리보기')}</a>
         </div>
         <button className="welcomeSkip" onClick={close}>
           {tr('다음부터 표시하지 않기')}

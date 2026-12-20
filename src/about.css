@@ -892,3 +892,147 @@ footer.wrap {
     transition: none;
   }
 }
+
+.guideLocale {
+  position: relative;
+  z-index: 2;
+  color: var(--green);
+}
+.guideLocale summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  min-width: 36px;
+  list-style: none;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.guideLocale summary::-webkit-details-marker {
+  display: none;
+}
+.guideLocale div {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  width: 160px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: white;
+  box-shadow: 0 10px 34px #513b201c;
+}
+.top nav .guideLocale a {
+  display: block;
+  border-radius: 10px;
+  padding: 10px 15px;
+}
+.guideLocale a[aria-current],
+.guideLocale a:hover {
+  background: #e9f2e9;
+}
+.guideTips {
+  display: grid;
+  gap: 26px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 30px 0 44px;
+}
+.guideTips section {
+  border-top: 2px dashed #e5b69f;
+  padding-top: 18px;
+}
+.guideTips h2 {
+  font-size: 20px;
+  line-height: 1.35;
+  color: var(--ink);
+  margin-bottom: 10px;
+}
+.guideTips p {
+  font-size: 15px;
+  color: #55594f;
+}
+.guideTools,
+.guideLanguages,
+footer.wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
+}
+.guideOpen {
+  font-weight: 750;
+  margin-left: auto;
+}
+.guideLanguages {
+  flex-basis: 100%;
+}
+[data-guide] .hero > div {
+  max-width: 62%;
+}
+[data-guide] .hero h1 {
+  text-wrap: balance;
+}
+[data-guide] .hero p {
+  text-wrap: pretty;
+}
+[data-guide] body:has(#showcase:empty) .top :is([href='#preview'], [href='#features']) {
+  display: none;
+}
+@media (min-width: 961px) {
+  [data-guide] .sceneSelect button {
+    padding-inline: 8px;
+  }
+}
+@media (max-width: 390px) {
+  [data-guide] .switchPreview button {
+    font-size: 13px;
+    padding-inline: 3px;
+    gap: 4px;
+  }
+}
+@media (max-width: 960px) {
+  [data-guide] .top nav a[href='#save'] {
+    display: none;
+  }
+  .guideTips {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+}
+@media (max-width: 760px) {
+  [data-guide] .top nav {
+    gap: 8px;
+  }
+  [data-guide] .top nav a[href='#features'],
+  .guideLocale summary span {
+    display: none;
+  }
+  [data-guide] .hero > div {
+    max-width: none;
+  }
+  [data-guide] .hero img {
+    top: 31%;
+    width: 14%;
+  }
+  [data-guide] .hero .eyebrow {
+    width: fit-content;
+    max-width: 74%;
+    text-wrap: balance;
+  }
+  [data-guide] .hero .eyebrow::before,
+  [data-guide] .hero .eyebrow::after {
+    display: none;
+  }
+  [data-guide] .hero h1 {
+    max-width: 71%;
+    margin-inline: auto;
+  }
+  [data-guide] .hero p {
+    max-width: 96%;
+  }
+  .guideOpen {
+    margin-left: 0;
+  }
+}

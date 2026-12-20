@@ -7,7 +7,7 @@ export const languages = {
   'zh-Hans': '简体中文',
   es: 'Español',
 } as const
-type Language = keyof typeof languages
+export type Language = keyof typeof languages
 export type LanguageChoice = Language | 'auto'
 const columns = { en: 0, ja: 1, 'zh-Hans': 2, es: 3 } as const
 const storageKey = 'dangalpi.language'
@@ -21,6 +21,13 @@ export function browserLanguage(tags: readonly string[]): Language {
   return 'en'
 }
 export function getLanguageChoice(): LanguageChoice {
+  if (typeof window === 'undefined') return 'auto'
+  // A shared guide has a fixed language. Opening its reader or tools should
+  // neither depend on the browser locale nor change an existing preference.
+  const requested = document.documentElement.hasAttribute('data-guide')
+    ? document.documentElement.lang
+    : new URLSearchParams(location.search).get('lang')
+  if (requested && Object.hasOwn(languages, requested)) return requested as Language
   try {
     const choice = localStorage.getItem(storageKey)
     if (choice && Object.hasOwn(languages, choice)) return choice as Language
@@ -42,14 +49,26 @@ export function setPageLanguage(choice: LanguageChoice) {
 }
 export function chooseLanguage(choice: LanguageChoice) {
   setPageLanguage(choice)
+  if (typeof window === 'undefined') return
   try {
     localStorage.setItem(storageKey, choice)
+    const url = new URL(location.href)
+    if (url.searchParams.has('lang')) {
+      url.searchParams.delete('lang')
+      history.replaceState(history.state, '', url)
+    }
   } catch {
     /* Keep the selection for this session. */
   }
 }
+export function guidePath(lang: Language = current) {
+  return (lang === 'zh-Hans' ? 'zh' : lang) + '/'
+}
+export function translate(lang: Language, key: string) {
+  return lang === 'ko' || !Object.hasOwn(messages, key) ? key : messages[key][columns[lang]]
+}
 export function tr(key: string, ...args: (number | string)[]) {
-  const value = current === 'ko' || !Object.hasOwn(messages, key) ? key : messages[key][columns[current]]
+  const value = translate(current, key)
   return args.length ? value.replace(/\{(\d+)\}/g, (match, n) => String(args[+n] ?? match)) : value
 }
 
