@@ -1897,6 +1897,42 @@ test('a drag ending on the backdrop keeps other dialogs open', async ({ page: p 
   await p.mouse.click(5, 5)
   await expect(input).toHaveCount(0)
 })
+test('scrolling over the stitch count in a two-line length repeat leaves 70 stitches intact', async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 1280, height: 680 })
+  await p.getByLabel('도안 파일').setInputFiles('public/icon-512.png')
+  await expect(p.locator('.first')).toBeVisible()
+  await ready(p)
+  await button(p, '구간 지정').click()
+  await drag(p, 0.2, 0.32, 0.8, 0.55)
+  await button(p, '길이 도달').click()
+  await p.getByLabel('목표 길이 (cm)').fill('9')
+  await button(p, '반복할 줄 수 늘리기').click()
+  await expect(p.getByLabel('코 수가 달라져요')).not.toBeChecked()
+  const count = p.getByLabel('시작 코 수', { exact: true })
+  await count.fill('70')
+  await count.hover()
+  await expect(count).toBeFocused()
+  const fields = p.locator('.editorFields')
+  const before = await fields.evaluate((e) => e.scrollTop)
+  await p.mouse.wheel(0, 40)
+  await p.mouse.wheel(0, 40)
+  await expect.poll(() => fields.evaluate((e) => e.scrollTop)).toBeGreaterThan(before)
+  await expect(count).toHaveValue('70')
+  await button(p, '뜨기 시작').click()
+  await expect(button(p, '현재 70코')).toBeVisible()
+  await button(p, '1단 완료').click()
+  await expect(p.locator('.lengthLine')).toHaveText('2 / 2줄')
+  await expect(button(p, '현재 70코')).toBeVisible()
+  await expect(p.locator('.saveStatus')).toHaveText('기기에 저장됨')
+  await p.reload()
+  await button(p, '목표 9cm').click()
+  await expect(count).toHaveValue('70')
+  await button(p, '저장').click()
+  await expect(button(p, '현재 70코')).toBeVisible()
+})
+
 test('length goal is visible without advanced settings and keeps progress until manual finish', async ({
   page: p,
 }) => {

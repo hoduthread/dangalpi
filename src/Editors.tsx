@@ -557,16 +557,19 @@ function StitchCountField({
     <div className="stitchCountField">
       <label className="openingCount">
         {label}
+        {/* A number input steps the stitch count when a wheel scrolls the editor. */}
         <input
-          type="number"
+          type="text"
           inputMode="numeric"
-          min={1}
-          max={99999}
+          pattern="[0-9]{1,5}"
           placeholder={tr('선택')}
           value={value || ''}
           data-initial-focus={autoFocus || undefined}
           onFocus={(e) => e.target.select()}
-          onChange={(e) => change(+e.target.value)}
+          onChange={(e) => {
+            const digits = e.target.value.trim()
+            if (/^\d*$/.test(digits)) change(Number(digits))
+          }}
         />
       </label>
       {!!previous && (
