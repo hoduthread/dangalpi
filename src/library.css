@@ -36,7 +36,7 @@ dialog:has(.shelf) {
   grid-template-columns: 205px minmax(0, 1fr);
   flex: 1;
   min-height: 0;
-  grid-template-rows: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
 }
 .shelfRail,
 .shelfMain {
@@ -46,6 +46,7 @@ dialog:has(.shelf) {
   min-width: 0;
 }
 .shelfRail {
+  grid-row: 1 / -1;
   background: #f7f6f0;
   border-right: 1px solid var(--edge);
   padding: 16px 12px;
@@ -143,7 +144,7 @@ dialog:has(.shelf) {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(152px, 1fr));
   gap: 14px;
-  padding: 5px 20px 22px;
+  padding: 5px 20px 12px;
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -431,18 +432,22 @@ dialog:has(.shelf) {
   border: 1px solid #c2bdb0;
 }
 .shelfProfile {
-  grid-column: 1/-1;
+  margin: 8px 20px 16px;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 14px;
-  padding: 12px 18px 12px 14px;
+  padding: 7px 16px 7px 12px;
   background: #edf3e9;
   color: #284e3e;
   border-radius: 14px;
   text-decoration: none;
   overflow-wrap: anywhere;
   line-height: 1.35;
+}
+.shelfProfile img {
+  width: 54px;
+  height: auto;
 }
 .shelfProfile:hover,
 .shelfProfile:focus-visible {
@@ -469,22 +474,37 @@ dialog:has(.shelf) {
 .shelfProfile svg {
   flex: none;
 }
-@media (max-width: 580px) {
+@media (max-width: 740px), (max-height: 620px) {
   .shelfProfile {
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 0 12px;
-    padding: 10px 12px;
+    margin: 5px 12px 10px;
+    gap: 8px;
+    padding: 6px 10px;
   }
   .shelfProfile img {
-    grid-row: span 2;
+    width: 40px;
+  }
+  .shelfProfile b {
+    font-size: 14px;
   }
   .shelfProfile small {
     display: none;
   }
   .shelfProfile strong {
-    background: none;
-    padding: 0;
+    padding: 7px 9px;
     color: #3b654c;
+  }
+}
+@media (max-width: 480px) {
+  .shelfProfile {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 1px 10px;
+  }
+  .shelfProfile img {
+    grid-row: span 2;
+  }
+  .shelfProfile strong {
+    padding: 0;
+    background: none;
   }
 }
 .shelfEmpty {
@@ -532,9 +552,10 @@ dialog:has(.shelf) {
   }
   .shelf {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
   }
   .shelfRail {
+    grid-row: auto;
     padding: 8px 12px;
     border: 0;
   }
@@ -595,11 +616,13 @@ dialog:has(.shelf) {
   }
 }
 @media (max-height: 510px) {
-  .modal:has(> .shelf) {
+  /* Let the filters scroll with the cards, keeping the footer in its own row. */
+  .shelfMain {
     overflow: auto;
   }
-  .shelf {
-    min-height: 390px;
+  .shelfGrid {
+    flex: none;
+    overflow: visible;
   }
 }
 .shelfCard.libraryItem {

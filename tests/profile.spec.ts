@@ -20,13 +20,12 @@ test('library banner opens a fresh profile and leaves the library in place', asy
   const link = p.getByRole('link', { name: /나만의 뜨개 프로필/ })
   await expect(link).toBeVisible()
   await p.getByLabel('도안 검색').fill('모스')
-  await expect(link).toHaveCount(0)
+  await expect(link).toBeInViewport({ ratio: 0.99 })
   await p.getByLabel('도안 검색').clear()
   await p.getByRole('button', { name: '선택', exact: true }).click()
-  await expect(link).toHaveCount(0)
+  await expect(link).toBeInViewport({ ratio: 0.99 })
   await p.getByRole('button', { name: '선택 취소', exact: true }).click()
   await p.setViewportSize({ width: 320, height: 580 })
-  await link.scrollIntoViewIfNeeded()
   await expect(link).toBeInViewport({ ratio: 0.99 })
   expect(await p.locator('.shelfGrid').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   const popup = p.waitForEvent('popup')
@@ -43,6 +42,38 @@ test('library banner opens a fresh profile and leaves the library in place', asy
   await expect(profile.locator('canvas')).toHaveAccessibleName('내 별명')
   await profile.close()
   await expect(link).toBeVisible()
+})
+
+test('profile footer stays below the scrolling patterns without covering the final controls', async ({
+  page: p,
+}) => {
+  await openWorkspace(p, '/')
+  await p.getByRole('button', { name: '내 도안', exact: true }).click()
+  const cards = p.locator('.shelfEntry')
+  for (let n = 2; n <= 5; n++) {
+    await cards.first().locator('.shelfMore').click()
+    await p.getByRole('menuitem', { name: '사본 생성' }).click()
+    await expect(cards).toHaveCount(n)
+  }
+  const link = p.locator('.shelfProfile')
+  const last = cards.last().locator('.shelfState')
+  for (const [width, height] of [
+    [1200, 850],
+    [360, 660],
+    [660, 360],
+  ]) {
+    await p.setViewportSize({ width, height })
+    const scroll = p.locator(height <= 510 ? '.shelfMain' : '.shelfGrid')
+    await scroll.evaluate((el) => (el.scrollTop = 0))
+    await expect(link).toBeInViewport({ ratio: 0.99 })
+    const top = (await link.boundingBox())!.y
+    await scroll.evaluate((el) => (el.scrollTop = el.scrollHeight))
+    expect(await scroll.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+    expect((await link.boundingBox())!.y).toBe(top)
+    await expect(last).toBeInViewport({ ratio: 0.99 })
+    const box = (await last.boundingBox())!
+    expect(box.y + box.height).toBeLessThanOrEqual(top)
+  }
 })
 
 test('manual profile works without a library and only exports the current preview', async ({ page: p }) => {

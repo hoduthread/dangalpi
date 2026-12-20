@@ -810,26 +810,24 @@ export function LibraryDialog({
                 )}
               </div>
             )}
-            {data && !error && !selected && !term && !starredOnly && stateFilter === 'all' && (
-              <a
-                className="shelfProfile"
-                href="./tools/profile/"
-                target="_blank"
-                rel="noopener"
-                draggable={false}
-              >
-                <img alt="" src="./profile-swatch.svg" width="64" height="60" draggable={false} />
-                <span>
-                  <b>{tr('나만의 뜨개 프로필')}</b>
-                  <small>{tr('좋아하는 실과 바늘, 직접 그린 배색 무늬로 나를 소개해 보세요.')}</small>
-                </span>
-                <strong>
-                  {tr('프로필 만들기')} <ArrowUpRight size={16} aria-label={tr('새 창에서 열기')} />
-                </strong>
-              </a>
-            )}
           </div>
         </div>
+        <a
+          className="shelfProfile"
+          href="./tools/profile/"
+          target="_blank"
+          rel="noopener"
+          draggable={false}
+        >
+          <img alt="" src="./profile-swatch.svg" width="64" height="60" draggable={false} />
+          <span>
+            <b>{tr('나만의 뜨개 프로필')}</b>
+            <small>{tr('좋아하는 실과 바늘, 직접 그린 배색 무늬로 나를 소개해 보세요.')}</small>
+          </span>
+          <strong>
+            {tr('프로필 만들기')} <ArrowUpRight size={16} aria-label={tr('새 창에서 열기')} />
+          </strong>
+        </a>
       </div>
       {menu && <ShelfMenu anchor={menu} dismiss={dismiss} pick={menuAction} />}
     </Modal>
