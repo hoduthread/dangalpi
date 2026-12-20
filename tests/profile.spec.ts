@@ -14,6 +14,37 @@ test('profile is reachable in a separate tab without disturbing the reader', asy
   await expect(page.getByRole('button', { name: '12단 완료' })).toBeVisible()
 })
 
+test('library banner opens a fresh profile and leaves the library in place', async ({ page: p }) => {
+  await openWorkspace(p, '/')
+  await p.getByRole('button', { name: '내 도안', exact: true }).click()
+  const link = p.getByRole('link', { name: /나만의 뜨개 프로필/ })
+  await expect(link).toBeVisible()
+  await p.getByLabel('도안 검색').fill('모스')
+  await expect(link).toHaveCount(0)
+  await p.getByLabel('도안 검색').clear()
+  await p.getByRole('button', { name: '선택', exact: true }).click()
+  await expect(link).toHaveCount(0)
+  await p.getByRole('button', { name: '선택 취소', exact: true }).click()
+  await p.setViewportSize({ width: 320, height: 580 })
+  await link.scrollIntoViewIfNeeded()
+  await expect(link).toBeInViewport({ ratio: 0.99 })
+  expect(await p.locator('.shelfGrid').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  const popup = p.waitForEvent('popup')
+  await link.click()
+  const profile = await popup
+  for (const [label, value] of [
+    ['닉네임', '단갈피'],
+    ['SNS 계정', '@_dangalpi'],
+  ]) {
+    await expect(profile.getByLabel(label)).toHaveAttribute('placeholder', value)
+    await expect(profile.getByLabel(label)).toHaveValue('')
+  }
+  await profile.getByLabel('닉네임').fill('내 별명')
+  await expect(profile.locator('canvas')).toHaveAccessibleName('내 별명')
+  await profile.close()
+  await expect(link).toBeVisible()
+})
+
 test('manual profile works without a library and only exports the current preview', async ({ page: p }) => {
   const requests: string[] = []
   p.on('request', (r) => {
@@ -41,7 +72,7 @@ test('manual profile works without a library and only exports the current previe
   const btn = (name: string) => p.getByRole('button', { name, exact: true })
   const canvas = p.locator('canvas')
   const pixels = () => canvas.evaluate((el) => (el as HTMLCanvasElement).toDataURL().split(',')[1])
-  await expect(canvas).toHaveAccessibleName(/호두니트/)
+  await expect(canvas).toHaveAccessibleName(/단갈피 · @_dangalpi/)
   await p.getByLabel('닉네임').fill('실뭉치')
   await expect(canvas).toHaveAccessibleName('실뭉치')
   await expect(btn('이미지 저장')).toBeEnabled()
@@ -76,7 +107,7 @@ test('manual profile works without a library and only exports the current previe
   expect(requests).toEqual([])
   expect(await p.evaluate(() => localStorage.length)).toBe(0)
   await p.reload()
-  await expect(canvas).toHaveAccessibleName(/호두니트/)
+  await expect(canvas).toHaveAccessibleName(/단갈피 · @_dangalpi/)
 })
 
 test('all five languages fit a narrow screen and keep user input', async ({ page: p }) => {

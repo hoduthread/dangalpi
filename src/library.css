@@ -430,6 +430,63 @@ dialog:has(.shelf) {
   background: white;
   border: 1px solid #c2bdb0;
 }
+.shelfProfile {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 18px 12px 14px;
+  background: #edf3e9;
+  color: #284e3e;
+  border-radius: 14px;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+.shelfProfile:hover,
+.shelfProfile:focus-visible {
+  background: #e3eede;
+}
+.shelfProfile b {
+  font-size: 16px;
+}
+.shelfProfile small {
+  display: block;
+  margin-top: 4px;
+  color: #506554;
+}
+.shelfProfile strong {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 12px;
+  background: #fffefa;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 680;
+}
+.shelfProfile svg {
+  flex: none;
+}
+@media (max-width: 580px) {
+  .shelfProfile {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 12px;
+    padding: 10px 12px;
+  }
+  .shelfProfile img {
+    grid-row: span 2;
+  }
+  .shelfProfile small {
+    display: none;
+  }
+  .shelfProfile strong {
+    background: none;
+    padding: 0;
+    color: #3b654c;
+  }
+}
 .shelfEmpty {
   text-align: center;
   grid-column: 1/-1;

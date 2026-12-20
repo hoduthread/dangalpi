@@ -28,8 +28,8 @@ export type Intro = Record<keyof typeof details | 'name' | 'handle' | 'year' | '
 }
 export function example(): Intro {
   return {
-    name: tr('호두니트'),
-    handle: '@hodu_knits',
+    name: language() === 'ko' ? '단갈피' : 'Dangalpi',
+    handle: '@_dangalpi',
     year: '2022',
     crafts: [crafts[0]],
     yarn: tr('포근한 메리노 울'),
