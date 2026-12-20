@@ -2,6 +2,10 @@
   display: flex;
   margin-left: 4px;
 }
+.editing .readerBar:has(.pdfLayout) .zoom {
+  position: static;
+  transform: none;
+}
 .pdfLayout > .ico {
   gap: 5px;
   width: auto;

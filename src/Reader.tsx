@@ -361,7 +361,7 @@ export function Reader(props: Props) {
   const strip = b.focus ? crop(b) : undefined
   const focus = !!strip
   const scroll = useRef<HTMLDivElement>(null)
-  const layout = usePdfLayout(b, focus || !!editing || !!props.practiceStep)
+  const layout = usePdfLayout(b, focus || !!props.practiceStep)
   const { continuous, spread, first, last: lastPage } = layout
   const pages = useReaderPages(b, layout, scroll)
   const { canvas, error } = pages
@@ -505,6 +505,7 @@ export function Reader(props: Props) {
     return {
       page: b.page,
       layout: layout.mode,
+      regionCount: b.regions.length,
       focus,
       full,
       left: view.scrollLeft,
@@ -518,6 +519,7 @@ export function Reader(props: Props) {
     }
   }
   const beforeFocus = useRef<ReturnType<typeof position>>(undefined)
+  const beforeAdd = useRef<ReturnType<typeof position>>(undefined)
   const anchor = useRef<ReturnType<typeof position>>(undefined)
   function remember() {
     const view = scroll.current
@@ -677,6 +679,13 @@ export function Reader(props: Props) {
       view.scrollTop += p.y + y * p.height - v.y - v.height / 2
     }
     const saved = anchor.current
+    const originalView = !editing ? beforeAdd.current : undefined
+    // Closing the editor changes the panel width. Restore after the PDF sheets
+    // have been sized to the reader again, including all preceding pages.
+    if (originalView) {
+      if (Math.abs(view.clientWidth - space.w) > 1) return
+      beforeAdd.current = undefined
+    }
     const resized =
       saved &&
       saved.page === b.page &&
@@ -706,6 +715,17 @@ export function Reader(props: Props) {
       lastJump.current = pinJump
       last.current = key
       center(...turnPoint([guide.x, guide.rect[1] + guide.rect[3] / 2], turn))
+    } else if (
+      originalView &&
+      originalView.page === b.page &&
+      originalView.layout === layout.mode &&
+      (b.regions.length === originalView.regionCount || b.index < originalView.regionCount)
+    ) {
+      // Cancelling or queuing a later section leaves the reader where selection began.
+      // Starting a new active section still follows its first row.
+      last.current = key
+      lastFollow.current = follow
+      view.scrollTo(originalView.left, originalView.top)
     } else if (finished && !editing) {
       // Losing the last row is not a page jump. Keep the pan (or restored original)
       // even when a bookmark is present. A reloaded focus view has no original.
@@ -1128,6 +1148,7 @@ export function Reader(props: Props) {
         setTool('pan')
         return
       }
+      if (!editing && (continuous || spread)) beforeAdd.current = position()
       const bands = detect(canvas, area)
       const draft = editing
         ? {
@@ -1616,7 +1637,7 @@ export function Reader(props: Props) {
                               : undefined
                           }
                         />
-                        {editing && editing.page === b.page && !fitted(visibleRow) && (
+                        {editing?.page === n && !fitted(visibleRow) && (
                           <div
                             className="editingBand"
                             data-preview={!!visibleRow}
