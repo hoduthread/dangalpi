@@ -1,5 +1,12 @@
 import type { Page } from '@playwright/test'
 
+// For scripted runs that intentionally complete many rows back-to-back.
+export async function allowRapidRows(page: Page) {
+  await page.getByRole('button', { name: '설정 및 백업', exact: true }).click()
+  await page.getByRole('combobox', { name: '단 완료 확인' }).selectOption('off')
+  await page.getByRole('dialog').getByRole('button', { name: '닫기', exact: true }).click()
+}
+
 // Start ordinary reader tests from the workspace, whether this is a new profile or a returning one.
 export async function openWorkspace(page: Page, url: string) {
   await page.goto(url)

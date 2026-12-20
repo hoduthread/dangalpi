@@ -272,8 +272,9 @@ export function line(r: Region) {
   const i = hasPartial(r) ? repeatStep(r, r.done).source - 1 : r.done % r.rows
   return r.mode === 5 ? r.rows - 1 - i : i
 }
+export const rightSide = (r: Region) => (r.done + r.face) % 2 === 1
 export const face = (r: Region) =>
-  !r.face ? '' : r.face === 3 ? tr('원통') : (r.done + r.face) % 2 ? tr('겉면 RS') : tr('안면 WS')
+  !r.face ? '' : r.face === 3 ? tr('원통') : rightSide(r) ? tr('겉면 RS') : tr('안면 WS')
 export const inside = ([x, y]: Point, [a, b, w, h]: Box) => x >= a && x <= a + w && y >= b && y <= b + h
 export const box = ([a, b]: Point, [x, y]: Point): Box => [
   Math.min(a, x),

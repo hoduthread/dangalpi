@@ -2033,6 +2033,36 @@ export const messages: Record<string, readonly [string, string, string, string]>
     'Progreso restaurado.',
   ],
   '단 완료 확인': ['Confirm row', '段の完了確認', '完成行确认', 'Confirmar vuelta'],
+  '최근 단 기록': ['Recent rows', '最近の段の記録', '最近的行记录', 'Vueltas recientes'],
+  방금: ['Just now', 'たった今', '刚刚', 'Ahora mismo'],
+  '{0} 전': ['{0} ago', '{0}前', '{0}前', 'Hace {0}'],
+  '평균 한 단 {0}': ['Avg. {0}/row', '平均 {0}/段', '平均每行 {0}', 'Media {0}/vuelta'],
+  '간격 {0}': ['Gap {0}', '間隔 {0}', '间隔 {0}', 'Intervalo {0}'],
+  '최근 5개의 단 기록을 보여줘요. 완료 사이의 간격에는 쉬는 시간도 포함돼요.': [
+    'Shows the last 5 row actions. Gaps between completions include breaks.',
+    '直近5件の段の記録です。完了の間隔には休憩時間も含まれます。',
+    '显示最近 5 条行记录。完成行之间的间隔包括休息时间。',
+    'Se muestran las últimas 5 acciones. Los intervalos incluyen las pausas.',
+  ],
+  '방금 {0}단을 완료했어요. 다음 단도 완료할까요?': [
+    'You just finished row {0}. Complete the next row too?',
+    '今、{0}段目を完了しました。次の段も完了しますか？',
+    '刚刚完成了第 {0} 行。也要完成下一行吗？',
+    'Acabas de completar la vuelta {0}. ¿Completar también la siguiente?',
+  ],
+  '1초 안에 다시 누르면 한 번만 세고, 10초 안에 누르면 한 번 더 확인해요.': [
+    'Repeat presses within 1 second count once. Within 10 seconds, we ask for confirmation.',
+    '1秒以内の連続操作は1回と数え、10秒以内の再操作には確認を表示します。',
+    '1 秒内重复按只计一次，10 秒内再次按会要求确认。',
+    'Las pulsaciones en menos de 1 segundo cuentan una vez. Antes de 10 segundos se pide confirmación.',
+  ],
+  '완료 시각을 누르면 최근 단 기록과 완료 간격을 볼 수 있어요. 기본 설정에서는 1초 안의 중복 입력을 무시하고 10초 안에 다시 누르면 확인해요.':
+    [
+      'Tap the time to see recent rows and gaps between completions. By default, repeat presses within 1 second are ignored and those within 10 seconds need confirmation.',
+      '完了時刻をタップすると最近の段の記録と間隔が表示されます。初期設定では1秒以内の連続操作は無視し、10秒以内の再操作には確認を表示します。',
+      '点击完成时间查看最近的行记录和完成间隔。默认忽略 1 秒内的重复操作，10 秒内再次操作会要求确认。',
+      'Toca la hora para ver las últimas vueltas y sus intervalos. Por defecto se ignoran las pulsaciones repetidas en menos de 1 segundo y se pide confirmación antes de 10 segundos.',
+    ],
   '완료 후 예상': ['Expected after this row', '完了後の予定', '完成后预计', 'Al terminar'],
   코: [' sts', '目', '针', ' pts'],
   '시작 코 수 미설정': [
@@ -2088,11 +2118,11 @@ export const messages: Record<string, readonly [string, string, string, string]>
   '작업 패널 위치': ['Panel position', 'パネルの位置', '面板位置', 'Posición del panel'],
   왼쪽: ['Left', '左', '左侧', 'Izquierda'],
   오른쪽: ['Right', '右', '右侧', 'Derecha'],
-  '스페이스바로 넘길 때만 확인': [
-    'Only when pressing Space',
-    'スペースキーのときのみ',
-    '仅按空格键时确认',
-    'Solo al pulsar Espacio',
+  '스페이스바와 빠른 연속 입력 시 확인': [
+    'Confirm Space and rapid presses',
+    'スペースキーと連続操作で確認',
+    '按空格键或快速连续操作时确认',
+    'Confirmar Espacio y pulsaciones rápidas',
   ],
   '버튼을 눌러도 항상 확인': [
     'Always confirm, including button taps',

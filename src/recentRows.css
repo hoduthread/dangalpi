@@ -1,0 +1,135 @@
+.recentButton {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  min-height: 32px;
+  border-radius: 8px;
+  contain: inline-size;
+  white-space: nowrap;
+}
+.meter > .recentButton,
+.freeCounter > .recentButton {
+  grid-column: 1/-1;
+}
+.recentButton:hover {
+  background: var(--mint);
+}
+.recentButton span,
+.recentButton small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.recentButton small {
+  color: var(--muted);
+  font-size: 12px;
+  margin-left: auto;
+}
+.recentButton span {
+  flex-shrink: 0;
+  max-width: calc(100% - 56px);
+}
+.recentButton svg {
+  flex: none;
+}
+.meter > .recentButton {
+  margin-top: 5px;
+}
+.recentRows ol {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  font-variant-numeric: tabular-nums;
+}
+.recentRows li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--edge);
+  padding: 11px 0;
+  overflow-wrap: anywhere;
+}
+.recentRows li:first-child b,
+.recentRows strong {
+  color: var(--green);
+}
+.recentRows li > div:last-child {
+  text-align: right;
+  flex-shrink: 0;
+  max-width: 48%;
+  font-size: 14px;
+}
+.recentRows em {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 12px;
+  font-style: normal;
+  background: var(--mint);
+  color: var(--green);
+  padding: 2px 6px;
+  border-radius: 5px;
+}
+.recentRows small,
+.recentRows p {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.recentRows .rapidRow,
+.advanceSummary .rapidRow {
+  color: #b13e18;
+  font-weight: 700;
+}
+.recentRows footer {
+  gap: 8px;
+}
+.recentRows footer button {
+  flex: 1;
+  gap: 5px;
+  padding: 10px 6px;
+  font-size: 14px;
+  word-break: keep-all;
+}
+.recentRows footer svg {
+  flex: none;
+}
+@media (max-width: 885px) {
+  .meter > .recentButton {
+    margin: 0;
+  }
+  .recentButton {
+    font-size: 12px;
+    min-height: 28px;
+  }
+}
+@media (max-width: 375px) {
+  html:is(:lang(en), :lang(es)) .recentButton small {
+    display: none;
+  }
+}
+/* Keep room above the counter for chart feedback without shifting the row button. */
+@media (max-width: 885px) and (max-height: 700px) {
+  .progressPane .meter:has(> .sectionBar):has(> .recentButton) {
+    row-gap: 3px;
+    padding-top: 8px;
+    padding-bottom: calc(6px + env(safe-area-inset-bottom));
+  }
+  .progressPane:has(.recentButton) .chartFeedback {
+    padding-block: 1px 2px;
+  }
+  .progressPane:has(.recentButton) .chartFeedback small {
+    margin-top: 2px;
+  }
+}
+@media (max-width: 345px) {
+  .recentRows footer svg {
+    display: none;
+  }
+}

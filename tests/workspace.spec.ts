@@ -1,4 +1,4 @@
-import { openWorkspace } from './openWorkspace'
+import { allowRapidRows, openWorkspace } from './openWorkspace'
 import { test, expect, type Page } from '@playwright/test'
 import { existsSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -435,6 +435,8 @@ test('printed row numbers keep local and overall positions on a narrow phone and
   await expect(p.locator('.numeric')).toHaveText('도안111단')
   await expect(p.locator('.fine')).toContainText('구간 1 / 48단')
   await button(p, '도안 잠금').click()
+  await p.clock.install()
+  await p.clock.fastForward(11000)
   await button(p, '111단 완료').click()
   await expect(p.locator('.fine')).toContainText('구간 2 / 48단')
   await expect(p.locator('.rowSummary')).toBeInViewport()
@@ -754,6 +756,7 @@ test('timer tracks active time, persists on reload and prepares an editable dail
   await p.clock.fastForward(60000)
   await expect(log).toContainText('00:01:')
   await button(p, '12단 완료').click()
+  await p.clock.fastForward(11000)
   await button(p, '13단 완료').click()
   await button(p, '한 단 되돌리기').click()
   await p.reload()
@@ -820,13 +823,16 @@ test('work log saves confirmed rows and restores across sections without losing 
   await openLog()
   await expect(rows).toHaveCount(0)
   await button(p, '닫기').click()
+  await p.clock.install()
   await button(p, '12단 완료').click()
+  await p.clock.fastForward(11000)
   await button(p, '13단 완료').click()
   await button(p, '한 단 되돌리기').click()
   await button(p, '현재 단 설정').click()
   await p.locator('input[name=value]').fill('24')
   await button(p, '적용').click()
   await button(p, '24단 완료').click()
+  await p.clock.fastForward(11000)
   await button(p, '1단 완료').click()
   await manage(p)
   await button(p, '메모 편집').click()
@@ -1012,6 +1018,7 @@ test('swapping sides preserves the reader, works for text, and stacks on narrow 
 })
 test('Space needs two distinct presses and Escape cancels without leaving focus', async ({ page: p }) => {
   const prompt = p.getByRole('dialog', { name: '단 완료 확인' })
+  await p.clock.install()
   await button(p, '집중 모드').click()
   await p.keyboard.down('Space')
   await expect(prompt).toContainText('몸판 무늬')
@@ -1029,9 +1036,11 @@ test('Space needs two distinct presses and Escape cancels without leaving focus'
   await p.keyboard.press('Space')
   await expect(button(p, '13단 완료')).toBeVisible()
   await expect(prompt).toHaveCount(0)
+  await p.clock.fastForward(11000)
   await button(p, '13단 완료').click()
   await p.keyboard.press('Shift+Space')
   await expect(button(p, '14단 완료')).toBeVisible()
+  await p.clock.fastForward(11000)
   await p.keyboard.press('Space')
   await expect(prompt).toContainText('14단 완료')
   await button(p, '취소').click()
@@ -1666,6 +1675,7 @@ test('touch layout: row button stays under thumb and toggles panel', async ({ br
   await touch.close()
 })
 test('beta shows section progress without suggesting rows from stitch counts', async ({ page: p }) => {
+  await allowRapidRows(p)
   await manage(p, '단별 작업')
   await button(p, '단별 작업 설정').click()
   await button(p, '단별 작업 추가').click()
@@ -1890,6 +1900,7 @@ test('a drag ending on the backdrop keeps other dialogs open', async ({ page: p 
 test('length goal is visible without advanced settings and keeps progress until manual finish', async ({
   page: p,
 }) => {
+  await allowRapidRows(p)
   await p.setViewportSize({ width: 390, height: 844 })
   await button(p, '차트').click()
   const dialog = p.getByRole('complementary', { name: '구간 수정' })
@@ -1929,6 +1940,7 @@ test('length goal is visible without advanced settings and keeps progress until 
 test('new goals keep draft repeat settings and allow an empty length or a fixed number of rows', async ({
   page: p,
 }) => {
+  await allowRapidRows(p)
   await p.getByLabel('도안 파일').setInputFiles('public/icon-512.png')
   await expect(p.locator('.first')).toBeVisible()
   await ready(p)
@@ -1957,10 +1969,13 @@ test('constant stitches show on every row with or without a section and can be r
   await p.getByLabel('현재 코 수', { exact: true }).fill('109')
   await button(p, '저장').click()
   await button(p, '1단 완료').click()
+  await p.clock.install()
+  await p.clock.fastForward(11000)
   await expect(button(p, '현재 109코')).toBeVisible()
   await p.keyboard.press('Space')
   await expect(p.locator('.advanceStitches')).toHaveText('완료 후 예상 109코')
   await p.keyboard.press('Escape')
+  await allowRapidRows(p)
   await button(p, '구간 지정').click()
   await drag(p, 0.2, 0.32, 0.8, 0.55)
   await button(p, '길이 도달').click()
@@ -2044,6 +2059,7 @@ test('reuse the previous final count without clearing a starting count or changi
 })
 
 test('armhole shaping: every fourth row starting on row one, edit and undo', async ({ page: p }) => {
+  await allowRapidRows(p)
   await p.setViewportSize({ width: 390, height: 844 })
   await p.getByLabel('도안 파일').setInputFiles('public/icon-512.png')
   await expect(p.locator('.first')).toBeVisible()
@@ -2105,6 +2121,7 @@ test('simple shaping can coexist with a reminder without deleting it', async ({ 
 test('phone: editing an existing two-row task keeps a single increase on every repeated row', async ({
   page: p,
 }) => {
+  await allowRapidRows(p)
   await p.setViewportSize({ width: 390, height: 844 })
   await p.getByLabel('도안 파일').setInputFiles('public/icon-512.png')
   await expect(p.locator('.first')).toBeVisible()
@@ -2138,6 +2155,7 @@ test('phone: editing an existing two-row task keeps a single increase on every r
 test('quick repeats on the actual two shoulder instructions, restore the 9th pair', async ({ page: p }) => {
   const file = process.env.LULU
   test.skip(!file || !existsSync(file), 'optional local PDF')
+  await allowRapidRows(p)
   await p.getByLabel('도안 파일').setInputFiles(file!)
   await p.getByRole('dialog').getByRole('button', { name: '도안 열기' }).click()
   await expect(p.locator('.first')).toBeVisible()

@@ -2,6 +2,8 @@ import { tr, language, logLabel } from './i18n.ts'
 import {
   countAt,
   current,
+  describe,
+  rightSide,
   freeReading,
   phase,
   status,
@@ -30,6 +32,7 @@ export type LogEntry = {
   part: string
   position: string
   stitches: number | null
+  rs?: boolean
   point?: Point
   restoredRows?: number[]
   archivedRows?: number
@@ -141,6 +144,14 @@ export function todayText(b: Book, now = Date.now()) {
 export function track(b: Book, action: string, change: () => void, completing = false) {
   const before = { ...position(b), point: point(b) }
   const count = completing ? stitchesAfterStep(b) : null
+  // A final row may advance to a different section with a different first side.
+  const r = current(b)
+  const p = b.pieces[b.active]
+  let rs: boolean | undefined
+  if (completing && /^\d+단 완료$/.test(action)) {
+    if (p) rs = describe(p, p.completed_rows + 1).rs
+    else if (r && (r.face === 1 || r.face === 2)) rs = rightSide(r)
+  }
   change()
   const after = { ...position(b), point: point(b) }
   if (JSON.stringify(before.point) === JSON.stringify(after.point)) return
@@ -153,6 +164,7 @@ export function track(b: Book, action: string, change: () => void, completing = 
     action,
     ...after,
     ...(completing ? { part: before.part, stitches: count } : {}),
+    ...(rs !== undefined ? { rs } : {}),
   })
 }
 
@@ -246,6 +258,7 @@ export function validLog(b: Book) {
         !natural(e.at) ||
         !Number.isFinite(new Date(e.at).getTime()) ||
         ![e.action, e.part, e.position].every((s) => typeof s === 'string') ||
+        (e.rs !== undefined && typeof e.rs !== 'boolean') ||
         (e.text !== undefined && typeof e.text !== 'string') ||
         (e.photos !== undefined &&
           (!Array.isArray(e.photos) ||

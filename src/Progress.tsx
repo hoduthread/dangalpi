@@ -1,4 +1,5 @@
 import { ChartArrow, AcrossControls } from './ChartTools'
+import { RecentButton } from './RecentRows'
 import { ScreenButton, type ReaderScreen } from './ReaderScreen'
 import { LengthProgress } from './GaugeControls'
 import { tr, logLabel, language } from './i18n.ts'
@@ -333,6 +334,7 @@ export function Progress(props: Props) {
     </button>
   )
   const dockAlert = [compactTask ? '' : taskNames, nowNote].filter(Boolean).join(' · ')
+  const recent = !props.practiceStep && <RecentButton b={b} show={() => open({ name: 'recentRows' })} />
   const rowActions = (
     <div className="actions">
       {props.full && (
@@ -453,6 +455,7 @@ export function Progress(props: Props) {
         {details}
         {r?.across && <AcrossControls r={r} edit={edit} locked={locked} />}
         {manualTools}
+        {recent}
         {rowActions}
       </aside>
     )
@@ -636,6 +639,7 @@ export function Progress(props: Props) {
             </div>
             {r?.across && <AcrossControls r={r} edit={edit} locked={locked} />}
             {rowActions}
+            {recent}
             {pathButton}
             {!complete && (taskNames || nowNote || stitchCount) && (
               <div
@@ -704,6 +708,7 @@ export function Progress(props: Props) {
               <small aria-live="polite">{tr('누적 {0}단 완료', done)}</small>
             </div>
             {rowActions}
+            {recent}
             {!locked && (
               <div className="readingHint">
                 {reading ? (

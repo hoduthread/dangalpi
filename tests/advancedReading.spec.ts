@@ -1,9 +1,10 @@
 import { test, expect } from '@playwright/test'
 import { PDFDocument } from 'pdf-lib'
-import { openWorkspace } from './openWorkspace'
+import { allowRapidRows, openWorkspace } from './openWorkspace'
 
 test('per-piece changes and within-row counts survive reload and undo', async ({ page: p }, info) => {
   await openWorkspace(p, '/')
+  await allowRapidRows(p)
   const click = (name: string) => p.getByRole('button', { name, exact: true }).click()
   await click('작업 관리')
   await click('단별 작업')
@@ -84,6 +85,7 @@ test('multiple PDFs keep text, page order, and bounded detail layers above 400%'
 
 test('multiple cropped PDF strips follow separate cycles in one section', async ({ page: p }, info) => {
   await openWorkspace(p, '/')
+  await allowRapidRows(p)
   const doc = await PDFDocument.create()
   for (let i = 0; i < 2; i++) {
     const page = doc.addPage([600, 360])

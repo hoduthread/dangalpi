@@ -77,6 +77,8 @@ import {
   type Region,
 } from './model'
 import { advanceLabel, Progress, TextReader, WorkManager } from './Progress'
+import { RecentRows } from './RecentRows'
+import { repeatPress } from './rowHistory'
 import { Reader, type Tool } from './Reader'
 import { LibraryDialog } from './LibraryDialog'
 import { SettingsDialog } from './SettingsDialog'
@@ -516,17 +518,21 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
         else open({ name: 'path' })
         return
       }
-      if (!advanceLabel(b)) return
+      const label = advanceLabel(latest.current)
+      if (!label) return
+      const rapid = advanceCheck !== 'off' ? repeatPress(latest.current, label) : undefined
+      if (rapid === 'ignore') return
       if (r && partCounts(r).some((p) => p.after < 0)) {
         notice(tr('부위별 코 수를 확인하세요.'))
         return
       }
       if (
+        rapid ||
         advanceCheck === 'always' ||
         (keyboard && advanceCheck === 'space') ||
         (r && withinRow(r).some((t) => t.count < t.goal))
       ) {
-        open({ name: 'advance', keyboard })
+        open({ name: 'advance', keyboard, recentRow: rapid?.row })
         return
       }
     }
@@ -662,6 +668,24 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             }}
           />
         )
+      case 'recentRows': {
+        const canUndo = p ? !!step(p) : !!(b.index || r?.done || (freeReading(b) && b.freeRows))
+        return popup(
+          tr('최근 단 기록'),
+          <RecentRows
+            b={b}
+            undo={
+              canUndo
+                ? () => {
+                    close()
+                    advance(-1)
+                  }
+                : undefined
+            }
+            jump={!locked && (r || freeReading(b)) ? () => open({ name: 'jump' }) : undefined}
+          />,
+        )
+      }
       case 'advance': {
         const stitches = stitchesAfterStep(b)
         const across = r && acrossProgress(r)
@@ -669,6 +693,11 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
           tr('단 완료 확인'),
           <>
             <div className="advanceSummary">
+              {d.recentRow && (
+                <b className="rapidRow">
+                  {tr('방금 {0}단을 완료했어요. 다음 단도 완료할까요?', d.recentRow)}
+                </b>
+              )}
               <span>{p?.name ?? r?.title ?? b.title}</span>
               <strong>{logLabel(advanceLabel(b) ?? '', true)}</strong>
               {stitches !== null ? (
@@ -903,6 +932,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             <label>
               {tr('단 완료 확인')}
               <select
+                aria-label={tr('단 완료 확인')}
                 value={advanceCheck}
                 onChange={(e) => {
                   const mode = e.target.value as AdvanceCheck
@@ -915,10 +945,15 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
                   }
                 }}
               >
-                <option value="space">{tr('스페이스바로 넘길 때만 확인')}</option>
+                <option value="space">{tr('스페이스바와 빠른 연속 입력 시 확인')}</option>
                 <option value="always">{tr('버튼을 눌러도 항상 확인')}</option>
                 <option value="off">{tr('확인 없이 바로 완료')}</option>
               </select>
+              {advanceCheck !== 'off' && (
+                <small>
+                  {tr('1초 안에 다시 누르면 한 번만 세고, 10초 안에 누르면 한 번 더 확인해요.')}
+                </small>
+              )}
             </label>
 
             <button className="settingsHelp" onClick={() => open({ name: 'tour' })}>

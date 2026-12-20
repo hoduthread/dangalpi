@@ -4,24 +4,27 @@ import { ArrowDown, ArrowUp } from 'lucide-react'
 import { gridMap } from './chartGeometry'
 import { tr } from './i18n'
 import { clamp, type Point } from './model'
+import { lensPosition, lensSize } from './selectionLens'
 
 export function SelectionLens({
   canvas,
   point,
   width,
   at,
+  origin,
 }: {
   canvas: HTMLCanvasElement
   point: Point
   width: number
   at: Point
+  origin: Point
 }) {
   const target = useRef<HTMLCanvasElement>(null)
   useLayoutEffect(() => {
     const ctx = target.current!.getContext('2d')!
-    const size = (112 * canvas.width) / (width * 3)
+    const size = (lensSize * canvas.width) / (width * 3)
     ctx.fillStyle = '#eeeae2'
-    ctx.fillRect(0, 0, 224, 224)
+    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height)
     ctx.drawImage(
       canvas,
       point[0] * canvas.width - size / 2,
@@ -30,8 +33,8 @@ export function SelectionLens({
       size,
       0,
       0,
-      224,
-      224,
+      ctx.canvas.width,
+      ctx.canvas.height,
     )
   }, [canvas, point, width])
   return createPortal(
@@ -39,11 +42,12 @@ export function SelectionLens({
       className="selectionLens"
       aria-hidden="true"
       style={{
-        left: clamp(at[0] - 56, 8, window.innerWidth - 120),
-        top: at[1] > 175 ? at[1] - 160 : at[1] + 42,
+        width: lensSize,
+        height: lensSize,
+        ...lensPosition(origin, at, window.innerWidth, window.innerHeight),
       }}
     >
-      <canvas ref={target} width="224" height="224" />
+      <canvas ref={target} width={lensSize * 2} height={lensSize * 2} />
     </div>,
     document.body,
   )

@@ -381,7 +381,7 @@ export function Reader(props: Props) {
   const [preview, setPreview] = useState<Stroke[]>(),
     [selection, setSelection] = useState<Box>()
   const [space, setSpace] = useState({ w: 880, h: 700 })
-  const [lens, setLens] = useState<{ point: Point; at: Point }>()
+  const [lens, setLens] = useState<{ point: Point; at: Point; origin: Point }>()
   const page = useRef<HTMLDivElement>(null)
   const pointers = useRef(new Map<number, Point>()),
     drag = useRef<Drag | null>(null),
@@ -984,7 +984,7 @@ export function Reader(props: Props) {
     const p = pagePoint(e),
       view = scroll.current!
     let action: Action = e.button > 0 ? 'pan' : tool
-    if (action === 'select') setLens({ point: p, at })
+    if (action === 'select') setLens({ point: p, at, origin: at })
     const vertical = !!((here?.chartTurn ?? 0) % 2)
     const axis = vertical ? 1 : 0
     if (
@@ -1120,7 +1120,15 @@ export function Reader(props: Props) {
       scroll.current!.scrollTo(d.scroll[0] + d.at[0] - e.clientX, d.scroll[1] + d.at[1] - e.clientY)
     else if (['select', 'reference'].includes(d.action)) {
       setSelection(box(d.start, p))
-      if (d.action === 'select') setLens({ point: p, at: [e.clientX, e.clientY] })
+      if (d.action === 'select') {
+        // Pointer capture continues beyond the sheet. Follow the actual selection corners.
+        const sheet = e.currentTarget.getBoundingClientRect()
+        const screenPoint = ([x, y]: Point): Point => [
+          sheet.x + x * sheet.width,
+          sheet.y + y * sheet.height,
+        ]
+        setLens({ point: p, at: screenPoint(p), origin: screenPoint(d.start) })
+      }
     } else if (['pen', 'highlight', 'eraser'].includes(d.action)) paint(d, p)
   }
   function end(e: PointerEvent) {

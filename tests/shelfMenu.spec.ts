@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openWorkspace } from './openWorkspace'
+import { allowRapidRows, openWorkspace } from './openWorkspace'
 import { readFileSync } from 'node:fs'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const action = (page: Page, name: string) => page.getByRole('menuitem', { name, exact: true })
@@ -13,6 +13,7 @@ test.beforeEach(async ({ page }) => openWorkspace(page, '/'))
 test('shelf menu targets the clicked book, supports rename, move, cancel, delete, and keyboard navigation', async ({
   page: p,
 }) => {
+  await allowRapidRows(p)
   await button(p, '12단 완료').click()
   await button(p, '내 도안').click()
   await menu(p, '모스 스웨터')

@@ -1,4 +1,4 @@
-import { openWorkspace } from './openWorkspace'
+import { allowRapidRows, openWorkspace } from './openWorkspace'
 import { test, expect, type Browser, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 
@@ -239,6 +239,7 @@ test('opt-in reload restores Drive, expires on 401 and reconnects from the mobil
 }) => {
   const { device, open, btn, files, deny } = fakeDrive(browser)
   const p = await device()
+  await allowRapidRows(p)
   const status = p.locator('header .saveStatus')
   await open(p)
   const remember = p.getByRole('switch', { name: '새로고침 후 연결 유지' })
@@ -616,6 +617,7 @@ test('automatic image progress leaves checkpoints untouched, recovers after fail
 test('work photos sync once, survive copy and fail closed if the photo is corrupt', async ({ browser }) => {
   const { device, open, btn, files, corrupt } = fakeDrive(browser)
   const a = await device()
+  await allowRapidRows(a)
   const add = async (p: Page, file: string) => {
     await btn(p, '작업 로그').click()
     await btn(p, '기록 남기기').click()
@@ -715,6 +717,7 @@ test('Continue carries a measured gauge and starting length to a second device',
 test('Continue links two devices, pulls a clean edit and preserves diverging work', async ({ browser }) => {
   const { device, open, btn, files } = fakeDrive(browser)
   const a = await device()
+  await allowRapidRows(a)
   await open(a)
   await btn(a, '폴더 만들기').click()
   await a.getByRole('switch', { name: '이 도안 자동 저장' }).click()

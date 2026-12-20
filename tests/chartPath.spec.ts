@@ -1,9 +1,10 @@
 import { test, expect, type Page } from '@playwright/test'
-import { openWorkspace } from './openWorkspace'
+import { allowRapidRows, openWorkspace } from './openWorkspace'
 import { PDFDocument, rgb } from 'pdf-lib'
 
 async function setup(p: Page, align = false) {
   await openWorkspace(p, '/')
+  await allowRapidRows(p)
   const doc = await PDFDocument.create()
   const sheet = doc.addPage([600, 400])
   for (let row = 0; row < 8; row++) {

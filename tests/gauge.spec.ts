@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openWorkspace } from './openWorkspace'
+import { allowRapidRows, openWorkspace } from './openWorkspace'
 const btn = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const field = (p: Page, name: string) => p.getByLabel(name, { exact: true })
 async function calculator(p: Page) {
@@ -11,6 +11,7 @@ test('swatch and section gauge work on a phone, survive a backup and never finis
 }, info) => {
   await p.setViewportSize({ width: 390, height: 844 })
   await openWorkspace(p, '/')
+  await allowRapidRows(p)
   await calculator(p)
   await field(p, '가로 코 수').fill('11')
   await field(p, '세로 단수').fill('14')

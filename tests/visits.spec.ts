@@ -1,3 +1,4 @@
+import { allowRapidRows } from './openWorkspace'
 import { expect, test, type Request, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { PDFDocument } from 'pdf-lib'
@@ -144,6 +145,7 @@ test('real work counts repeated uses, not demo rows or pattern details', async (
   const { hits, names } = await capture(page, baseURL)
   await page.goto(origin + '/?file=private#secret')
   await page.locator('.welcomeSkip').click()
+  await allowRapidRows(page)
   const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
   await click('12단 완료')
   await page.getByLabel('도안 파일').setInputFiles({
@@ -227,6 +229,7 @@ async function chartSurvey(page: Page, baseURL?: string, photo = false, suffix =
   await page.goto(origin + '/?pattern=secret' + suffix)
   const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
   await page.locator('.welcomeSkip').click()
+  await allowRapidRows(page)
   const doc = await PDFDocument.create()
   const pg = doc.addPage([480, 480])
   for (let i = 96; i <= 384; i += 24) {

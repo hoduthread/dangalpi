@@ -32,6 +32,7 @@ export type Dialog =
         | 'legacy'
         | 'manage'
         | 'jump'
+        | 'recentRows'
         | 'delete'
         | 'log'
     }
@@ -49,7 +50,7 @@ export type Dialog =
       showRepeats?: boolean
     }
   | { name: 'completed'; index: number }
-  | { name: 'advance'; keyboard: boolean }
+  | { name: 'advance'; keyboard: boolean; recentRow?: string }
   | { name: 'path'; x?: number }
   | { name: 'counter'; id?: string }
 export type Base = { b: Book; edit: Edit; open: (d: Dialog) => void; notice: (s: string) => void }

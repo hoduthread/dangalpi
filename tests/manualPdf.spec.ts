@@ -1,4 +1,4 @@
-import { openWorkspace } from './openWorkspace'
+import { allowRapidRows, openWorkspace } from './openWorkspace'
 import { expect, test, type Page } from '@playwright/test'
 
 // A small text PDF made in memory, with no external pattern assets.
@@ -254,6 +254,8 @@ test('read immediately, count independently, recover the line and carry complete
   const pos = () => mark.evaluate((el) => (el as HTMLElement).style.top)
   const first = await pos()
   await click('1단 완료')
+  await p.clock.install()
+  await p.clock.fastForward(11000)
   await p.keyboard.press('Space')
   await expect(p.getByRole('dialog')).toContainText('2단 완료')
   await p.keyboard.press('Space')
@@ -301,6 +303,7 @@ test('read immediately, count independently, recover the line and carry complete
   await expect(mark).toHaveCount(0)
   await expect(btn(p, '1단 완료')).toBeVisible()
   await expect(p.locator('.rowSummary')).toContainText('전체 3단 / 4단')
+  await p.clock.fastForward(11000)
   await click('1단 완료')
   await click('작업 로그')
   await expect(p.locator('.todayStats b').first()).toHaveText('3단')
@@ -505,6 +508,7 @@ test('a PDF with explicit sizes and row numbers only uses manual links and repea
 
 test('two-line ribbing follows RS and WS until the knitter measures and finishes', async ({ page: p }) => {
   await openWorkspace(p, '/')
+  await allowRapidRows(p)
   await p.getByLabel('도안 파일').setInputFiles({
     name: 'rib.pdf',
     mimeType: 'application/pdf',
@@ -556,6 +560,7 @@ test('two-line ribbing follows RS and WS until the knitter measures and finishes
 
 async function selectWrappedText(p: Page) {
   await openWorkspace(p, '/')
+  await allowRapidRows(p)
   await p.getByLabel('도안 파일').setInputFiles({
     name: 'wrap.pdf',
     mimeType: 'application/pdf',
@@ -611,6 +616,7 @@ test.describe('touch PDF groups', () => {
   })
   test('tap 1 and 5, then 2 to 4, knit 5 rows nine times and reopen', async ({ page: p }) => {
     await openWorkspace(p, '/')
+    await allowRapidRows(p)
     await p.getByLabel('도안 파일').setInputFiles({
       name: 'repeat.pdf',
       mimeType: 'application/pdf',

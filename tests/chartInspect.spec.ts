@@ -2,6 +2,38 @@ import { test, expect } from '@playwright/test'
 import { openWorkspace } from './openWorkspace'
 import { PDFDocument, rgb } from 'pdf-lib'
 
+test('the selection lens leaves all four corners clear when dragging in either direction', async ({
+  page: p,
+}) => {
+  await openWorkspace(p, '/')
+  await p.getByRole('button', { name: '구간 추가', exact: true }).click()
+  const paper = p.locator('.page.select')
+  const box = (await paper.boundingBox())!
+  const x = Math.round(box.x + box.width * 0.5)
+  const y = Math.round((await p.locator('.paperScroll').boundingBox())!.y + 240)
+  await p.mouse.move(x, y)
+  await p.mouse.down()
+  const lens = p.locator('.selectionLens')
+  for (const [dx, dy] of [
+    [200, 104],
+    [-200, 104],
+    [-180, -104],
+    [180, -104],
+  ]) {
+    await p.mouse.move(x + dx, y + dy, { steps: 4 })
+    const rect = (await lens.boundingBox())!
+    for (const cx of [x, x + dx]) {
+      for (const cy of [y, y + dy]) {
+        const distance = Math.hypot(rect.x + rect.width / 2 - cx, rect.y + rect.height / 2 - cy)
+        expect(distance).toBeGreaterThan(rect.width / 2 + 12)
+      }
+    }
+  }
+  await p.mouse.up()
+  await expect(lens).toHaveCount(0)
+  await expect(p.locator('.editingBand')).toBeInViewport()
+})
+
 test('inspect and rotate the selected grid only, preserving progress, markers and focus', async ({
   page: p,
 }, info) => {
@@ -74,13 +106,11 @@ test('3x selection lens, mobile checkpoints and sideways PDF alignment', async (
       color: rgb(0.19, 0.24, 0.2),
     })
   }
-  await p
-    .getByLabel('도안 파일')
-    .setInputFiles({
-      name: 'rotated.pdf',
-      mimeType: 'application/pdf',
-      buffer: Buffer.from(await doc.save()),
-    })
+  await p.getByLabel('도안 파일').setInputFiles({
+    name: 'rotated.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from(await doc.save()),
+  })
   await click('도안 열기')
   const paper = p.locator('.page .image canvas')
   await paper.waitFor()
