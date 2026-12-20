@@ -256,6 +256,16 @@ test('chart bottom to top, repeat, page crossing, manual finish and rollback', (
   assert.equal(r.done, 47)
   assert.equal(b.page, 0)
 })
+test('finishing on a reference page keeps that page until the last row is reopened', () => {
+  const b = makeBook('ref', 'Reference', 'pdf', 'ref.pdf', 3)
+  b.regions = [region(0, [0, 0, 1, 1], 'Body', 1)]
+  b.page = 2
+  move(b, 1)
+  assert.equal(b.index, 1)
+  assert.equal(b.page, 2)
+  move(b, -1)
+  assert.equal(b.page, 0)
+})
 test('completion only shows a stitch total with a known starting count', () => {
   const b = makeBook('photo', 'A', 'image')
   const r = region(0, [0, 0, 1, 1], 'A', 2)

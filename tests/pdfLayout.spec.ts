@@ -32,6 +32,66 @@ async function mode(p: Page, label: string) {
   await button(p, label).click()
 }
 
+for (const layout of ['한 쪽씩 보기', '연속 스크롤', '두 쪽 펼쳐보기']) {
+  test(`finishing the last section preserves the reading position in ${layout}`, async ({ page: p }) => {
+    await open(p, 3)
+    if (layout === '두 쪽 펼쳐보기') {
+      await button(p, '책갈피').click()
+      await sheet(p, 1)
+        .locator('.page')
+        .click({ position: { x: 230, y: 100 } })
+      await expect(p.locator('.page .pin')).toBeVisible()
+    }
+    await button(p, '구간 지정').click()
+    const page = (await sheet(p, 1).locator('.page.select').boundingBox())!
+    await p.mouse.move(page.x + 180, page.y + 330)
+    await p.mouse.down()
+    await p.mouse.move(page.x + 460, page.y + 400, { steps: 5 })
+    await p.mouse.up()
+    const manual = layout === '연속 스크롤'
+    if (manual) await button(p, '길이 도달').click()
+    else {
+      await button(p, '영역 고정').click()
+      await p.getByLabel('단수', { exact: true }).fill('1')
+    }
+    await button(p, '뜨기 시작').click()
+    if (layout !== '한 쪽씩 보기') await mode(p, layout)
+    for (let i = 0; i < 6; i++) await button(p, '확대').click()
+    const view = p.locator('.paperScroll')
+    const position = () => view.evaluate((el) => [el.scrollLeft, el.scrollTop])
+    await view.evaluate((el) => el.scrollTo(115, 300))
+    await expect.poll(position).toEqual([115, 300])
+    const finish = () => button(p, manual ? '구간 종료' : '1단 완료').click()
+    await finish()
+    await expect(button(p, '완료됨')).toBeVisible()
+    expect(await position()).toEqual([115, 300])
+    await button(p, '한 단 되돌리기').click()
+    await expect(p.getByTestId('active-row')).toBeInViewport()
+    const original = await position()
+    await button(p, '집중 모드').click()
+    await expect(button(p, '원문 보기')).toBeVisible()
+    await finish()
+    await expect(button(p, '완료됨')).toBeVisible()
+    expect(await position()).toEqual(original)
+    if (layout === '한 쪽씩 보기') {
+      await button(p, '한 단 되돌리기').click()
+      await button(p, '집중 모드').click()
+      await expect(p.locator('.saveStatus')).toHaveText('기기에 저장됨')
+      await p.reload()
+      await expect(button(p, '원문 보기')).toBeVisible()
+      await expect(p.getByTestId('active-row')).toBeInViewport()
+      await finish()
+      await expect(button(p, '완료됨')).toBeVisible()
+      // After reload the viewer can only recover the row, not the original pan.
+      const [left, top] = await position()
+      expect(left).toBeGreaterThan(0)
+      expect(top).toBeGreaterThan(0)
+    }
+    await button(p, '다음 쪽').click()
+    await expect(sheet(p, layout === '두 쪽 펼쳐보기' ? 3 : 2)).toBeInViewport()
+  })
+}
+
 test('spread edits either page on first contact, keeps individual marks, handles cover and odd tail', async ({
   page: p,
 }) => {

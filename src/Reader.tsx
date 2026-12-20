@@ -620,13 +620,26 @@ export function Reader(props: Props) {
   const last = useRef(''),
     lastJump = useRef(0),
     lastFollow = useRef(0)
-  const previousSheet = useRef<{ page: number; top: number; mode: string }>(undefined)
+  const previousSheet = useRef<{
+    page: number
+    top: number
+    mode: string
+    index: number
+    focusedRow?: Region
+  }>(undefined)
   useLayoutEffect(() => {
     if (!page.current) return
     const view = scroll.current!
     const previous = previousSheet.current
     const top = page.current.parentElement!.offsetTop
-    previousSheet.current = { page: b.page, top, mode: layout.mode }
+    const finished = !r && previous?.page === b.page && previous.index + 1 === b.index
+    previousSheet.current = {
+      page: b.page,
+      top,
+      mode: layout.mode,
+      index: b.index,
+      focusedRow: focus ? here : undefined,
+    }
     const passive = passivePage.current === b.page
     if (continuous && !passive) {
       // Preserve the anchor when a preceding sheet finishes rendering with
@@ -674,6 +687,7 @@ export function Reader(props: Props) {
           (Math.abs(saved.w - v.width) > 1 ||
             Math.abs(saved.h - v.height) > 1 ||
             Math.abs(saved.width - p.width) > 1)))
+    const restoringFocus = !editing && !focus && beforeFocus.current?.page === b.page
     if (!editing && !focus && beforeFocus.current) {
       const original = beforeFocus.current
       beforeFocus.current = undefined
@@ -692,6 +706,14 @@ export function Reader(props: Props) {
       lastJump.current = pinJump
       last.current = key
       center(...turnPoint([guide.x, guide.rect[1] + guide.rect[3] / 2], turn))
+    } else if (finished && !editing) {
+      // Losing the last row is not a page jump. Keep the pan (or restored original)
+      // even when a bookmark is present. A reloaded focus view has no original.
+      last.current = key
+      if (previous.focusedRow && !restoringFocus) {
+        const [x, y, w, h] = band(previous.focusedRow)
+        center(x + w / 2, y + h / 2)
+      }
     } else if (zoomAnchor.current) {
       center(...zoomAnchor.current)
       zoomAnchor.current = undefined

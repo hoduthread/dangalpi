@@ -419,8 +419,8 @@ export function move(b: Book, action: 1 | -1 | 0) {
     if (!action || (!openEnd(r) && r.done === limit(r))) b.index++
   }
   const next = current(b)
-  b.page = (next || r).page
-  if (!next) b.focus = false
+  if (next) b.page = next.page
+  else b.focus = false
 }
 export function partCounts(r: Region) {
   const row = r.first + r.done
