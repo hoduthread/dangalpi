@@ -1,0 +1,143 @@
+import { useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { ArrowDown, ArrowUp } from 'lucide-react'
+import { gridMap } from './chartGeometry'
+import { tr } from './i18n'
+import { clamp, type Point } from './model'
+
+export function SelectionLens({
+  canvas,
+  point,
+  width,
+  at,
+}: {
+  canvas: HTMLCanvasElement
+  point: Point
+  width: number
+  at: Point
+}) {
+  const target = useRef<HTMLCanvasElement>(null)
+  useLayoutEffect(() => {
+    const ctx = target.current!.getContext('2d')!
+    const size = (112 * canvas.width) / (width * 3)
+    ctx.fillStyle = '#eeeae2'
+    ctx.fillRect(0, 0, 224, 224)
+    ctx.drawImage(
+      canvas,
+      point[0] * canvas.width - size / 2,
+      point[1] * canvas.height - size / 2,
+      size,
+      size,
+      0,
+      0,
+      224,
+      224,
+    )
+  }, [canvas, point, width])
+  return createPortal(
+    <div
+      className="selectionLens"
+      aria-hidden="true"
+      style={{
+        left: clamp(at[0] - 56, 8, window.innerWidth - 120),
+        top: at[1] > 175 ? at[1] - 160 : at[1] + 42,
+      }}
+    >
+      <canvas ref={target} width="224" height="224" />
+    </div>,
+    document.body,
+  )
+}
+
+// Keep the printed grid and the projected highlight in the same coordinate system.
+// Drag the magnified sample to inspect each branch of a split row.
+export function RowInspector({
+  canvas,
+  points,
+  edges,
+  rows,
+  nudge,
+}: {
+  canvas: HTMLCanvasElement
+  points: Point[]
+  edges?: number[]
+  rows: number
+  nudge: (index: number, offset: number) => void
+}) {
+  const [step, pick] = useState(0)
+  const [u, pan] = useState(0.5)
+  const target = useRef<HTMLCanvasElement>(null)
+  const choices = [...new Set([1, Math.ceil(rows / 2), rows])]
+  const row = choices[step] ?? 1
+  const i = rows - row
+  const anchor = useRef<{ x: number; u: number } | undefined>(undefined)
+  const scale = useRef(1)
+  useLayoutEffect(() => {
+    const el = target.current!,
+      ctx = el.getContext('2d')!
+    const map = gridMap(points, edges)
+    const [cx, cy] = map.at(u, (i + 0.5) / rows)
+    const pitch = Math.abs(map.at(u, i / rows)[1] - map.at(u, (i + 1) / rows)[1]) * canvas.height
+    const zoom = clamp(52 / Math.max(1, pitch), 0.06, 24)
+    el.width = Math.max(2, Math.round(el.clientWidth * 2))
+    el.height = 160
+    const x = cx * canvas.width - el.width / (2 * zoom),
+      y = cy * canvas.height - el.height / (2 * zoom)
+    scale.current = 2 / (zoom * canvas.width * Math.max(0.01, map.at(1, 0.5)[0] - map.at(0, 0.5)[0]))
+    ctx.fillStyle = '#f5f3ed'
+    ctx.fillRect(0, 0, el.width, 160)
+    ctx.drawImage(canvas, x, y, el.width / zoom, 160 / zoom, 0, 0, el.width, 160)
+    ctx.beginPath()
+    for (const [a, b] of map.area(i / rows, (i + 1) / rows))
+      ctx.lineTo((a * canvas.width - x) * zoom, (b * canvas.height - y) * zoom)
+    ctx.closePath()
+    ctx.fillStyle = '#ff985238'
+    ctx.fill()
+    ctx.lineWidth = 3
+    ctx.strokeStyle = '#d55226'
+    ctx.stroke()
+  }, [canvas, points, edges, i, rows, u])
+  const index = row === 1 ? rows : row === rows ? 0 : i
+  return (
+    <div className="rowInspector">
+      <div className="inspectChoice">
+        {choices.map((n, k) => (
+          <button key={n} type="button" aria-pressed={row === n} onClick={() => pick(k)}>
+            {tr(n === 1 ? '첫 단' : n === rows ? '마지막 단' : '중간 단')} · {n}
+          </button>
+        ))}
+      </div>
+      <div className="inspectWindow">
+        <canvas
+          ref={target}
+          aria-label={tr('가로로 밀어 단 확인')}
+          title={tr('가로로 밀어 단 확인')}
+          tabIndex={0}
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId)
+            anchor.current = { x: e.clientX, u }
+          }}
+          onLostPointerCapture={() => (anchor.current = undefined)}
+          onPointerMove={(e) => {
+            const a = anchor.current
+            if (a) pan(clamp(a.u + (a.x - e.clientX) * scale.current, 0, 1))
+          }}
+          onKeyDown={(e) => {
+            if (['ArrowLeft', 'ArrowRight'].includes(e.key)) {
+              e.preventDefault()
+              pan(clamp(u + (e.key === 'ArrowLeft' ? -0.1 : 0.1), 0, 1))
+            }
+          }}
+        />
+        <div>
+          <button type="button" aria-label={tr('경계 위로 조금')} onClick={() => nudge(index, -0.08)}>
+            <ArrowUp size={18} />
+          </button>
+          <button type="button" aria-label={tr('경계 아래로 조금')} onClick={() => nudge(index, 0.08)}>
+            <ArrowDown size={18} />
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}

@@ -10,7 +10,11 @@ export function CornerHandles({
   corners,
   valid,
   update,
+  label,
+  keyStep,
 }: {
+  label?: string
+  keyStep?: number
   canvas: RefObject<HTMLCanvasElement | null>
   corners: Point[]
   valid: (points: Point[]) => boolean
@@ -56,7 +60,7 @@ export function CornerHandles({
         <button
           key={i}
           className="scanHandle"
-          aria-label={tr(labels[i])}
+          aria-label={label ?? tr(labels[i])}
           style={{ left: percent(x), top: percent(y) }}
           onPointerDown={(e) => start(e, i)}
           onPointerMove={(e) => {
@@ -79,7 +83,7 @@ export function CornerHandles({
               dy = Number(e.key === 'ArrowDown') - Number(e.key === 'ArrowUp')
             if (dx || dy) {
               e.preventDefault()
-              const step = e.shiftKey ? 0.002 : 0.01
+              const step = (keyStep ?? 0.01) * (e.shiftKey ? 0.2 : 1)
               change(i, x + step * dx, y + step * dy)
             }
           }}

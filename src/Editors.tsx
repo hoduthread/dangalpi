@@ -338,6 +338,7 @@ function RegionModes({
 
 function RepeatSetup({
   book,
+  selectionSize,
   showRepeats,
   r,
   change,
@@ -349,6 +350,7 @@ function RepeatSetup({
 }: {
   book: Book
   pending: (v: boolean) => void
+  selectionSize?: Point
   showRepeats?: boolean
   connect: () => void
   at?: number
@@ -358,7 +360,7 @@ function RepeatSetup({
   perRow: boolean
 }) {
   const chart = r.mode === 5
-  const [align, aligning] = useState(false)
+  const [align, aligning] = useState<'auto' | 'manual' | false>(false)
   const [expanded, expand] = useState(!!showRepeats)
   const plan = repeatPlan(r)
   const partial = hasPartial(r)
@@ -368,6 +370,7 @@ function RepeatSetup({
     change({
       rows,
       bands: [],
+      chartEdges: undefined,
       path: undefined,
       cursor: 0,
       ...(perRow ? { counters: [{ ...r.counters[0], times: 0 }] } : {}),
@@ -424,7 +427,17 @@ function RepeatSetup({
             <Stepper label={rowsLabel} value={r.rows} change={setRows} />
           </div>
         )}
-        {chart && !r.links && !r.sourceBands && <RowSuggestion book={book} r={r} apply={setRows} />}
+        {chart && !r.links && !r.sourceBands && (
+          <RowSuggestion book={book} r={r} apply={setRows} selectionSize={selectionSize} />
+        )}
+        {chart && r.rows >= 4 && r.rows <= 500 && Number.isInteger(r.rows) && (
+          <div className="repeatTools">
+            <button type="button" aria-haspopup="dialog" onClick={() => aligning('auto')}>
+              <Scan size={16} /> {tr('격자 자동 맞춤')}
+              {r.chartEdges ? <Check size={16} /> : <ArrowRight size={16} />}
+            </button>
+          </div>
+        )}
         {!partial && (!expanded || r.rows < 2) && (
           <div className="spread">
             <span>
@@ -445,7 +458,7 @@ function RepeatSetup({
               className="fitEntry"
               aria-haspopup="dialog"
               disabled={!r.rows}
-              onClick={() => aligning(true)}
+              onClick={() => aligning('manual')}
             >
               <Scan size={16} />
               {tr('네 모서리 맞춤')}
@@ -456,11 +469,13 @@ function RepeatSetup({
         )}
         {align && chart && (
           <ChartCorners
+            auto={align === 'auto'}
             book={book}
             r={at === undefined ? r : { ...r, done: at }}
             close={() => aligning(false)}
-            apply={(chartCorners) => {
-              change({ chartCorners, path: undefined })
+            apply={(chartCorners, chartEdges, chartTurn) => {
+              const unchanged = chartCorners === r.chartCorners && chartEdges === r.chartEdges
+              change({ chartCorners, chartEdges, chartTurn, path: unchanged ? r.path : undefined })
               aligning(false)
             }}
           />
@@ -746,6 +761,7 @@ export function RegionEditor({
   showRepeats,
   book,
   initial,
+  selectionSize,
   bands = [],
   index,
   completed,
@@ -763,6 +779,7 @@ export function RegionEditor({
   showChart: (chart?: Region) => void
   showRepeats?: boolean
   initial: Region
+  selectionSize?: Point
   bands?: Point[]
   index: number
   completed: boolean
@@ -822,6 +839,8 @@ export function RegionEditor({
       page: initial.page,
       rect: initial.rect,
       chartCorners: undefined,
+      chartTurn: undefined,
+      chartEdges: undefined,
       path: undefined,
       bands: [],
       sourceBands: undefined,
@@ -854,6 +873,8 @@ export function RegionEditor({
     across,
     reverseChart: r.mode === 5 ? r.reverseChart : undefined,
     chartCorners: r.mode === 5 ? r.chartCorners : undefined,
+    chartEdges: r.mode === 5 ? r.chartEdges : undefined,
+    chartTurn: r.mode === 5 ? r.chartTurn : undefined,
     cursor: r.mode === 5 ? (gridChanged || initial.mode !== 5 ? 0 : initial.cursor) : r.cursor,
     targetCm: r.mode === 3 ? decimal(length) : undefined,
     startCm: r.mode === 3 ? decimal(startCm) : undefined,
@@ -1072,6 +1093,7 @@ export function RegionEditor({
             {repeatable && (
               <RepeatSetup
                 key={goal}
+                selectionSize={selectionSize}
                 book={book}
                 showRepeats={showRepeats}
                 pending={setPendingRepeat}

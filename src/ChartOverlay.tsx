@@ -15,7 +15,7 @@ export function ChartOverlay({
   height: number
   editing: boolean
 }) {
-  const map = gridMap(r.chartCorners)
+  const map = gridMap(r.chartCorners, r.chartEdges)
   const row = line(r),
     start = row / r.rows,
     end = (row + 1) / r.rows
@@ -24,8 +24,17 @@ export function ChartOverlay({
   const range = pathRange(r, rtl)
   const [x, y] = map.at(rtl ? (range?.right ?? 1) : (range?.left ?? 0), (start + end) / 2)
   const pos = acrossProgress(r)
-  const dx = (rtl ? 1 : -1) / width,
-    dy = 6 / height
+  const [a, b] = map.at(0.5, start),
+    [c, d] = map.at(0.5, end)
+  const pitch = Math.hypot((c - a) * width, (d - b) * height)
+  const angle = (-(r.chartTurn ?? 0) * Math.PI) / 2
+  function arrow(dx: number, dy: number) {
+    dx *= rtl ? 1 : -1
+    return [
+      x + (dx * Math.cos(angle) - dy * Math.sin(angle)) / width,
+      y + (dy * Math.cos(angle) + dx * Math.sin(angle)) / height,
+    ]
+  }
   return (
     <svg className="chartOverlay" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
       {editing && <polygon className="chartOutline" points={r.chartCorners.join(' ')} />}
@@ -41,24 +50,19 @@ export function ChartOverlay({
         <>
           <polygon
             className="chartStripe"
+            style={{ strokeWidth: Math.min(1.75, pitch * 0.2), fill: pitch < 5 ? '#ff844583' : undefined }}
             data-testid="active-row"
             data-direction={dir ?? undefined}
             points={map.area(start, end, range?.left, range?.right).join(' ')}
           />
-          <polygon
-            fill="#d95a30"
-            points={[
-              [x + dx * 3, y],
-              [x + dx * 10, y - dy],
-              [x + dx * 10, y + dy],
-            ].join(' ')}
-          />
+          <polygon fill="#d95a30" points={[arrow(3, 0), arrow(10, -6), arrow(10, 6)].join(' ')} />
         </>
       )}
       {pos && (
         <g className="acrossBand">
           <polygon
             className="gridMotif"
+            style={{ strokeWidth: Math.min(2, pitch * 0.22) }}
             points={map
               .area(start, end, pos.finished ? 0 : pos.left, pos.finished ? 1 : pos.left + pos.width)
               .join(' ')}
@@ -66,6 +70,13 @@ export function ChartOverlay({
           {!pos.finished && (
             <polygon
               className="gridCell"
+              style={{
+                strokeWidth: Math.min(
+                  1,
+                  pitch * 0.2,
+                  ((r.chartTurn ?? 0) % 2 ? height : width) * pos.cell * 0.2,
+                ),
+              }}
               points={map.area(start, end, pos.x, pos.x + pos.cell).join(' ')}
             />
           )}

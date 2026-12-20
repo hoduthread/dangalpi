@@ -3,11 +3,11 @@ import { ArrowLeft, ArrowRight, Check, Minus, Plus, Target } from 'lucide-react'
 import { type Book, type Region, line } from './model'
 import { chartDirection } from './chart'
 import { cellAt, pathRange, pickPath } from './chartPath'
-import { bounds, gridMap } from './chartGeometry'
+import { bounds, gridMap, inView } from './chartGeometry'
 import { hasPartial } from './repeats'
 import { rectify } from './photoScan'
 import { detectRuns } from './gridRuns'
-import { useCanvas } from './render'
+import { useChartSource } from './chartSource'
 import { tr } from './i18n'
 import { Icon, Modal } from './ui'
 import './pathPicker.css'
@@ -63,7 +63,7 @@ export function PathPicker({
   apply,
   fresh,
 }: Props & { x?: number; close: () => void; apply: Change }) {
-  const { canvas, error } = useCanvas(book, r.page, 'crop')
+  const { canvas, view, error } = useChartSource(book, r, !!r.chartCorners)
   const target = useRef<HTMLCanvasElement>(null)
   const [runs, setRuns] = useState(r.path?.runs)
   const [failed, fail] = useState(false)
@@ -85,19 +85,14 @@ export function PathPicker({
     const controller = new AbortController()
     async function prepare(source: HTMLCanvasElement) {
       const ctx = source.getContext('2d')!
-      const [a, b, w, h] = r.rect
       const image = r.chartCorners
         ? await rectify(
             ctx.getImageData(0, 0, source.width, source.height),
-            r.chartCorners,
+            inView(view, r.chartCorners),
             controller.signal,
+            r.chartEdges,
           )
-        : ctx.getImageData(
-            Math.round(a * source.width),
-            Math.round(b * source.height),
-            Math.max(1, Math.round(w * source.width)),
-            Math.max(1, Math.round(h * source.height)),
-          )
+        : ctx.getImageData(0, 0, source.width, source.height)
       if (controller.signal.aborted) return
       const el = target.current!
       el.width = image.width
@@ -167,7 +162,9 @@ export function PathPicker({
       const [x, y, w, h] = r.rect
       patch.rows = row + 1
       if (r.chartCorners) {
-        patch.chartCorners = gridMap(r.chartCorners).area(0, fraction)
+        patch.chartCorners = gridMap(r.chartCorners, r.chartEdges).area(0, fraction)
+        const edges = r.chartEdges
+        if (edges) patch.chartEdges = edges.slice(0, row + 2).map((v) => v / edges[row + 1])
         patch.rect = bounds(patch.chartCorners)
       } else patch.rect = [x, y, w, h * fraction]
       patch.bands = []

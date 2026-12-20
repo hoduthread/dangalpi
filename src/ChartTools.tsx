@@ -1,10 +1,10 @@
 import { ArrowLeft, ArrowRight, ArrowLeftRight, Check } from 'lucide-react'
 import { useMemo } from 'react'
-import { chartRowEstimate } from './chartRows'
+import { chartRowEstimate, tooDense } from './chartRows'
 import { useCanvas } from './render'
 import { chartDirection, acrossProgress, countAcross, validAcross, type Across } from './chart'
 import { tr } from './i18n.ts'
-import { current, faces, type Region, type Book } from './model'
+import { current, faces, type Region, type Book, type Point } from './model'
 import { NumberField, type Edit } from './ui'
 import './chart.css'
 
@@ -12,7 +12,9 @@ export function RowSuggestion({
   book,
   r,
   apply,
+  selectionSize,
 }: {
+  selectionSize?: Point
   book: Book
   r: Region
   apply: (rows: number) => void
@@ -22,7 +24,13 @@ export function RowSuggestion({
     () => canvas && chartRowEstimate(canvas, r.rect, r.chartCorners),
     [canvas, r.rect, r.chartCorners],
   )
-  if (!count || count === r.rows) return null
+  if (r.chartEdges || !count || count === r.rows) return null
+  if (!r.chartCorners && selectionSize && tooDense(count, selectionSize[1]))
+    return (
+      <small className="rowCaution">
+        {tr('격자가 촘촘해요. 단수를 직접 입력하거나 확대해서 범위를 다시 지정하세요.')}
+      </small>
+    )
   return (
     <div className="rowSuggestion">
       <button type="button" onClick={() => apply(count)} aria-label={tr('{0}단으로 추정', count)}>

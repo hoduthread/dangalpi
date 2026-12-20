@@ -1,10 +1,20 @@
 import { flushSync } from 'react-dom'
 import { usePdfLayout, useReaderPages } from './PdfLayout'
 import { AcrossBand } from './ChartTools'
+import { SelectionLens } from './ChartInspection'
 import { countFeature } from './visits'
 import { ScreenButton, type ReaderScreen } from './ReaderScreen'
 import { ChartOverlay, ChartPin, ChartOutline } from './ChartOverlay'
-import { fitted, gridBounds, gridContains, gridMap, gridPin, cornersOf } from './chartGeometry'
+import {
+  fitted,
+  gridBounds,
+  gridContains,
+  gridMap,
+  gridPin,
+  cornersOf,
+  turnPoint,
+  turnBox,
+} from './chartGeometry'
 import { pathRange, cellAt } from './chartPath'
 import { acrossProgress, chartDirection } from './chart'
 import { tr } from './i18n.ts'
@@ -236,9 +246,11 @@ function Surface({
   sizeMarks,
   book,
   page,
+  turn,
 }: {
   image: HTMLCanvasElement
   sizeMarks?: Box[]
+  turn?: number
   book: Book
   page: number
 }) {
@@ -249,7 +261,7 @@ function Surface({
   return (
     <>
       <div className="image" ref={host} />
-      {book.kind === 'pdf' && <PdfDetail id={book.id} page={page} image={image} />}
+      {book.kind === 'pdf' && <PdfDetail id={book.id} page={page} image={image} turn={turn} />}
       {sizeMarks?.map((area, i) => (
         <span className="sizeMark" key={i} aria-hidden="true" style={rect(area)} />
       ))}
@@ -335,6 +347,7 @@ type Drag = {
   scroll: Point
   items: Stroke[]
   markerRow?: Point
+  verticalMarker?: boolean
   moved?: boolean
 }
 export function Reader(props: Props) {
@@ -368,6 +381,7 @@ export function Reader(props: Props) {
   const [preview, setPreview] = useState<Stroke[]>(),
     [selection, setSelection] = useState<Box>()
   const [space, setSpace] = useState({ w: 880, h: 700 })
+  const [lens, setLens] = useState<{ point: Point; at: Point }>()
   const page = useRef<HTMLDivElement>(null)
   const pointers = useRef(new Map<number, Point>()),
     drag = useRef<Drag | null>(null),
@@ -434,11 +448,18 @@ export function Reader(props: Props) {
   const ratio = pages.ratio(b.page)
   const mobile = window.matchMedia('(max-width:660px)').matches
   const gutter = full ? (mobile ? 12 : 24) : mobile ? 16 : editing ? 24 : 105
+  const turn = focus && fitted(here) ? (here.chartTurn ?? 0) : 0
+  const sideways = turn % 2 === 1
   const base = focus
-    ? Math.min(
-        (space.w - (full ? gutter : mobile ? 16 : 102)) / strip[2],
-        Math.max((space.h - 55) / (strip[3] * ratio), (space.w * 0.75) / strip[2]),
-      )
+    ? sideways
+      ? Math.min(
+          (space.w - (mobile ? 16 : 102)) / (strip[3] * ratio),
+          Math.max((space.h - 55) / strip[2], (space.w * 0.75) / (strip[3] * ratio)),
+        )
+      : Math.min(
+          (space.w - (full ? gutter : mobile ? 16 : 102)) / strip[2],
+          Math.max((space.h - 55) / (strip[3] * ratio), (space.w * 0.75) / strip[2]),
+        )
     : spread
       ? (space.w - gutter - 12) / 2
       : full
@@ -450,7 +471,7 @@ export function Reader(props: Props) {
     const p = page.current!.getBoundingClientRect()
     const x = (event.clientX - p.x) / p.width,
       y = (event.clientY - p.y) / p.height
-    return tool === 'eraser' ? [x, y] : [clamp(x, 0, 1), clamp(y, 0, 1)]
+    return turnPoint(tool === 'eraser' ? [x, y] : [clamp(x, 0, 1), clamp(y, 0, 1)], -turn)
   }
   const [menu, setMenu] = useState<MenuAnchor & { point: Point }>()
   const dismissMenu = useCallback(() => setMenu(undefined), [])
@@ -470,7 +491,7 @@ export function Reader(props: Props) {
     ]
     hideEraser()
     clearDrag()
-    setMenu({ x, y, point, trigger: page.current })
+    setMenu({ x, y, point: turnPoint(point, -turn), trigger: page.current })
   }
   const zoomAnchor = useRef<Point | undefined>(undefined)
   // Anchors use page coordinates because the same zoom percentage fits a different
@@ -628,6 +649,7 @@ export function Reader(props: Props) {
       b.index,
       follow,
       focus,
+      turn,
       b.window,
       editing ? editing.rect.join(',') : '',
       editing && visibleRow ? band(visibleRow).join(',') : '',
@@ -668,7 +690,7 @@ export function Reader(props: Props) {
     } else if (guide && lastJump.current !== pinJump) {
       lastJump.current = pinJump
       last.current = key
-      center(guide.x, guide.rect[1] + guide.rect[3] / 2)
+      center(...turnPoint([guide.x, guide.rect[1] + guide.rect[3] / 2], turn))
     } else if (zoomAnchor.current) {
       center(...zoomAnchor.current)
       zoomAnchor.current = undefined
@@ -709,7 +731,7 @@ export function Reader(props: Props) {
         const [x, y, w, h] = visibleRow && !fits ? band(visibleRow) : outline
         center(x + w / 2, y + (fits ? h / 2 : Math.min(h / 2, (v.height * 0.38) / p.height)))
       } else if (focus) {
-        const [x, y, w, h] = here ? band(here) : strip
+        const [x, y, w, h] = turnBox(here ? band(here) : strip, turn)
         const pos = p.y + (y + h / 2) * p.height - v.y
         if (isFirst || pos < 35 || pos > v.height - (mobile ? 115 : 66) || lastFollow.current !== follow)
           center(x + w / 2, y + h / 2)
@@ -723,7 +745,7 @@ export function Reader(props: Props) {
         if (
           lastFollow.current !== follow ||
           isFirst ||
-          (here.links && (left < 0 || left + w * p.width > v.width))
+          ((here.links || here.chartTurn) && (left < 0 || left + w * p.width > v.width))
         )
           center(x + w / 2, y + h / 2)
         else if (pos < 55 || pos > v.height - (mobile ? 88 : 55)) view.scrollTop += pos - v.height / 2
@@ -744,11 +766,11 @@ export function Reader(props: Props) {
         const rtl = chartDirection(here) === 'rtl'
         const range = pathRange(here, rtl)
         if (range) {
-          const [x] = gridMap(here.chartCorners ?? cornersOf(here.rect)).at(
+          const cell = gridMap(here.chartCorners ?? cornersOf(here.rect), here.chartEdges).at(
             rtl ? range.right : range.left,
             (line(here) + 0.5) / here.rows,
           )
-          const pos = page.current.getBoundingClientRect().x + x * p.width - v.x
+          const pos = page.current.getBoundingClientRect().x + turnPoint(cell, turn)[0] * p.width - v.x
           if (pos < 55 || pos > v.width - 18) view.scrollLeft += pos - v.width * (rtl ? 0.8 : 0.2)
         }
       }
@@ -758,7 +780,10 @@ export function Reader(props: Props) {
         const origin = page.current.getBoundingClientRect().x
         const col = across.x + across.cell / 2
         const centerX = fitted(here)
-          ? gridMap(here.chartCorners).at(col, (line(here) + 0.5) / here.rows)[0]
+          ? turnPoint(
+              gridMap(here.chartCorners, here.chartEdges).at(col, (line(here) + 0.5) / here.rows),
+              turn,
+            )[0]
           : x + w * col
         const next = origin + centerX * p.width - v.x
         if (next < (mobile ? 8 : 60) || next > v.width - 12) view.scrollLeft += next - v.width / 2
@@ -818,6 +843,7 @@ export function Reader(props: Props) {
     window.clearTimeout(hold.current)
     drag.current = null
     setSelection(undefined)
+    setLens(undefined)
     setPreview(undefined)
   }
   useEffect(() => {
@@ -887,7 +913,10 @@ export function Reader(props: Props) {
   function showEraser(e: PointerEvent) {
     const cursor = eraserCursor.current
     if (!cursor || pointers.current.size > 1 || (e.pointerType === 'touch' && !drag.current)) return
-    cursor.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0) translate(-50%, -50%)`
+    const point = turn ? pagePoint(e) : undefined
+    const x = point ? point[0] * width : e.clientX
+    const y = point ? point[1] * height : e.clientY
+    cursor.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`
     cursor.hidden = false
   }
   function hideEraser() {
@@ -912,19 +941,26 @@ export function Reader(props: Props) {
     const p = pagePoint(e),
       view = scroll.current!
     let action: Action = e.button > 0 ? 'pan' : tool
+    if (action === 'select') setLens({ point: p, at })
+    const vertical = !!((here?.chartTurn ?? 0) % 2)
+    const axis = vertical ? 1 : 0
     if (
       action === 'stitch' &&
       guide &&
       b.stitch &&
       Math.abs(
-        p[0] -
-          (projectedPin ? projectedPin.map.at(projectedPin.u, projectedPin.map.inverse(p)[1])[0] : guide.x),
+        p[axis] -
+          (projectedPin
+            ? projectedPin.map.at(projectedPin.u, projectedPin.map.inverse(p)[1])[axis]
+            : guide.x),
       ) *
-        width <
+        (vertical ? height : width) <
         10 &&
-      Math.abs(p[1] - guide.rect[1]) * height > 18
+      Math.abs(p[1 - axis] - guide.rect[1 - axis]) * (vertical ? width : height) > 18
     )
       action = 'column'
+    const verticalMarker = action === 'highlight' && vertical && fitted(here) && gridContains(here, p)
+    const markerBand = verticalMarker && here ? band(here, locate(here, p[1], p[0])) : undefined
     drag.current = {
       id: e.pointerId,
       action,
@@ -933,7 +969,12 @@ export function Reader(props: Props) {
       at,
       scroll: [view.scrollLeft, view.scrollTop],
       items: inks,
-      markerRow: action === 'highlight' ? (markedRow(b, p) ?? nearbyRow(canvas, p)) : undefined,
+      verticalMarker,
+      markerRow: markerBand
+        ? [markerBand[0], markerBand[0] + markerBand[2]]
+        : action === 'highlight'
+          ? (markedRow(b, p) ?? nearbyRow(canvas, p))
+          : undefined,
     }
     if (canMenu && action === 'pan' && e.pointerType === 'touch') {
       const pending = drag.current
@@ -979,7 +1020,14 @@ export function Reader(props: Props) {
           tool: 'highlight',
           color: highlights[color],
           width: 1,
-          pts: markerPoints(d.start[0], p[0], d.markerRow, markerHeight, ratio, clip),
+          pts: d.verticalMarker
+            ? markerPoints(d.start[1], p[1], d.markerRow, markerHeight, 1 / ratio, [
+                clip[1],
+                clip[0],
+                clip[3],
+                clip[2],
+              ]).map(([x, y]): Point => [y, x])
+            : markerPoints(d.start[0], p[0], d.markerRow, markerHeight, ratio, clip),
         },
       ]
     } else if (d.action === 'eraser') {
@@ -1027,8 +1075,10 @@ export function Reader(props: Props) {
     }
     if (d.action === 'pan')
       scroll.current!.scrollTo(d.scroll[0] + d.at[0] - e.clientX, d.scroll[1] + d.at[1] - e.clientY)
-    else if (['select', 'reference'].includes(d.action)) setSelection(box(d.start, p))
-    else if (['pen', 'highlight', 'eraser'].includes(d.action)) paint(d, p)
+    else if (['select', 'reference'].includes(d.action)) {
+      setSelection(box(d.start, p))
+      if (d.action === 'select') setLens({ point: p, at: [e.clientX, e.clientY] })
+    } else if (['pen', 'highlight', 'eraser'].includes(d.action)) paint(d, p)
   }
   function end(e: PointerEvent) {
     if (e.pointerType === 'touch') hideEraser()
@@ -1064,6 +1114,9 @@ export function Reader(props: Props) {
             bands: [],
             sourceBands: undefined,
             chartCorners: undefined,
+            chartEdges: undefined,
+            chartTurn: undefined,
+            path: undefined,
           }
         : {
             ...region(b.page, area, tr('구간') + ' ' + (b.regions.length + 1), Math.max(1, bands.length)),
@@ -1072,6 +1125,7 @@ export function Reader(props: Props) {
       open({
         name: 'region',
         index: editing ? editingIndex : -1,
+        selectionSize: [area[2] * width, area[3] * height],
         draft,
         bands,
         preview: selectPreview(area),
@@ -1096,6 +1150,7 @@ export function Reader(props: Props) {
       } else createNote(p)
     } else if (d.action === 'column' && guide) {
       edit((v) => {
+        if (projectedPin && here?.chartTurn) v.pin!.chartU = clamp(projectedPin.map.inverse(p)[0], 0, 1)
         v.pin!.x = projectedPin
           ? projectedPin.map.at(clamp(projectedPin.map.inverse(p)[0], 0, 1), projectedPin.mid)[0]
           : p[0]
@@ -1108,7 +1163,7 @@ export function Reader(props: Props) {
           return
         }
         if (here?.path && gridContains(here, p)) {
-          const [x, y] = gridMap(here.chartCorners ?? cornersOf(here.rect)).inverse(p)
+          const [x, y] = gridMap(here.chartCorners ?? cornersOf(here.rect), here.chartEdges).inverse(p)
           const row = line(here)
           if (Math.floor(y * here.rows) === row && cellAt(here.path.runs[row], x)) {
             props.open({ name: 'path', x })
@@ -1139,9 +1194,10 @@ export function Reader(props: Props) {
         ? [0, pair[0], 1, pair[1] - pair[0]]
         : [0, clamp(p[1] - 0.008, 0, 0.984), 1, 0.016]
     edit((v) => {
-      const map = inGrid && fitted(here) ? gridMap(here.chartCorners) : null
+      const map = inGrid && fitted(here) ? gridMap(here.chartCorners, here.chartEdges) : null
       const x = map && here ? map.at(clamp(map.inverse(p)[0], 0, 1), (i + 0.5) / here.rows)[0] : p[0]
-      placeBookmark(v, { page: v.page, x, rect: target }, add)
+      const chartU = map && here?.chartTurn ? clamp(map.inverse(p)[0], 0, 1) : undefined
+      placeBookmark(v, { page: v.page, x, rect: target, chartU }, add)
       if (inGrid && here.mode === 4) v.regions[v.index].cursor = i
       v.stitch = stitch
     })
@@ -1437,7 +1493,10 @@ export function Reader(props: Props) {
           <div
             className={'centering ' + (focus ? 'focused' : 'pdf-' + layout.mode)}
             style={{
-              minWidth: spread && first !== lastPage ? width * 2 + 12 + gutter : width * clip[2] + gutter,
+              minWidth:
+                spread && first !== lastPage
+                  ? width * 2 + 12 + gutter
+                  : (sideways ? height * clip[3] : width * clip[2]) + gutter,
             }}
           >
             {layout.pages.map((n) => {
@@ -1445,7 +1504,9 @@ export function Reader(props: Props) {
               const { canvas, sizeMarks, error } = pages.sheet(n)
               const ratio = pages.ratio(n)
               const height = width * ratio
-              const dimensions = { width: width * clip[2], height: height * clip[3] }
+              const dimensions = sideways
+                ? { width: height * clip[3], height: width * clip[2] }
+                : { width: width * clip[2], height: height * clip[3] }
               if (!canvas && (!active || !continuous))
                 return (
                   <div key={n} className="crop" data-sheet={n} style={dimensions}>
@@ -1477,7 +1538,19 @@ export function Reader(props: Props) {
                     onPointerDownCapture={() => {
                       if (!active && canvas && !menu && !connecting) flushSync(() => activate(n))
                     }}
-                    style={{ width, height, top: -clip[1] * height, left: -clip[0] * width }}
+                    style={
+                      turn
+                        ? {
+                            width,
+                            height,
+                            transform: 'rotate(' + turn * 90 + 'deg)',
+                            transformOrigin:
+                              (clip[0] + clip[2] / 2) * 100 + '% ' + (clip[1] + clip[3] / 2) * 100 + '%',
+                            left: dimensions.width / 2 - (clip[0] + clip[2] / 2) * width,
+                            top: dimensions.height / 2 - (clip[1] + clip[3] / 2) * height,
+                          }
+                        : { width, height, top: -clip[1] * height, left: -clip[0] * width }
+                    }
                     tabIndex={-1}
                     onContextMenu={(e) => {
                       if (
@@ -1509,7 +1582,7 @@ export function Reader(props: Props) {
                   >
                     {canvas ? (
                       <>
-                        <Surface image={canvas} sizeMarks={sizeMarks} book={b} page={n} />
+                        <Surface image={canvas} sizeMarks={sizeMarks} book={b} page={n} turn={turn} />
                         <Marks
                           ratio={ratio}
                           items={(active && preview) || b.ink[n] || []}
@@ -1548,6 +1621,11 @@ export function Reader(props: Props) {
                           visibleRow && (
                             <div
                               className="rowBand"
+                              data-dense={
+                                (visibleRow.mode === 5 &&
+                                  (height * visibleRow.rect[3]) / visibleRow.rows < 8) ||
+                                undefined
+                              }
                               data-direction={chartDirection(visibleRow) ?? undefined}
                               style={rect(readingBand(visibleRow))}
                               data-testid="active-row"
@@ -1639,6 +1717,7 @@ export function Reader(props: Props) {
             })}
           </div>
         </div>
+        {lens && canvas && tool === 'select' && <SelectionLens canvas={canvas} width={width} {...lens} />}
         {!canvas && !continuous && <div className="loading">{error || tr('도안을 여는 중…')}</div>}
         {selectedNote && canvas && (
           <StickyBar

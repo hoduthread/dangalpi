@@ -17,7 +17,7 @@ import {
 export type Box = [number, number, number, number]
 export type Point = [number, number]
 export type SavedPlace = { page: number; rect: Box; name?: string }
-export type Bookmark = SavedPlace & { x: number }
+export type Bookmark = SavedPlace & { x: number; chartU?: number }
 export type ReferenceArea = SavedPlace & { expanded: boolean }
 export type Task = {
   label: string
@@ -52,6 +52,8 @@ export type Region = {
   face: number
   reverseChart?: boolean
   chartCorners?: Point[]
+  chartTurn?: number // Clockwise quarter turns in focus. Corners are in reading order.
+  chartEdges?: number[] // Top to bottom, normalized in the rectified chart.
   path?: ChartPath
   across?: Across
   bands: Point[]
@@ -302,7 +304,7 @@ export function readingBand(r: Region, i = line(r)): Box {
 }
 export function locate(r: Region, y: number, x?: number) {
   if (fitted(r)) {
-    const v = gridMap(r.chartCorners).inverse([x ?? r.rect[0] + r.rect[2] / 2, y])[1]
+    const v = gridMap(r.chartCorners, r.chartEdges).inverse([x ?? r.rect[0] + r.rect[2] / 2, y])[1]
     return clamp(Math.floor(v * r.rows), 0, r.rows - 1)
   }
   if (r.links) {
@@ -335,8 +337,9 @@ export function markedRow(b: Book, p: Point): Point | undefined {
   const r = active && matches(active) ? active : b.regions.find(matches)
   if (!r) return
   const index = locate(r, p[1], p[0])
+  if ((r.chartTurn ?? 0) % 2) return
   if (fitted(r)) {
-    const map = gridMap(r.chartCorners)
+    const map = gridMap(r.chartCorners, r.chartEdges)
     const u = map.inverse(p)[0]
     return [map.at(u, index / r.rows)[1], map.at(u, (index + 1) / r.rows)[1]]
   }

@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { openWorkspace } from './openWorkspace'
 import { PDFDocument, rgb } from 'pdf-lib'
 
-async function setup(p: Page) {
+async function setup(p: Page, align = false) {
   await openWorkspace(p, '/')
   const doc = await PDFDocument.create()
   const sheet = doc.addPage([600, 400])
@@ -34,6 +34,11 @@ async function setup(p: Page) {
   await p.mouse.up()
   await click('차트 ↑')
   await p.getByLabel('단수', { exact: true }).fill('8')
+  if (align) {
+    await click('격자 자동 맞춤')
+    await expect(p.locator('dialog [role="status"]')).toContainText('8단에 맞췄어요')
+    await click('적용')
+  }
   await click('격자 따라가기')
   await p.locator('.pathSheet svg').waitFor()
   return click
@@ -100,6 +105,21 @@ test('select a branch, stop at a gap, resume after a fork and undo', async ({ pa
   await click('시작 칸 변경')
   await click('격자 따라가기 해제')
   await expect(p.locator('.rowBand')).toHaveCount(1)
+})
+test('crop a fitted chart at a chosen start without losing the measured rows', async ({ page: p }) => {
+  const click = await setup(p, true)
+  await expect(p.locator('.pathHere')).toHaveCount(2)
+  await tap(p, 3, 1)
+  await click('왼쪽으로')
+  await click('적용')
+  await expect(p.getByLabel('단수', { exact: true })).toHaveValue('7')
+  await click('뜨기 시작')
+  const row = p.getByTestId('active-row')
+  await expect(row).toHaveClass('chartStripe')
+  await expect(p.locator('.saveStatus')).toHaveText('기기에 저장됨')
+  const points = await row.getAttribute('points')
+  await p.reload()
+  await expect(row).toHaveAttribute('points', points!)
 })
 test('start above the bottom in a new round chart and keep the direction', async ({ page: p }, info) => {
   const click = await setup(p)

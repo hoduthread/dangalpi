@@ -1267,6 +1267,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             showChart={setChartPreview}
             startNow={index < 0 && b.index === b.regions.length}
             initial={draft}
+            selectionSize={d.name === 'region' ? d.selectionSize : undefined}
             showRepeats={d.name === 'region' && d.showRepeats}
             preview={d.name === 'region' ? d.preview : undefined}
             bands={d.name === 'region' ? d.bands : undefined}

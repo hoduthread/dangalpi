@@ -4,6 +4,7 @@ import type { SavedPlace } from './model'
 import type { PDFDocumentLoadingTask, RenderTask } from 'pdfjs-dist'
 import { pdf } from './render'
 import { fileFor } from './storage'
+import { turnBox } from './chartGeometry'
 
 // Reuse the PDF worker while reading the main page and reference together.
 const sources = new Map<string, { task: Promise<PDFDocumentLoadingTask>; uses: number }>()
@@ -85,7 +86,17 @@ export function usePdfStrip(
 
 // The base layer stays in place for hit testing, line detection and fast panning.
 // Only repaint the visible area at screen resolution, even on a very large chart.
-export function PdfDetail({ id, page, image }: { id: string; page: number; image: HTMLCanvasElement }) {
+export function PdfDetail({
+  id,
+  page,
+  image,
+  turn = 0,
+}: {
+  id: string
+  page: number
+  image: HTMLCanvasElement
+  turn?: number
+}) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const layer = ref.current!
@@ -95,12 +106,23 @@ export function PdfDetail({ id, page, image }: { id: string; page: number; image
     let timer: number | undefined,
       version = 0
     async function paint(token: number) {
-      const box = layer.getBoundingClientRect()
+      const screen = layer.getBoundingClientRect()
       const view = scroller.getBoundingClientRect()
-      const x = Math.max(0, Math.floor(view.left - box.left) - 100)
-      const y = Math.max(0, Math.floor(view.top - box.top) - 100)
-      const w = Math.min(box.width, Math.ceil(view.right - box.left) + 100) - x
-      const h = Math.min(box.height, Math.ceil(view.bottom - box.top) + 100) - y
+      if (!screen.width || !screen.height) return
+      const box = turn % 2 ? { width: screen.height, height: screen.width } : screen
+      const [u, v, du, dv] = turnBox(
+        [
+          (view.left - screen.left) / screen.width,
+          (view.top - screen.top) / screen.height,
+          view.width / screen.width,
+          view.height / screen.height,
+        ],
+        -turn,
+      )
+      const x = Math.max(0, Math.floor(u * box.width) - 100)
+      const y = Math.max(0, Math.floor(v * box.height) - 100)
+      const w = Math.min(box.width, Math.ceil((u + du) * box.width) + 100) - x
+      const h = Math.min(box.height, Math.ceil((v + dv) * box.height) + 100) - y
       if (w <= 0 || h <= 0) return
       const ratio = Math.min(devicePixelRatio || 1, 3, 4096 / w, 4096 / h, Math.sqrt(5500000 / (w * h)))
       if (box.width * ratio <= image.width) {
@@ -164,7 +186,7 @@ export function PdfDetail({ id, page, image }: { id: string; page: number; image
       layer.replaceChildren()
       source?.release()
     }
-  }, [id, page, image])
+  }, [id, page, image, turn])
   return (
     <div
       aria-hidden="true"

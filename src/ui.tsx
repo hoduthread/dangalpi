@@ -43,6 +43,7 @@ export type Dialog =
       name: 'region'
       index: number
       draft: Region
+      selectionSize?: Point
       bands?: Point[]
       preview?: string
       showRepeats?: boolean

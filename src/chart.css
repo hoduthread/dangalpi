@@ -1,3 +1,117 @@
+.chartFitHead {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.chartFitHead small {
+  flex: 1;
+}
+.chartFitHead button {
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+}
+.chartFitHead {
+  justify-content: space-between;
+}
+.selectionLens {
+  position: fixed;
+  z-index: 10000;
+  pointer-events: none;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  overflow: hidden;
+  box-shadow:
+    0 0 0 3px white,
+    0 3px 12px #1f302949;
+}
+.selectionLens canvas {
+  width: 100%;
+  height: 100%;
+}
+.selectionLens:before,
+.selectionLens:after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 100%;
+  height: 1px;
+  background: #dc5024;
+  transform: translate(-50%, -50%);
+}
+.selectionLens:after {
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+.rowInspector {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.inspectChoice {
+  display: flex;
+  gap: 4px;
+}
+.inspectChoice button {
+  flex: 1;
+  min-width: 0;
+  padding: 4px;
+  background: var(--tint);
+  font-size: 13px;
+  min-height: 34px;
+}
+.inspectChoice button[aria-pressed='true'] {
+  background: #295e49;
+  color: white;
+}
+.inspectWindow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 42px;
+  border: 1px solid var(--edge);
+  overflow: hidden;
+  border-radius: 10px;
+}
+.inspectWindow canvas {
+  width: 100%;
+  height: 80px;
+  touch-action: none;
+  cursor: grab;
+}
+.inspectWindow button {
+  width: 100%;
+  min-height: 40px;
+  border-radius: 0;
+  background: var(--tint);
+}
+.inspectWindow button:hover {
+  background: var(--mint);
+}
+.rowBand[data-dense] {
+  border: 0;
+  box-shadow: none;
+  background: #ff844583;
+  border-radius: 0;
+}
+.fitActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.fitActions > :is(button, select) {
+  min-width: 0;
+  flex: 1 1 auto;
+  max-width: 100%;
+  min-height: 40px;
+  padding: 6px 9px;
+  font-size: 14px;
+}
+.fitActions button[aria-pressed='true'],
+.chartFit .scanHandle:nth-of-type(5)::after {
+  background: #1164ba;
+  color: white;
+}
+.rowCaution {display:block;padding:4px 12px 10px;line-height:1.5}
 .rowSuggestion {
   padding: 0 12px 10px;
   border-bottom: 1px solid var(--edge);
@@ -75,10 +189,10 @@ dialog.wide:has(.chartFit) {
 .chartFit {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
+  gap: 8px;
 }
 .chartFit .scanStage {
-  --scan-height: clamp(185px, calc(94dvh - 290px), 65dvh);
+  --scan-height: clamp(144px, calc(94dvh - 498px), 58dvh);
 }
 .chartFit .spread > label {
   display: flex;
@@ -116,7 +230,7 @@ dialog.wide:has(.chartFit) {
     flex-wrap: wrap;
   }
   .chartFit .scanStage {
-    --scan-height: clamp(180px, calc(94dvh - 340px), 56dvh);
+    --scan-height: clamp(130px, calc(94dvh - 555px), 46dvh);
     height: auto;
     min-height: 170px;
   }

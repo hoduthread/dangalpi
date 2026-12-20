@@ -37,7 +37,11 @@ export function detectRuns(image: ImageData, rows: number): Run[][] | undefined 
       strength[x] <= (strength[x + 1] ?? 0)
     )
       continue
-    peaks.push(x)
+    // A shaded motif can create a second peak along the same wall.
+    const prev = peaks.at(-1)
+    if (prev !== undefined && x - prev < Math.max(3, step * 0.35)) {
+      if (strength[x] > strength[prev]) peaks[peaks.length - 1] = x
+    } else peaks.push(x)
   }
   if (peaks.length < 3) return
   const hist = new Float32Array(Math.ceil(Math.min(w, step * 2.6)) + 2)
@@ -55,6 +59,13 @@ export function detectRuns(image: ImageData, rows: number): Run[][] | undefined 
   const threshold = Math.max(...strength) * 0.14
   const strong = peaks.filter((x) => strength[x] >= threshold)
   if (strong.length < 3) return
+  // Neighbouring raster gaps alternate between floor(pitch) and ceil(pitch).
+  // A rounded seed can lose a stitch every few columns on a wide chart.
+  const gaps = strong
+    .slice(1)
+    .map((x, i) => x - strong[i])
+    .filter((d) => Math.abs(d - pitch) <= 1)
+  if (gaps.length >= Math.max(3, strong.length * 0.5)) pitch = gaps.reduce((a, b) => a + b, 0) / gaps.length
   let origin = strong[0],
     bestSize = pitch
   let votes = 0
@@ -103,7 +114,19 @@ export function detectRuns(image: ImageData, rows: number): Run[][] | undefined 
   const tol = Math.max(1.2, pitch * 0.16)
   origin -= pitch * Math.floor((origin + tol) / pitch)
   const xs: number[] = []
-  for (let x = origin; x < w + tol; x += pitch) xs.push(Math.max(0, Math.min(w, x + 0.5)))
+  for (let x = origin; x < w + tol; x += pitch) {
+    // Only snap to a supported local wall, keeping the lattice in blank areas.
+    let best = x,
+      weight = 0
+    for (let i = Math.max(0, Math.ceil(x - tol)); i <= Math.min(w - 1, Math.floor(x + tol)); i++) {
+      const score = strength[i] * (1 - (0.5 * Math.abs(x - i)) / tol)
+      if (strength[i] >= threshold && score > weight) {
+        best = i
+        weight = score
+      }
+    }
+    xs.push(Math.max(0, Math.min(w, best + 0.5)))
+  }
   const runs = walls.map((wall, r) => {
     const borders = xs.map((x) => {
       for (let i = Math.max(0, Math.floor(x - tol)); i <= Math.min(w - 1, Math.ceil(x + tol) - 1); i++)

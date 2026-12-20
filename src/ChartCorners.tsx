@@ -1,15 +1,18 @@
-import { useEffect, useRef, useState } from 'react'
-import { Undo2 } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { RotateCcw, RotateCw, Undo2 } from 'lucide-react'
 import { CornerHandles } from './CornerHandles'
-import { chartView, cornersOf, fromView, gridMap, inView, validGrid } from './chartGeometry'
+import { RowInspector } from './ChartInspection'
+import { cornersOf, fromView, gridMap, inView, turnPoint, validGrid } from './chartGeometry'
 import { validAcross } from './chart'
 import { tr } from './i18n'
 import { line, type Book, type Point, type Region } from './model'
-import { useCanvas } from './render'
+import { useChartSource } from './chartSource'
+import { fitGrid } from './chartFit'
+import { adjustEdge } from './rowEdges'
 import { Modal } from './ui'
 
 export function ChartGrid({ points, r, guides = true }: { points: Point[]; r: Region; guides?: boolean }) {
-  const map = gridMap(points)
+  const map = gridMap(points, r.chartEdges)
   const row = line(r)
   const cols =
     r.across && validAcross(r.across) ? r.across.stitches * (r.across.single ? 1 : r.across.repeats) : 0
@@ -66,70 +69,228 @@ export function ChartCorners({
   r,
   close,
   apply,
+  auto,
 }: {
   book: Book
   r: Region
   close: () => void
-  apply: (points?: Point[]) => void
+  auto?: boolean
+  apply: (points?: Point[], edges?: number[], turn?: number) => void
 }) {
-  const { canvas: source, error } = useCanvas(book, r.page, 'crop')
+  const { canvas: original, view, error } = useChartSource(book, r)
+  const [turn, setTurn] = useState(r.chartTurn ?? 0)
+  const source = useMemo(() => {
+    if (!original || !turn) return original
+    const c = document.createElement('canvas')
+    c.width = turn % 2 ? original.height : original.width
+    c.height = turn % 2 ? original.width : original.height
+    const ctx = c.getContext('2d')!
+    ctx.translate(c.width / 2, c.height / 2)
+    ctx.rotate((turn * Math.PI) / 2)
+    ctx.drawImage(original, -original.width / 2, -original.height / 2)
+    return c
+  }, [original, turn])
   const target = useRef<HTMLCanvasElement>(null)
   const [guides, toggle] = useState(true)
-  const view = chartView(r.rect)
+  const [edges, setEdges] = useState(r.chartEdges)
+  const [anchors, setAnchors] = useState<number[]>([])
+  const [middle, showMiddle] = useState(false)
+  const [index, select] = useState(Math.floor(r.rows / 2))
+  const [status, tell] = useState('')
+  const pending = useRef(auto)
   const [edited, move] = useState(r.chartCorners)
-  const points = inView(view, edited ?? cornersOf(r.rect)).map(([x, y]): Point => [
-    Math.max(0, Math.min(1, x)),
-    Math.max(0, Math.min(1, y)),
-  ])
+  const points = inView(view, edited ?? cornersOf(r.rect))
+    .map((p) => turnPoint(p, turn))
+    .map(([x, y]): Point => [Math.max(0, Math.min(1, x)), Math.max(0, Math.min(1, y))])
+  function toPage(ps: Point[]) {
+    return fromView(
+      view,
+      ps.map((p) => turnPoint(p, -turn)),
+    )
+  }
+  function rotate(by: number) {
+    const raw = edited ?? cornersOf(r.rect)
+    move(raw.map((_, i) => raw[(i + 4 - by) % 4]))
+    setTurn((turn + by + 4) % 4)
+    setEdges(undefined)
+    setAnchors([])
+    showMiddle(false)
+    tell(tr('집중 모드에서 이 구간만 돌아가요. 단수를 다시 확인하세요.'))
+  }
   useEffect(() => {
     const canvas = target.current
     if (!canvas || !source) return
-    const [x, y, w, h] = chartView(r.rect)
-    const width = source.width * w,
-      height = source.height * h
-    const scale = 1600 / Math.max(width, height)
-    canvas.width = Math.max(1, Math.round(width * scale))
-    canvas.height = Math.max(1, Math.round(height * scale))
-    canvas
-      .getContext('2d')!
-      .drawImage(
-        source,
-        x * source.width,
-        y * source.height,
-        width,
-        height,
-        0,
-        0,
-        canvas.width,
-        canvas.height,
-      )
-  }, [source, r.rect])
+    canvas.width = source.width
+    canvas.height = source.height
+    canvas.getContext('2d')!.drawImage(source, 0, 0)
+    if (pending.current) {
+      pending.current = false
+      snap()
+    }
+  }, [source])
+  const map = gridMap(points, edges)
+  const position = index / r.rows
+  const eligible = Number.isInteger(r.rows) && r.rows <= 500
+  function reset() {
+    setTurn(0)
+    move(undefined)
+    setEdges(undefined)
+    setAnchors([])
+    showMiddle(false)
+    tell('')
+  }
+  function snap() {
+    if (!source) return
+    const result = fitGrid(source, points, r.rows)
+    if (!result || !validGrid(result.corners)) {
+      tell(tr('격자가 불분명해요. 단수와 네 모서리를 확인하세요.'))
+      return
+    }
+    move(toPage(result.corners))
+    setEdges(result.edges)
+    setAnchors([])
+    toggle(true)
+    showMiddle(false)
+    tell(tr('{0}단에 맞췄어요. 첫 단과 마지막 단을 확인하세요.', r.rows))
+  }
+  function adjust(p: Point, boundary = index) {
+    const original = edges ?? Array.from({ length: r.rows + 1 }, (_, i) => i / r.rows)
+    const v = gridMap(points).inverse(p)[1]
+    setEdges(adjustEdge(original, boundary, v, anchors))
+    if (!edited) move(cornersOf(r.rect))
+    if (!anchors.includes(boundary)) setAnchors([...anchors, boundary])
+    tell('')
+  }
+  function nudge(boundary: number, offset: number) {
+    const base = gridMap(points)
+    if (boundary > 0 && boundary < r.rows) {
+      select(boundary)
+      adjust(base.at(0.5, (edges?.[boundary] ?? boundary / r.rows) + offset / r.rows), boundary)
+      return
+    }
+    const next = base.area(
+      boundary === 0 ? offset / r.rows : 0,
+      boundary === r.rows ? 1 + offset / r.rows : 1,
+    )
+    if (validGrid(next)) {
+      move(toPage(next))
+      tell('')
+    }
+  }
   return (
     <Modal title={tr('차트 모서리 맞춤')} close={close} wide>
       <div className="chartFit">
-        <small>{tr('숫자 칸을 빼고 네 점을 격자 모서리에 맞추세요. 이 구간에만 적용돼요.')}</small>
+        <div className="chartFitHead">
+          <small>{tr('숫자 칸을 빼고 네 점을 격자 모서리에 맞추세요. 이 구간에만 적용돼요.')}</small>
+          <button
+            type="button"
+            disabled={!source}
+            className="soft"
+            aria-label={tr('왼쪽으로 90° 회전')}
+            title={tr('왼쪽으로 90° 회전')}
+            onClick={() => rotate(-1)}
+          >
+            <RotateCcw size={18} />
+          </button>
+          <button
+            type="button"
+            disabled={!source}
+            className="soft"
+            aria-label={tr('오른쪽으로 90° 회전')}
+            title={tr('오른쪽으로 90° 회전')}
+            onClick={() => rotate(1)}
+          >
+            <RotateCw size={18} />
+          </button>
+        </div>
         <div className="scanStage">
           {source ? (
             <div className="scanSheet">
               <canvas ref={target} width={1} height={1} />
-              <ChartGrid r={r} points={points} guides={guides} />
+              <ChartGrid r={{ ...r, chartEdges: edges }} points={points} guides={guides} />
               <CornerHandles
                 canvas={target}
                 corners={points}
                 valid={validGrid}
-                update={(p) => move(fromView(view, p))}
+                update={(p) => {
+                  move(toPage(p))
+                  tell('')
+                }}
               />
+              {middle && (
+                <>
+                  <svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden>
+                    <polyline
+                      points={[map.at(0, position), map.at(1, position)].join(' ')}
+                      stroke="#116bd6"
+                      strokeWidth="2"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  </svg>
+                  <CornerHandles
+                    canvas={target}
+                    label={tr('{0}단 위 경계', r.rows - index)}
+                    corners={[map.at(0.5, position)]}
+                    valid={() => true}
+                    keyStep={0.08 / r.rows}
+                    update={([p]) => adjust(p)}
+                  />
+                </>
+              )}
             </div>
           ) : (
             <small>{error || tr('불러오는 중…')}</small>
           )}
         </div>
+        {source && eligible && r.rows >= 2 && (
+          <RowInspector canvas={source} points={points} edges={edges} rows={r.rows} nudge={nudge} />
+        )}
+        {eligible && r.rows >= 2 && (
+          <div className="fitActions">
+            {r.rows >= 4 && (
+              <button className="soft" type="button" disabled={!source} onClick={snap}>
+                {tr('격자 자동 맞춤')}
+              </button>
+            )}
+            <button
+              type="button"
+              className="soft"
+              aria-pressed={middle}
+              disabled={!source}
+              onClick={() => {
+                showMiddle(!middle)
+                tell('')
+              }}
+            >
+              {tr('중간 보정점')}
+            </button>
+            {middle && (
+              <select
+                aria-label={tr('보정할 경계')}
+                value={index}
+                onChange={(e) => select(Number(e.target.value))}
+              >
+                {Array.from({ length: r.rows - 1 }, (_, i) => (
+                  <option value={r.rows - i - 1} key={i}>
+                    {tr('{0}단 위 경계', i + 1)}
+                    {anchors.includes(r.rows - i - 1) ? ' ✓' : ''}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        )}
+        {middle && <small>{tr('파란 점을 위아래로 움직이세요. 다른 경계도 이어서 맞출 수 있어요.')}</small>}
+        {status && <small role="status">{status}</small>}
+        {r.path && (edited !== r.chartCorners || edges !== r.chartEdges) && (
+          <small>{tr('다시 맞추면 시작 칸을 다시 선택해야 해요.')}</small>
+        )}
         <div className="spread">
           <label>
             <input type="checkbox" checked={guides} onChange={(e) => toggle(e.target.checked)} />
             {tr('{0}단 안내선', r.rows)}
           </label>
-          <button type="button" className="soft" onClick={() => move(undefined)}>
+          <button type="button" className="soft" onClick={reset}>
             <Undo2 size={16} />
             {tr('사각형으로 초기화')}
           </button>
@@ -138,7 +299,12 @@ export function ChartCorners({
           <button type="button" onClick={close}>
             {tr('취소')}
           </button>
-          <button type="button" className="primary" disabled={!source} onClick={() => apply(edited)}>
+          <button
+            type="button"
+            className="primary"
+            disabled={!source}
+            onClick={() => apply(edited, edges, turn || undefined)}
+          >
             {tr('적용')}
           </button>
         </footer>
