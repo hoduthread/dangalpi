@@ -47,7 +47,8 @@ import { ProjectInfo, gaugeSummary } from './ProjectInfo'
 import { KitDialog } from './KitDialog'
 import type { KitItem } from './kit'
 import { FontPicker } from './FontPicker'
-import { fontLabel, getFont, fontStyle } from './fonts'
+import { fontLabel, getFont, fontStyle, extraFont } from './fonts'
+import { downloadFont, hasLoadedFont } from './fontDownloads'
 import './fonts.css'
 import { CounterEditor } from './Counters'
 import { WorkLog, LogControls } from './WorkLog'
@@ -190,6 +191,24 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
     window.clearTimeout(timer.current)
     timer.current = window.setTimeout(() => say(''), 3400)
   }, [])
+  // A saved choice may arrive from Drive, or be restored on an offline reload.
+  useEffect(() => {
+    const selected = extraFont(font)
+    if (!selected) return
+    let active = true
+    const restore = () => {
+      if (hasLoadedFont(selected)) return
+      void downloadFont(selected).catch(() => {
+        if (active) notice(tr('글꼴을 받지 못했어요. 연결을 확인하고 다시 선택하세요.'))
+      })
+    }
+    restore()
+    window.addEventListener('online', restore)
+    return () => {
+      active = false
+      window.removeEventListener('online', restore)
+    }
+  }, [font, notice])
   const session = useDriveSession(notice)
   const { connection } = session
   const sync = useDriveSync(connection, {

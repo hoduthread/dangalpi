@@ -1,80 +1,235 @@
-@font-face {
-  font-family: 'Geurimilgi';
-  src: url('./fonts/diary.woff2') format('woff2');
-  font-display: swap;
+dialog:has(.fontPicker) {
+  font-family: Pretendard, 'Malgun Gothic', sans-serif;
+  letter-spacing: -0.02em;
 }
-@font-face {
-  font-family: 'Kedu';
-  src: url('./fonts/kedu.woff2') format('woff2');
-  font-display: swap;
+.fontPicker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
 }
-@font-face {
-  font-family: 'Lee Seoyun';
-  src: url('./fonts/seoyun.woff') format('woff');
-  font-display: swap;
+.fontPicker a {
+  color: #68695e;
+  font-size: 13px;
+  text-underline-offset: 3px;
 }
-@font-face {
-  font-family: 'Nalgae';
-  src: url('./fonts/wing.woff2') format('woff2');
-  font-display: swap;
+.fontTabs {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  background: var(--tint);
+  border-radius: 12px;
 }
-@font-face {
-  font-family: 'Cafe24 Supermagic';
-  src: url('./fonts/magic.woff2') format('woff2');
-  font-display: swap;
+.fontTabs button {
+  flex: 1;
+  border-radius: 9px;
+  min-height: 38px;
+  font-size: 14px;
 }
-@font-face {
-  font-family: 'Gangwon Saeeum';
-  src: url('./fonts/saeeum.woff') format('woff');
-  font-display: swap;
+.fontTabs button[aria-pressed='true'] {
+  background: white;
+  color: var(--green);
+  box-shadow: 0 1px 4px #302f2b22;
 }
-@font-face {
-  font-family: 'Nadeuri';
-  src: url('./fonts/nadeuri.woff2') format('woff2');
-  font-display: swap;
+.fontGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
 }
-@font-face {
-  font-family: 'Manito';
-  src: url('./fonts/manito.woff2') format('woff2');
-  font-display: swap;
+
+.fontToolbar,
+.fontStorage,
+.fontFile,
+.fontFile span,
+.fontToolbar label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
-@font-face {
-  font-family: 'Mondangbunfil';
-  src: url('./fonts/chalk.woff2') format('woff2');
-  font-display: swap;
+.fontToolbar,
+.fontStorage,
+.fontFile {
+  justify-content: space-between;
+  flex-wrap: wrap;
 }
-@font-face {
-  font-family: 'Busan Dandi';
-  src: url('./fonts/dandi.woff2') format('woff2');
-  font-display: swap;
+.fontPicker .fontToolbar label {
+  flex: 1;
+  flex-direction: row;
+  justify-content: flex-start;
+  min-width: 128px;
+  color: var(--green);
 }
-@font-face {
-  font-family: 'Monggeul';
-  src: url('./fonts/mongle.woff2') format('woff2');
-  font-display: swap;
+.fontToolbar select {
+  min-width: 0;
+  max-width: 194px;
+  flex: 1;
+  padding: 7px;
+  font-size: 14px;
 }
-@font-face {
-  font-family: 'Katuri';
-  src: url('./fonts/katuri.woff') format('woff');
-  font-display: swap;
+.fontToolbar svg {
+  flex-shrink: 0;
 }
-@font-face {
-  font-family: 'Gumi Romance';
-  src: url('./fonts/gumi.woff2') format('woff2');
-  font-display: swap;
+.fontToolbar button {
+  font-size: 13px;
+  min-height: 38px;
 }
-@font-face {
-  font-family: 'Tteokbokki';
-  src: url('./fonts/teok.woff2') format('woff2');
-  font-display: swap;
+.fontTile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  border: 1px solid var(--edge);
+  border-radius: 13px;
+  color: var(--ink);
 }
-@font-face {
-  font-family: 'Eohang';
-  src: url('./fonts/aqua.woff2') format('woff2');
-  font-display: swap;
+.fontTile.chosen {
+  border-color: var(--green);
+  background: var(--mint);
 }
-@font-face {
-  font-family: 'Jiugae';
-  src: url('./fonts/eraser.woff2') format('woff2');
-  font-display: swap;
+.faceChoice {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 9px;
+  padding: 13px 13px 4px;
+  overflow-wrap: anywhere;
+}
+.faceChoice small {
+  font-size: 13px;
+  line-height: 1.35;
+  color: #565c56;
+}
+.faceChoice img {
+  height: 33px;
+  width: 100%;
+  object-fit: contain;
+  object-position: left center;
+}
+.faceChoice span {
+  font-size: 23px;
+  line-height: 1.35;
+}
+.fontFile {
+  min-height: 36px;
+  padding: 0 5px 3px;
+  gap: 0;
+  font-size: 12px;
+  color: var(--green);
+}
+.fontFile span,
+.fontFile button {
+  padding: 4px 8px;
+  gap: 5px;
+}
+.fontFile button {
+  min-height: 35px;
+  min-width: 35px;
+  border-radius: 9px;
+}
+.fontFile button:only-child {
+  justify-content: flex-start;
+  width: 100%;
+}
+.fontFile button:not(:only-child) {
+  color: #77756f;
+}
+.fontFile button:hover,
+.fontToolbar button:hover {
+  background: var(--tint);
+}
+.fontStorage {
+  background: #f2f6f1;
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 13px;
+  color: #41634f;
+}
+.fontStorage button {
+  background: white;
+  padding: 8px 10px;
+  border-radius: 9px;
+  min-height: 36px;
+  font-weight: 650;
+}
+.fontBundles {
+  display: flex;
+  gap: 6px;
+  flex: 1 1 255px;
+}
+.fontBundles button {
+  flex: 1;
+  padding: 7px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.fontBundles svg {
+  flex-shrink: 0;
+}
+.fontBundles small {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: #62665d;
+  margin-top: 3px;
+}
+.fontStatus {
+  display: block;
+  line-height: 1.45;
+  font-size: 13px;
+  color: #62665d;
+  margin-top: 6px;
+  font-weight: 500;
+}
+.fontPicker .fontStatus {
+  margin: 0;
+}
+@media (max-width: 500px) {
+  .fontGrid {
+    gap: 7px;
+  }
+  .fontGrid[data-locale='ko'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fontGrid[data-locale='ko'] .fontTile {
+    grid-template-columns: minmax(0, 1fr) 82px;
+    grid-template-rows: auto;
+    align-items: center;
+  }
+  .fontGrid[data-locale='ko'] .faceChoice {
+    padding: 10px;
+  }
+  .fontGrid[data-locale='ko'] .fontFile {
+    justify-content: center;
+  }
+  .fontGrid[data-locale='ko'] .fontFile button:only-child {
+    justify-content: center;
+  }
+  .fontTabs button {
+    font-size: 13px;
+    padding-inline: 2px;
+  }
+  .faceChoice {
+    padding: 10px 8px 3px;
+    gap: 7px;
+  }
+  .faceChoice small {
+    font-size: 12px;
+  }
+  .faceChoice span {
+    font-size: clamp(16px, 5vw, 21px);
+  }
+  .fontFile {
+    padding-inline: 2px;
+    font-size: 11px;
+  }
+  .fontFile span {
+    padding: 2px 4px;
+  }
+  .fontFile button {
+    padding-inline: 6px;
+  }
+  .fontStorage {
+    padding: 8px;
+    justify-content: center;
+  }
 }

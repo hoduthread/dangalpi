@@ -1147,10 +1147,15 @@ test('font choice works offline, follows the browser across patterns and can be 
 }) => {
   await p.setViewportSize({ width: 320, height: 740 })
   const picker = button(p, '화면 글꼴')
-  const normal = button(p, '기본 · Pretendard')
+  const normal = button(p, '기본 글꼴로')
   const handwriting = button(p, '그리운 옥수니 손글씨')
   const row = button(p, '12단 완료')
   await expect(row).toHaveCSS('font-family', /^Pretendard/)
+  await button(p, '설정 및 백업').click()
+  await picker.click()
+  await p.getByRole('button', { name: /한국어 받기/ }).click()
+  await expect(p.locator('.fontStorage')).toContainText('글꼴 30개 저장됨', { timeout: 30000 })
+  await expect(p.getByRole('button', { name: /전체 받기/ })).toBeVisible()
   await p.evaluate(async () => {
     await navigator.serviceWorker.ready
   })
@@ -1159,14 +1164,16 @@ test('font choice works offline, follows the browser across patterns and can be 
   await ready(p)
   await button(p, '설정 및 백업').click()
   await picker.click()
-  await expect(normal).toHaveAttribute('aria-pressed', 'true')
+  await expect(normal).toBeVisible()
   const preview = p.getByLabel('글꼴 미리보기 문구')
-  const cards = p.locator('.fontGrid button')
+  const cards = p.locator('.faceChoice')
   await preview.fill('소매 12단 48코')
   const families = new Set<string>()
   for (const tab of ['단정한', '통통한', '손글씨']) {
     await button(p, tab).click()
-    await expect(cards).toHaveCount(6)
+    const count = 10
+    await expect(cards).toHaveCount(count)
+    await expect(cards.locator('span')).toHaveCount(count)
     await expect(cards.last()).toContainText('소매 12단 48코')
     const loaded = await cards.locator('span:last-child').evaluateAll(async (spans) =>
       Promise.all(
@@ -1182,7 +1189,7 @@ test('font choice works offline, follows the browser across patterns and can be 
     }
     expect(await p.locator('dialog').evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
   }
-  expect(families.size).toBe(18)
+  expect(families.size).toBe(30)
   await handwriting.click()
   await expect(picker).toContainText('그리운 옥수니 손글씨')
   await expect(p.locator('dialog')).toHaveCSS('font-family', /Griun Oksooni/)
@@ -1193,7 +1200,7 @@ test('font choice works offline, follows the browser across patterns and can be 
   await expect(row).toHaveCSS('font-family', /Griun Oksooni/)
   expect(
     await p.evaluate(async () => {
-      const faces = await document.fonts.load('16px "Griun Oksooni"', '뜨개 12단')
+      const faces = await document.fonts.load('16px "Griun Oksooni"', '단갈피와 함께 12단')
       return faces[0]?.status
     }),
   ).toBe('loaded')
@@ -2184,7 +2191,10 @@ test('quick repeats on the actual two shoulder instructions, restore the 9th pai
   await p.keyboard.press('Space')
   await expect(button(p, '완료됨')).toBeVisible()
   await button(p, '작업 로그').click()
-  await p.locator('.logEntry').filter({ has: p.locator('.logBody b', { hasText: /^16단 완료/ }) }).click()
+  await p
+    .locator('.logEntry')
+    .filter({ has: p.locator('.logBody b', { hasText: /^16단 완료/ }) })
+    .click()
   await button(p, '이 시점으로 복원').click()
   await expect(p.locator('.sideLabel')).toContainText('66코 → 68코')
   await expect(button(p, '반복 9 / 9회')).toBeVisible()

@@ -1,5 +1,5 @@
 단갈피 화면 글꼴
-웹폰트 파일은 제공된 형태로 사용합니다. 사용 조건은 글꼴마다 다릅니다.
+한국어 웹폰트는 제공된 형태로 사용합니다. 사용 조건은 글꼴마다 다릅니다.
 
 기본 · Pretendard
 Copyright (c) 2021, Kil Hyung-jin, with Reserved Font Name Pretendard.
@@ -62,7 +62,142 @@ https://www.gumi.go.kr/portal/contents.do?mid=0502070000
 https://noonnu.cc/font_page/1509
 서체 유료 판매 및 왜곡·변형 금지
 
-SIL Open Font License 1.1 — Pretendard 및 한국교육학술정보원 글꼴에 적용
+추가 한글 웹폰트 · Korean web fonts (SIL Open Font License 1.1)
+
+고운돋움 (Gowun Dodum)
+Copyright 2021 The Gowun Dodum Project Authors (https://github.com/yangheeryu/Gowun-Dodum)
+https://github.com/google/fonts/tree/main/ofl/gowundodum
+
+고운바탕 (Gowun Batang)
+Copyright 2021 The Gowun Batang Project Authors (https://github.com/yangheeryu/Gowun-Batang)
+https://github.com/google/fonts/tree/main/ofl/gowunbatang
+
+나눔스퀘어라운드 (NanumSquareRound)
+Copyright © 2017 NAVER Corporation. All rights reserved. Font designed by Sandoll Communications Inc.
+https://hangeul.naver.com/font
+https://hangeul.pstatic.net/hangeul_static/css/nanum-square-round.css
+
+IBM Plex Sans KR (IBM Plex Sans KR)
+Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"
+https://github.com/google/fonts/tree/main/ofl/ibmplexsanskr
+
+함렡 (Hahmlet)
+Copyright 2020 The Hahmlet Project Authors (https://github.com/hyper-type/hahmlet)
+https://github.com/google/fonts/tree/main/ofl/hahmlet
+
+개구쟁이 (Gaegu)
+Copyright 2018 The Gaegu Project Authors
+https://github.com/google/fonts/tree/main/ofl/gaegu
+
+배민 연성체 (Yeon Sung)
+Copyright 2018 The BM YEONSUNG Project Authors
+https://github.com/google/fonts/tree/main/ofl/yeonsung
+
+나눔손글씨 펜 (Nanum Pen)
+Copyright (c) 2010, NHN Corporation (http://www.nhncorp.com),
+with Reserved Font Name Nanum, Naver Nanum, NanumGothic, Naver
+NanumGothic, NanumMyeongjo, Naver NanumMyeongjo, NanumBrush, Naver
+NanumBrush, NanumPen, Naver NanumPen.
+https://github.com/google/fonts/tree/main/ofl/nanumpenscript
+
+하이멜로디 (Hi Melody)
+Copyright (c) YoonDesign Inc. All Rights Reserved.
+https://github.com/google/fonts/tree/main/ofl/himelody
+
+배민 주아체 (Jua)
+Copyright 2018 The Jua Project Authors
+https://github.com/google/fonts/tree/main/ofl/jua
+
+동글체 (Dongle)
+Copyright 2021 The Dongle Project Authors (https://github.com/yangheeryu/Dongle)
+https://github.com/google/fonts/tree/main/ofl/dongle
+
+감자꽃마을 (Gamja Flower)
+Copyright (c) YoonDesign Inc. All Rights Reserved.
+https://github.com/google/fonts/tree/main/ofl/gamjaflower
+
+배민 도현체 (Do Hyeon)
+Copyright 2018 The Do Hyeon Project Authors
+https://github.com/google/fonts/tree/main/ofl/dohyeon
+
+다국어 웹폰트 · Optional web fonts (WOFF2)
+
+Zen Maru Gothic
+Copyright 2021 The Zen Maru Gothic Project Authors (https://github.com/googlefonts/zen-marugothic)
+
+Kiwi Maru
+Copyright 2020 The Kiwi Maru Project Authors (https://github.com/Kiwi-KawagotoKajiru/Kiwi-Maru)
+
+Klee One
+Copyright 2020 The Klee Project Authors (https://github.com/fontworks-fonts/Klee)
+
+Hachi Maru Pop
+Copyright 2020 The Hachi Maru Pop Project Authors (https://github.com/noriokanisawa/HachiMaruPop)
+
+Yomogi
+Copyright 2020 The Yomogi Project Authors (https://github.com/satsuyako/YomogiFont), all rights reserved.
+
+Zen Kurenaido
+Copyright 2021 The Zen Kurenaido Project Authors (https://github.com/googlefonts/zen-kurenaido)
+
+Mochiy Pop One
+Copyright 2020 The Mochiypop Project Authors (https://github.com/fontdasu/Mochiypop)
+
+Potta One
+Copyright 2020 The Potta Project Authors (https://github.com/go108go/Potta)
+
+RocknRoll One
+Copyright 2020 The RocknRoll Project Authors (https://github.com/fontworks-fonts/RocknRoll)
+
+站酷小薇体
+Copyright 2018 The ZCOOL XiaoWei Project Authors (https://github.com/googlefonts/zcool-xiaowei/)
+
+ZCOOL QingKe HuangYou
+Copyright 2018 The ZCOOL QingKe HuangYou Project Authors (https://www.github.com/googlefonts/zcool-qingke-huangyou)
+
+LXGW WenKai Lite
+Copyright 2021-2026 LXGW (https://github.com/lxgw/LxgwWenKai-Lite), with Reserved Font Name '霞鹜', '霞鶩', '落霞孤鹜', '落霞孤鶩' and 'LXGW'. [ADDITIONAL PERMISSION] The Reserved Font Names '霞鹜', '霞鶩', '落霞孤鹜', '落霞孤鶩' and 'LXGW' may continue to be used in Modified Versions recompiled from the Original Version, without modifications to the font source code; or in Modified Versions subsetted or converted to other formats (e.g., WOFF/WOFF2) solely for web font delivery, provided such Modified Versions are not made available as installable desktop fonts (e.g., on mainstream platforms like Google Fonts, or third-party non-commercial platforms recognized by the author @lxgw; other web font platforms please contact the author @lxgw for confirmation).
+Copyright 2020 The Klee Project Authors (https://github.com/fontworks-fonts/Klee)
+
+Ma Shan Zheng
+Copyright 2018 The Ma Shan Zheng Project Authors (https://github.com/googlefonts/mashanzheng)
+
+ZCOOL KuaiLe
+Copyright 2018 The ZCOOL KuaiLe Project Authors (https://github.com/googlefonts/zcool-kuaile)
+
+Cheese Foam Oolong Song Lite
+Copyright (c) 2014-2021 Adobe (https://www.adobe.com/) & Google, with Reserved Font Name 'Source'.
+Copyright (c) Chun Yu Yao (Max), Swei Spring (獅尾四季春).
+Copyright (c) 2026 Alexander Tseng, Cheese Foam Oolong Song (芝士奶盖乌龙宋).
+
+Nunito
+Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)
+
+Figtree
+Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)
+
+Outfit
+Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)
+
+Mali
+Copyright 2018 The Mali Project Authors (https://github.com/cadsondemak/Mali)
+
+Caveat
+Copyright 2014 The Caveat Project Authors (https://github.com/googlefonts/caveat)
+
+Patrick Hand
+Copyright (c) 2010-2012 Patrick Wagesreiter (mail@patrickwagesreiter.at)
+
+Fredoka
+Copyright 2016 The Fredoka Project Authors (https://github.com/hafontia/Fredoka-One)
+
+Baloo 2
+Copyright 2019 The Baloo 2 Project Authors (https://github.com/EkType/Baloo2)
+
+DynaPuff
+Copyright 2021 The DynaPuff Project Authors (https://github.com/googlefonts/dynapuff)
+
+SIL Open Font License 1.1 — Pretendard, 한국교육학술정보원, 추가 한글 및 다국어 웹폰트
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

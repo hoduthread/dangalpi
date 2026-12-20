@@ -16,7 +16,9 @@ import {
 } from 'lucide-react'
 import { tr, language } from './i18n'
 import { countFeature } from './visits'
-import { fonts, fontLabel, getFont, type AppFont } from './fonts'
+import { CardFontSelect, useCardFont } from './CardFont'
+import { hasLoadedFont, previewSavedFont } from './fontDownloads'
+import { extraFont } from './fonts'
 import { type CalendarBook } from './calendar'
 import { Modal, Icon } from './ui'
 import { ExportActions, type CardFile } from './CardExport'
@@ -49,7 +51,6 @@ const allMetrics: Metric[] = ['rows', 'ms', 'projects', 'count', 'streak', 'best
 const projectMetrics: Metric[] = ['span', 'ms', 'count', 'rest', 'rows', 'streak']
 const dailyMetrics: Metric[] = ['rows', 'ms', 'projects']
 type CardDraft = { co?: string; fo?: string; title?: string }
-const fontGroups = [...new Set(fonts.map((f) => f.group))]
 const center: Crop = { x: 0.5, y: 0.5, zoom: 1 }
 const clamp = (v: number) => Math.min(1, Math.max(v, 0))
 const icons = { knit: Grid2X2, photo: Image, cover: Wallpaper, print: Frame, minimal: AlignLeft }
@@ -98,9 +99,9 @@ function Preview({ art, position, busy }: { art: Artwork; position: (next: Crop)
         fail(errorText())
       }
     }
-    const loads = [document.fonts.load('750 56px Pretendard')]
-    if (art.titleFont !== 'pretendard')
-      loads.push(document.fonts.load('400 48px "' + getFont(art.titleFont).family + '"'))
+    const loads: Promise<unknown>[] = [document.fonts.load('750 56px Pretendard')]
+    const face = extraFont(art.titleFont)
+    if (face && !hasLoadedFont(face)) loads.push(previewSavedFont(face))
     void Promise.all(loads).then(render, () => {
       if (active) fail(tr('글꼴을 불러올 수 없어요. 다른 글꼴을 선택해 주세요.'))
     })
@@ -197,7 +198,8 @@ export function Recap({ books, estimate, excluded, initialScope, at, close }: Pr
   const [style, design] = useState<Design>('knit')
   const [color, colorize] = useState(0)
   const [name, rename] = useState('')
-  const [font, setFont] = useState<AppFont | ''>('')
+  const cardFont = useCardFont('')
+  const font = cardFont.value
   const [titleOnly, setTitleOnly] = useState(false)
   const [shown, toggle] = useState<Metric[]>(['rows', 'ms', 'projects', 'count'])
   const [graphs, showGraphs] = useState({ calendar: true, bars: true, stitches: true })
@@ -265,10 +267,14 @@ export function Recap({ books, estimate, excluded, initialScope, at, close }: Pr
         crop,
         shade,
         title: cardName.trim() || data.title,
-        titleFont: font || (style === 'print' && language() === 'ko' ? 'oksooni' : 'pretendard'),
+        titleFont:
+          font ||
+          (style === 'print' && language() === 'ko' && cardFont.saved.has('oksooni')
+            ? 'oksooni'
+            : 'pretendard'),
         bodyFont: font && !titleOnly ? font : 'pretendard',
       },
-    [data, fields, chart, style, color, photo, crop, shade, cardName, font, titleOnly],
+    [data, fields, chart, style, color, photo, crop, shade, cardName, font, titleOnly, cardFont.saved],
   )
   const visible = usesPhoto(style) && !!photo
   const photoStyle = visible ? style : 'photo'
@@ -371,7 +377,7 @@ export function Recap({ books, estimate, excluded, initialScope, at, close }: Pr
           </div>
         )}
         {art ? (
-          <Preview art={art} position={position} busy={busy} />
+          <Preview art={art} position={position} busy={busy || !!cardFont.pending} />
         ) : (
           <div className="recapPreview recapMissing" role="status">
             <CalendarDays />
@@ -671,24 +677,7 @@ export function Recap({ books, estimate, excluded, initialScope, at, close }: Pr
                   </label>
                 )}
               </div>
-              <select
-                id="recapFont"
-                value={font}
-                onChange={(e) => setFont(e.target.value ? getFont(e.target.value).id : '')}
-              >
-                <option value="">{tr('디자인 기본값')}</option>
-                {fontGroups.map((group) => (
-                  <optgroup key={group} label={tr(group)}>
-                    {fonts
-                      .filter((f) => f.group === group)
-                      .map((f) => (
-                        <option key={f.id} value={f.id}>
-                          {fontLabel(f)}
-                        </option>
-                      ))}
-                  </optgroup>
-                ))}
-              </select>
+              <CardFontSelect id="recapFont" card={cardFont} designDefault />
             </div>
             <b>{tr('표시할 항목')}</b>
             <div className="recapMetrics" role="group" aria-label={tr('표시할 항목')}>

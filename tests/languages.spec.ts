@@ -22,10 +22,19 @@ test('font categories follow the selected language and still filter the same fon
       const tab = tabs.getByRole('button', { name: label, exact: true })
       await tab.click()
       await expect(tab).toHaveAttribute('aria-pressed', 'true')
-      await expect(page.locator('.fontGrid button')).toHaveCount(6)
+      const count = lang === 'ko' ? 10 : lang === 'zh-Hans' ? 2 : 3
+      await expect(page.locator('.faceChoice')).toHaveCount(count)
+      if (lang === 'ko') await expect(page.getByAltText('단갈피와 함께 12단')).toHaveCount(count)
+      expect(await page.locator('dialog').evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
     }
-    await expect(page.locator('.fontGrid button').nth(1)).toHaveAccessibleName(
-      lang === 'ko' ? '엄마까투리체' : 'Katuri',
+    await expect(page.locator('.faceChoice').first()).toHaveAccessibleName(
+      lang === 'ko'
+        ? '학교안심 몽글몽글'
+        : lang === 'zh-Hans'
+          ? 'ZCOOL KuaiLe'
+          : lang === 'ja'
+            ? 'Mochiy Pop One'
+            : 'Fredoka',
     )
     expect(await tabs.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
     if (lang === 'en') await page.screenshot({ path: info.outputPath('font-en.png') })

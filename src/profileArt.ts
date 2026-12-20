@@ -228,6 +228,10 @@ export function renderProfile(c: Ctx, art: ProfileArt) {
   c.textBaseline = 'middle'
   frame(c, design, p)
   const face = getFont(art.font).family
+  const cardFont = (size: number) =>
+    art.font !== 'pretendard'
+      ? '400 ' + size + 'px "' + face + '", Pretendard,sans-serif'
+      : '730 ' + size + 'px Pretendard,sans-serif'
   function label(
     str: string,
     x: number,
@@ -238,10 +242,7 @@ export function renderProfile(c: Ctx, art: ProfileArt) {
     center = false,
     custom = false,
   ) {
-    c.font =
-      custom && art.font !== 'pretendard'
-        ? '400 ' + size + 'px "' + face + '", Pretendard,sans-serif'
-        : '730 ' + size + 'px Pretendard,sans-serif'
+    c.font = custom ? cardFont(size) : '730 ' + size + 'px Pretendard,sans-serif'
     c.textAlign = center ? 'center' : 'left'
     c.fillStyle = shade
     c.fillText(str, x, y, width)
@@ -311,7 +312,14 @@ export function renderProfile(c: Ctx, art: ProfileArt) {
   if (badges.length) {
     // Measure each translation at its actual weight, including fallback CJK fonts.
     // Adjust pill padding instead of horizontally squeezing text with fillText(maxWidth).
-    c.font = '730 40px Pretendard,sans-serif'
+    let size = 40
+    c.font = cardFont(size)
+    while (
+      size > 24 &&
+      badges.reduce((sum, text) => sum + c.measureText(text).width + 32, 0) + 14 * (badges.length - 1) > hw
+    ) {
+      c.font = cardFont(--size)
+    }
     const widths = badges.map((text) => c.measureText(text).width)
     const gap = 14
     const content = widths.reduce((total, w) => total + w, 0) + gap * (badges.length - 1)
@@ -365,7 +373,7 @@ export function renderProfile(c: Ctx, art: ProfileArt) {
     tags.forEach((k, i) => {
       const x = 540 + (i - (tags.length - 1) / 2) * (w + 16)
       rect(c, x - w / 2, 1120, w, 69, fill, 36)
-      label('#' + tr(k), x, 1155, 32, w - 38, p.paper, true)
+      label('#' + tr(k), x, 1155, 32, w - 38, p.paper, true, true)
     })
   }
   label(cardCredit, 540, 1219, 26, 570, fill, true)

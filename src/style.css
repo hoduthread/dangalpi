@@ -4,12 +4,7 @@
   font-weight: 100 900;
   font-display: swap;
 }
-@font-face {
-  font-family: 'Griun Oksooni';
-  src: url('./Griun_Oksooni-Rg.woff2') format('woff2');
-  font-weight: 400;
-  font-display: swap;
-}
+
 :root {
   font-family: Pretendard, 'Malgun Gothic', sans-serif;
   color: #302f2b;
@@ -1460,90 +1455,7 @@ form,
   gap: 4px;
   color: var(--green);
 }
-dialog:has(.fontPicker) {
-  font-family: Pretendard, 'Malgun Gothic', sans-serif;
-  letter-spacing: -0.02em;
-}
-.fontPicker {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
-}
-.fontPicker a {
-  color: #68695e;
-  font-size: 13px;
-  text-underline-offset: 3px;
-}
-.fontTabs {
-  display: flex;
-  gap: 3px;
-  padding: 3px;
-  background: var(--tint);
-  border-radius: 12px;
-}
-.fontTabs button {
-  flex: 1;
-  border-radius: 9px;
-  min-height: 38px;
-  font-size: 14px;
-}
-.fontTabs button[aria-pressed='true'] {
-  background: white;
-  color: var(--green);
-  box-shadow: 0 1px 4px #302f2b22;
-}
-.fontGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-.fontGrid button {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-  align-content: start;
-  min-height: 92px;
-  padding: 14px;
-  border-radius: 12px;
-  border: 1px solid var(--edge);
-  text-align: left;
-  background: white;
-}
-.fontGrid button[aria-pressed='true'] {
-  color: var(--green);
-  background: var(--mint);
-  border-color: var(--green);
-}
-.fontGrid .spread {
-  font-size: 13px;
-  color: #68695e;
-  gap: 2px;
-  word-break: keep-all;
-}
-.fontGrid button[aria-pressed='true'] .spread {
-  color: inherit;
-}
-.fontGrid button > span:last-child {
-  font-size: 23px;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-@media (max-width: 500px) {
-  .fontGrid {
-    gap: 7px;
-  }
-  .fontGrid button {
-    padding: 10px 8px;
-    gap: 8px;
-    min-height: 80px;
-  }
-  .fontGrid .spread {
-    font-size: 12px;
-  }
-  .fontGrid button > span:last-child {
-    font-size: clamp(16px, 5vw, 21px);
-  }
-}
+
 .advanceSummary {
   display: grid;
   gap: 5px;
@@ -1913,8 +1825,13 @@ footer .primary {
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
-.patternPickers .fileDrop + .fileDrop { background: var(--tint); border-color: #d6d0c3; }
-.patternPickers .fileDrop + .fileDrop svg { color: var(--green); }
+.patternPickers .fileDrop + .fileDrop {
+  background: var(--tint);
+  border-color: #d6d0c3;
+}
+.patternPickers .fileDrop + .fileDrop svg {
+  color: var(--green);
+}
 .fileDrop svg {
   width: 34px;
   height: 34px;

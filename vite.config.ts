@@ -66,11 +66,15 @@ export default defineConfig({
             .join('\n\n'),
         )
         const paths = readdirSync(out, { recursive: true, withFileTypes: true })
+          // The full optional fonts have their own persistent, on-demand cache.
           .filter((f) => f.isFile() && f.name !== 'sw.js')
           .map((f) =>
             join(f.parentPath, f.name)
               .slice(out.length + 1)
               .replaceAll('\\', '/'),
+          )
+          .filter(
+            (path) => !/^assets\/.*\.woff2?$/.test(path) || path.startsWith('assets/PretendardVariable-'),
           )
           .sort()
         const hash = createHash('sha256')

@@ -219,7 +219,7 @@ test('card fonts render in the PNG without changing the app font or the artwork 
   await click('작업 로그')
   await click('뜨개 결산')
   const fonts = p.getByLabel('카드 글꼴')
-  await expect(fonts.locator('optgroup option')).toHaveCount(18)
+  await expect(fonts.locator('optgroup option')).toHaveCount(54)
   const canvas = p.locator('.recap canvas')
   const preview = async () => {
     await expect(p.locator('.recap .primary')).toBeEnabled()

@@ -15,7 +15,8 @@ import {
   Languages,
 } from 'lucide-react'
 import { tr, language, languages, setPageLanguage } from './i18n'
-import { fonts, fontLabel, getFont, type AppFont } from './fonts'
+import { getFont } from './fonts'
+import { CardFontSelect, useCardFont } from './CardFont'
 import { ExportActions, type CardFile } from './CardExport'
 import { renderProfile, designs, colors, type ProfileArt } from './profileArt'
 import { traits, example, blank, crafts, craftLabel, details, type Intro } from './profileData'
@@ -131,7 +132,8 @@ function App() {
   const [tags, setTags] = useState<string[]>([])
   const [design, style] = useState(0)
   const [color, palette] = useState(0)
-  const [font, letter] = useState<AppFont>('pretendard')
+  const cardFont = useCardFont('pretendard')
+  const font = cardFont.value
   const [photo, setPhoto] = useState<ImageBitmap>()
   const [usingPhoto, togglePhoto] = useState(false)
   const swatch = useSwatch()
@@ -368,16 +370,10 @@ function App() {
           ))}
         </div>
       </Group>
-      <label>
-        {tr('카드 글꼴')}
-        <select value={font} onChange={(e) => letter(e.target.value as AppFont)}>
-          {fonts.map((f) => (
-            <option value={f.id} key={f.id}>
-              {fontLabel(f)}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div>
+        <label htmlFor="profileFont">{tr('카드 글꼴')}</label>
+        <CardFontSelect card={cardFont} id="profileFont" />
+      </div>
     </div>,
     <SwatchEditor
       model={swatch}
@@ -447,7 +443,7 @@ function App() {
               <ChevronDown />
             </a>
           </section>
-          <Preview art={art} empty={empty} busy={busy} />
+          <Preview art={art} empty={empty} busy={busy || !!cardFont.pending} />
         </div>
       </div>
     </>
