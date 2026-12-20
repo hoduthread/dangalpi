@@ -1,7 +1,8 @@
 import { tr } from './i18n'
 import { fontStyle, type AppFont } from './fonts'
 import { metrics, type Metric, type Summary } from './recapData'
-import { cardCredit, swatch } from './RecordCard'
+import { cardCredit, swatch, palettes } from './CardExport'
+export { palettes }
 
 export const designs = {
   knit: '기본형',
@@ -11,35 +12,6 @@ export const designs = {
   minimal: '미니멀형',
 } as const
 export type Design = keyof typeof designs
-export const palettes = [
-  {
-    name: '솔잎',
-    paper: '#fcf7e9',
-    ink: '#203f37',
-    accent: '#b74425',
-    fill: '#376858',
-    tint: '#e4ebdb',
-    stitch: '#538373',
-  },
-  {
-    name: '산딸기',
-    paper: '#fff2ed',
-    ink: '#55303b',
-    accent: '#b33d49',
-    fill: '#94455d',
-    tint: '#f4ddd9',
-    stitch: '#be7185',
-  },
-  {
-    name: '바다',
-    paper: '#eff6fc',
-    ink: '#183f59',
-    accent: '#295ab5',
-    fill: '#346686',
-    tint: '#d9e6f3',
-    stitch: '#598bac',
-  },
-]
 export const usesPhoto = (style: Design) => style === 'photo' || style === 'cover' || style === 'print'
 export type Crop = { x: number; y: number; zoom: number }
 export type Artwork = {

@@ -4,7 +4,6 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardPaste,
-  Copy,
   ImagePlus,
   RotateCcw,
   X,
@@ -20,7 +19,7 @@ import { countFeature } from './visits'
 import { fonts, fontLabel, getFont, type AppFont } from './fonts'
 import { type CalendarBook } from './calendar'
 import { Modal, Icon } from './ui'
-import { SaveImage, type CardFile } from './RecordCard'
+import { ExportActions, type CardFile } from './CardExport'
 import {
   dateKey,
   metrics,
@@ -61,43 +60,6 @@ async function clipboardImage() {
     const type = item.types.find((t) => t.startsWith('image/'))
     if (type) return item.getType(type)
   }
-}
-
-function RecapActions({ ready }: { ready?: CardFile }) {
-  const [state, setState] = useState<'idle' | 'copying' | 'copied' | 'failed'>('idle')
-  useEffect(() => {
-    if (state !== 'copied') return
-    const timer = window.setTimeout(() => setState('idle'), 2200)
-    return () => window.clearTimeout(timer)
-  }, [state])
-
-  async function copy() {
-    if (!ready || state === 'copying') return
-    setState('copying')
-    try {
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': ready.file })])
-      countFeature('copy')
-      setState('copied')
-    } catch {
-      setState('failed')
-    }
-  }
-  return (
-    <>
-      <div className="cardButtons">
-        <SaveImage ready={ready} onDownload={() => countFeature('download')} />
-        <button className="soft" disabled={!ready || state === 'copying'} onClick={copy}>
-          {state === 'copied' ? <Check /> : <Copy />}
-          <span aria-live="polite">{state === 'copied' ? tr('복사 완료') : tr('복사하기')}</span>
-        </button>
-      </div>
-      {state === 'failed' && (
-        <small role="alert" className="danger">
-          {tr('이미지를 복사할 수 없어요. 이미지 저장을 이용해 주세요.')}
-        </small>
-      )}
-    </>
-  )
 }
 
 function Preview({ art, position, busy }: { art: Artwork; position: (next: Crop) => void; busy: boolean }) {
@@ -210,7 +172,7 @@ function Preview({ art, position, busy }: { art: Artwork; position: (next: Crop)
           {error}
         </small>
       )}
-      <RecapActions key={ready?.url} ready={ready} />
+      <ExportActions track={countFeature} key={ready?.url} ready={ready} />
     </div>
   )
 }

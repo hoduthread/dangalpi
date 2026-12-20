@@ -40,8 +40,18 @@ self.addEventListener('fetch', (e) => {
   let url = e.request.url
   if (e.request.mode === 'navigate') {
     const path = url.split(/[?#]/, 1)[0].slice(self.registration.scope.length)
-    const page = path.endsWith('/') ? path + 'index.html' : path
-    url = new URL(assets.includes(page) ? page : 'index.html', self.registration.scope).href
+    const page = !path || path.endsWith('/') ? path + 'index.html' : path
+    // A link may point to a page published after this worker was installed.
+    // Substituting the reader here also breaks its relative script URLs.
+    if (!assets.includes(page)) {
+      if (!path.endsWith('/') && assets.includes(path + '/index.html')) {
+        const directory = new URL(e.request.url)
+        directory.pathname += '/'
+        e.respondWith(Response.redirect(directory.href, 302))
+      }
+      return
+    }
+    url = new URL(page, self.registration.scope).href
   }
   // Module requests carry Origin while precache GETs may not. Only match our
   // own immutable list of public files, never arbitrary pages or user data.

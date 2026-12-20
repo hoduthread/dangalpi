@@ -1,0 +1,164 @@
+.sw-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding-top: 18px;
+  gap: 12px;
+}
+.sw-presets {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+#profile .sw-presets button {
+  border-radius: 12px;
+  border: 1px solid var(--edge);
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 9px 2px;
+  font-size: 13px;
+  line-height: 1.25;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+#profile .sw-presets button[aria-pressed='true'] {
+  background: var(--mint);
+  color: var(--pine);
+  border-color: var(--green);
+  font-weight: 720;
+}
+#profile .sw-presets button > svg,
+.sw-presets button > span {
+  display: grid;
+  place-content: center;
+  width: min(94%, 53px);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 7px;
+}
+.sw-presets button > span {
+  border: 1px dashed #9eaa9e;
+  color: #55735c;
+}
+.sw-paints,
+.sw-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sw-paints {
+  padding: 6px 5px;
+}
+.sw-paints button,
+.sw-paints label,
+.sw-tools button {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-content: center;
+  border-radius: 50%;
+  position: relative;
+  box-shadow: inset 0 0 0 1px #4338252b;
+}
+#profile .sw-paints button[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 3px white,
+    0 0 0 5px var(--pine),
+    inset 0 0 0 1px #4338252b;
+}
+.sw-paints button svg {
+  color: white;
+  filter: drop-shadow(0 1px 2px #292117a8);
+  stroke-width: 2.7;
+}
+.sw-paints label {
+  cursor: pointer;
+  overflow: hidden;
+  grid-auto-flow: column;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--pine);
+  width: auto;
+  padding: 0 12px;
+  border-radius: 20px;
+}
+.sw-paints input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.sw-paints label:focus-within {
+  outline: 3px solid #d66a4d75;
+}
+.sw-tools {
+  gap: 6px;
+  color: var(--pine);
+}
+.sw-tools b {
+  margin-right: auto;
+  font-size: 14px;
+}
+.sw-tools button {
+  border-radius: 10px;
+}
+.sw-grid {
+  width: 100%;
+  position: relative;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  outline-offset: 3px;
+}
+#profile .sw-grid svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  aspect-ratio: 17/14;
+  border-radius: 7px;
+  pointer-events: none;
+  stroke-width: 1;
+}
+.sw-position {
+  position: absolute;
+  clip-path: inset(50%);
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.sw-grid:not(:focus-visible) .sw-cursor {
+  display: none;
+}
+.sw-editor small {
+  font-size: 13px;
+  line-height: 1.45;
+}
+@media (max-width: 500px), (min-width: 781px) and (max-width: 1050px) {
+  .sw-paints label span {
+    display: none;
+  }
+  .sw-paints label {
+    padding: 0;
+  }
+  .sw-paints {
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .sw-paints button,
+  .sw-paints label {
+    width: 32px;
+    height: 32px;
+  }
+  #profile .sw-presets button {
+    font-size: 12px;
+  }
+  .sw-presets {
+    gap: 4px;
+  }
+}

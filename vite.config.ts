@@ -17,6 +17,7 @@ export default defineConfig({
         'tools/gauge/index.html',
         'tools/shaping/index.html',
         'tools/units/index.html',
+        'tools/profile/index.html',
       ],
     },
   },

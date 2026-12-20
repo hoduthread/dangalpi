@@ -6,7 +6,7 @@ import { preview } from 'vite'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
 // Simulate deploying new builds without mutating the dist/ used by other tests.
-async function releases() {
+async function releases(beforeProfile = false) {
   let version = 1
   const html = readFileSync('dist/index.html', 'utf8')
   const sw = readFileSync('dist/sw.js', 'utf8')
@@ -21,7 +21,12 @@ async function releases() {
             res.setHeader('Cache-Control', 'no-store')
             if (req.url === '/sw.js') {
               res.setHeader('Content-Type', 'text/javascript')
-              const build = sw.replace('const key = prefix +', "const key = prefix + '" + version + "-' +")
+              const source =
+                beforeProfile && version === 1 ? sw.replace('"tools/profile/index.html",', '') : sw
+              const build = source.replace(
+                'const key = prefix +',
+                "const key = prefix + '" + version + "-' +",
+              )
               res.end(
                 version === -1 ? build.replace('const assets = [', 'const assets = ["missing.js",') : build,
               )
@@ -52,6 +57,25 @@ async function start(p: Page, origin: string) {
   await expect(p.locator('.updateBanner')).toHaveCount(0)
   await expect(p.locator('body')).toHaveAttribute('data-version', '1')
 }
+
+test('a reader cached before a new tool was published lets the network serve it', async ({
+  page,
+  context,
+}) => {
+  const server = await releases(true)
+  try {
+    await start(page, server.origin)
+    const url = server.origin + 'tools/profile/'
+    expect(await page.evaluate(async (url) => !!(await caches.match(url + 'index.html')), url)).toBe(false)
+    server.publish()
+    const tab = await context.newPage()
+    await tab.goto(url)
+    await expect(tab.getByLabel('닉네임')).toBeVisible()
+    await expect(page.locator('body')).toHaveAttribute('data-version', '1')
+  } finally {
+    await server.close()
+  }
+})
 
 test('an incomplete download leaves the old offline version intact and can be retried', async ({
   page: p,

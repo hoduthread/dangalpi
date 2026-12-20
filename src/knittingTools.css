@@ -12,7 +12,15 @@
   gap: 10px;
   min-width: 0;
 }
-.toolChoices button {
+.toolChoices a {
+  text-decoration: none;
+  color: inherit;
+}
+.toolChoices a:hover {
+  background: var(--mint);
+}
+.toolChoices button,
+.toolChoices a {
   display: grid;
   grid-template-columns: 42px minmax(0, 1fr) auto;
   gap: 12px;
@@ -36,7 +44,7 @@
   background: #ffe8da;
   color: #a74429;
 }
-.toolChoices button:nth-child(3) i {
+.toolChoices a i {
   background: #ece8f5;
   color: #695290;
 }

@@ -37,8 +37,11 @@ function resolve(choice: LanguageChoice): Language {
 }
 let current = resolve(getLanguageChoice())
 export const language = () => current
-export function chooseLanguage(choice: LanguageChoice) {
+export function setPageLanguage(choice: LanguageChoice) {
   current = resolve(choice)
+}
+export function chooseLanguage(choice: LanguageChoice) {
+  setPageLanguage(choice)
   try {
     localStorage.setItem(storageKey, choice)
   } catch {

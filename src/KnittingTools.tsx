@@ -5,6 +5,7 @@ import {
   ChevronRight,
   ExternalLink,
   BriefcaseBusiness,
+  ContactRound,
   BookOpen,
   Ruler,
   BetweenHorizontalStart,
@@ -251,6 +252,16 @@ export function ToolDialog({
             </span>
             <ChevronRight size={17} />
           </button>
+          <a href="./tools/profile/" target="_blank" rel="noopener">
+            <i>
+              <ContactRound size={21} />
+            </i>
+            <span>
+              <b>{tr('뜨개 프로필 만들기')}</b>
+              <small>{tr('내 소개와 뜨개 기록을 한 장의 카드로')}</small>
+            </span>
+            <ExternalLink size={17} aria-label={tr('새 창에서 열기')} />
+          </a>
           {tools.map((tool) => (
             <button key={tool.id} onClick={() => select(tool)} aria-label={tr(tool.title)}>
               <i>

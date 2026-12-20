@@ -33,7 +33,8 @@ test('the sitemap resolves to canonical static pages with headings and offline c
 }) => {
   const xml = await (await request.get('/sitemap.xml')).text()
   const paths = Array.from(xml.matchAll(/<loc>https:\/\/dangalpi\.com(.*?)<\/loc>/g), (m) => m[1])
-  expect(paths).toHaveLength(6)
+  expect(paths).toHaveLength(7)
+  expect(paths).toContain('/tools/profile/')
   for (const path of paths) {
     const html = await (await request.get(path)).text()
     expect(html).toContain('<h1')
@@ -52,4 +53,9 @@ test('the sitemap resolves to canonical static pages with headings and offline c
   await expect(p.locator('.shapeForm')).toBeVisible()
   await p.getByRole('link', { name: '단위 변환기' }).click()
   await expect(p.locator('.unitChoices')).toBeVisible()
+  await p.goto('/tools/profile?test=1')
+  await expect(p).toHaveURL(/\/tools\/profile\/\?test=1$/)
+  await expect(p.getByLabel('닉네임')).toBeVisible()
+  await p.reload()
+  await expect(p.locator('.pc-preview canvas')).toBeVisible()
 })

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Download, Image, Share2 } from 'lucide-react'
+import { Image, Share2 } from 'lucide-react'
 import { calendarTime, rowTotal, type ProjectDay } from './calendar'
 import { tr } from './i18n'
 import { logDay } from './log'
@@ -8,7 +8,7 @@ import { Photo } from './WorkPhotos'
 import { Modal } from './ui'
 import './recordCard.css'
 
-export const cardCredit = 'Design © dangalpi.com'
+import { cardCredit, swatch, SaveImage, type CardFile } from './CardExport'
 
 export function CardButton({ open }: { open: () => void }) {
   return (
@@ -17,47 +17,6 @@ export function CardButton({ open }: { open: () => void }) {
       {tr('기록 카드')}
     </button>
   )
-}
-
-// A knitted colorwork swatch for days without a photo.
-export function swatch(
-  ctx: CanvasRenderingContext2D,
-  [base, motifInk, band, stitch, dot] = ['#274c43', '#faedce', '#e6855e', '#427464', '#f4c461'],
-) {
-  const motif = [
-    '...#...#...',
-    '...##.##...',
-    '....###....',
-    '##...#...##',
-    '.##.#.#.##.',
-    '..##...##..',
-    '.##.#.#.##.',
-    '##...#...##',
-    '....###....',
-    '...##.##...',
-    '...#...#...',
-  ]
-  ctx.fillStyle = base
-  ctx.fillRect(72, 310, 936, 690)
-  ctx.lineCap = 'round'
-  ctx.lineWidth = 8
-  for (let row = 0; row < 35; row++) {
-    for (let col = 0; col < 47; col++) {
-      const x = 80 + col * 20,
-        y = 315 + row * 20
-      const m = Math.abs(row - 17)
-      const center = motif[row - 12]?.[(col + 3) % 15] === '#'
-      const stripe = m === 9 || m === 15 || (m === 7 && col % 2 === 1) || (m === 12 && col % 4 === 3)
-      const diamond = Math.abs(((col + 1) % 8) - 4) + Math.abs(m - 12) === 2
-      ctx.strokeStyle =
-        center || diamond ? motifInk : stripe ? band : m === 0 && col % 15 === 8 ? dot : stitch
-      ctx.beginPath()
-      ctx.moveTo(x - 6, y)
-      ctx.lineTo(x, y + 12)
-      ctx.lineTo(x + 6, y)
-      ctx.stroke()
-    }
-  }
 }
 
 // Only these display values, never a Book, original file, or log text, enter the renderer.
@@ -135,7 +94,6 @@ async function renderCard(title: string, date: string, rows: string, time: strin
   )
 }
 
-export type CardFile = { url: string; file: File }
 type Preview = CardFile & { title: string; photo: string }
 function CardActions({ ready, fail }: { ready?: CardFile | false; fail: (message: string) => void }) {
   async function share(file: File) {
@@ -156,25 +114,6 @@ function CardActions({ ready, fail }: { ready?: CardFile | false; fail: (message
         </button>
       )}
     </div>
-  )
-}
-export function SaveImage({ ready, onDownload }: { ready?: CardFile | false; onDownload?: () => void }) {
-  return (
-    <button
-      disabled={!ready}
-      className="primary"
-      onClick={() => {
-        if (!ready) return
-        const a = document.createElement('a')
-        a.href = ready.url
-        a.download = ready.file.name
-        a.click()
-        onDownload?.()
-      }}
-    >
-      <Download />
-      {tr('이미지 저장')}
-    </button>
   )
 }
 export function RecordCard({ at, project, close }: { at: number; project: ProjectDay; close: () => void }) {
