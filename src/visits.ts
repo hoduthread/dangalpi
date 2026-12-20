@@ -30,6 +30,11 @@ const features = {
   text: '기능-도안추가-글',
   region: '기능-구간추가',
   chart: '기능-구간추가-차트',
+  chartFits: '차트응답-잘맞음',
+  chartStart: '차트응답-처음부터어긋남',
+  chartDrift: '차트응답-점점밀림',
+  chartRows: '차트응답-단수오류',
+  chartPartial: '차트응답-일부구간',
   row: '기능-단완료',
   focus: '기능-집중모드',
   highlight: '기능-형광펜',
@@ -79,6 +84,7 @@ function readOptOut() {
 let optedOut = readOptOut()
 export const statsEnabled = () => !optedOut && !privacySignal()
 const allowed = () => configured && navigator.onLine && statsEnabled()
+export const canAskAboutChart = () => Boolean(allowed() && page === '/')
 
 function send(event?: EventName) {
   if (!allowed() || (event && page !== '/')) return

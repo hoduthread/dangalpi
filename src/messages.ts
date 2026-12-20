@@ -1,5 +1,36 @@
 // Korean UI strings mapped to English, Japanese, Simplified Chinese and Spanish.
 export const messages: Record<string, readonly [string, string, string, string]> = {
+  '단 표시가 차트 칸에 잘 맞나요?': [
+    'Does the highlight line up with the chart?',
+    '段の表示は編み図のマスに合っていますか？',
+    '当前行的高亮与图解网格对齐了吗？',
+    '¿Coincide el resaltado con la fila del gráfico?',
+  ],
+  '잘 맞아요': ['Yes, it fits', '合っています', '对齐了', 'Sí, coincide'],
+  '조금 밀려요': ['It’s off', '少しずれます', '有点偏移', 'Se desvía'],
+  '질문 닫기': ['Dismiss question', '質問を閉じる', '关闭问题', 'Cerrar pregunta'],
+  '어떻게 어긋나나요?': ['What seems off?', 'どのようにずれますか？', '哪里不对齐？', '¿Qué ocurre?'],
+  '처음부터 안 맞아요': ['Off from the start', '最初からずれます', '一开始就不齐', 'Falla desde el inicio'],
+  '갈수록 밀려요': ['It drifts as I knit', '徐々にずれます', '越织越偏', 'Se desvía cada vez más'],
+  '단수가 잘못 잡혔어요': [
+    'Wrong row count',
+    '段数が違います',
+    '行数识别有误',
+    'Número de filas incorrecto',
+  ],
+  '일부만 어긋나요': ['Only in some places', '一部だけずれます', '只有局部偏移', 'Solo en algunas partes'],
+  '선택한 답만 익명으로 보내요.': [
+    'Only your choice is sent anonymously.',
+    '選んだ回答だけを匿名で送信します。',
+    '仅匿名发送所选答案。',
+    'Solo se envía tu respuesta de forma anónima.',
+  ],
+  '의견 고마워요!': [
+    'Thanks for the feedback!',
+    'ご回答ありがとうございます！',
+    '感谢反馈！',
+    '¡Gracias por responder!',
+  ],
   '실 색상 변경': ['Edit yarn color', '糸の色を変更', '更改线色', 'Editar color'],
   '뜨개 프로필 만들기': [
     'Knitting profile maker',

@@ -162,6 +162,13 @@ const copy: Record<string, Record<Exclude<ReturnType<typeof language>, 'ko'>, st
       '在阅读器中，标签页累计可见时长达到指定阈值，或添加图解、完成一行、添加笔记、保存总结、连接 Drive 时，我们只向 GoatCounter 发送固定的事件名称。不会发送精确时长、行号或用户标识符。',
     es: 'En el lector enviamos a GoatCounter etiquetas fijas al alcanzar ciertos tiempos acumulados con la pestaña visible o al añadir un patrón, terminar una vuelta, añadir una nota, guardar un resumen o conectar Drive. No enviamos duraciones exactas, números de vuelta ni identificadores de usuario.',
   },
+  chartFeedbackData: {
+    en: 'If you answer the chart alignment question, only the chosen option is sent to GoatCounter. Skipping or dismissing it sends no response. This browser remembers only that the question was shown for that chart.',
+    ja: '編み図の段のずれに関する質問に答えると、選んだ項目名だけを GoatCounter に送信します。回答せずに閉じたり、そのままにしたりした場合は回答を送信しません。同じ編み図で再度質問しないよう、このブラウザには質問を表示したことだけを記録します。',
+    'zh-Hans':
+      '回答图解对齐问题时，仅将所选项的名称发送给 GoatCounter。跳过或关闭问题时不会发送回答。为避免对同一张图解重复提问，此浏览器只记录问题是否已显示。',
+    es: 'Si respondes a la pregunta sobre la alineación del gráfico, solo enviamos la opción elegida a GoatCounter. Si la ignoras o la cierras, no se envía ninguna respuesta. El navegador solo recuerda que ya viste la pregunta para ese gráfico.',
+  },
   visitPrivacy: {
     en: 'GoatCounter distinguishes repeat visits without cookies by processing IP addresses and browser details in memory for up to 8 hours. Individual pageviews are not stored. We skip counting when your browser signals DNT or GPC. [GoatCounter privacy policy]',
     ja: 'GoatCounterはCookieを使わず、IPアドレスとブラウザ情報を最大8時間メモリ上で処理し、重複したアクセスを判別します。個別の閲覧履歴は保存しません。ブラウザがDNTまたはGPCを送信した場合は集計しません。[GoatCounterのプライバシーポリシー]',

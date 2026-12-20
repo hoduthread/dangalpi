@@ -655,7 +655,8 @@ export function Reader(props: Props) {
       editing && visibleRow ? band(visibleRow).join(',') : '',
       visibleRow?.path ? JSON.stringify(pathRange(visibleRow, chartDirection(visibleRow) === 'rtl')) : '',
       editing ? space.w : '',
-      editing ? space.h : '',
+      // The chart survey can shrink the phone viewport without changing rows.
+      editing || (mobile && !full && here?.mode === 5) ? space.h : '',
       locateEdit,
     ].join('/')
     const center = (x: number, y: number) => {

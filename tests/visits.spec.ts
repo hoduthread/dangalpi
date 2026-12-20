@@ -222,6 +222,156 @@ test('real work counts repeated uses, not demo rows or pattern details', async (
   }
 })
 
+async function chartSurvey(page: Page, baseURL?: string, photo = false, suffix = '') {
+  const counter = await capture(page, baseURL)
+  await page.goto(origin + '/?pattern=secret' + suffix)
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
+  await page.locator('.welcomeSkip').click()
+  const doc = await PDFDocument.create()
+  const pg = doc.addPage([480, 480])
+  for (let i = 96; i <= 384; i += 24) {
+    pg.drawLine({ start: { x: i, y: 96 }, end: { x: i, y: 384 } })
+    pg.drawLine({ start: { x: 96, y: i }, end: { x: 384, y: i } })
+  }
+  await page
+    .getByLabel('도안 파일')
+    .setInputFiles(
+      photo
+        ? { name: 'secret.png', mimeType: 'image/png', buffer: readFileSync('public/icon-512.png') }
+        : { name: 'secret.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await doc.save()) },
+    )
+  if (!photo) await click('도안 열기')
+  await expect(page.locator('.freeCounter')).toBeVisible()
+  await page.locator('.page canvas').waitFor()
+  await click('구간 지정')
+  const box = (await page.locator('.page canvas').boundingBox())!
+  await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.8, { steps: 6 })
+  await page.mouse.up()
+  await click('차트 ↑')
+  await page.getByLabel('단수', { exact: true }).fill('12')
+  await click('뜨기 시작')
+  await click('1단 완료')
+  await click('2단 완료')
+  const panel = page.locator('.chartFeedback')
+  await expect(panel).toHaveCount(0)
+  const top = async () => (await page.locator('.meter .actions .primary').boundingBox())!.y
+  const y = await top()
+  await click('3단 완료')
+  await expect(page.locator('.meter .actions .primary')).toContainText('4단 완료')
+  const answers = () => counter.names().filter((n) => n?.startsWith('차트응답-'))
+  return { ...counter, answers, panel, click, top, y }
+}
+
+async function expectVisibleChartRow(page: Page) {
+  await expect
+    .poll(async () => {
+      const band = (await page.getByTestId('active-row').boundingBox())!
+      const tools = (await page.locator('.toolbox').boundingBox())!
+      return band.y + band.height < tools.y
+    })
+    .toBe(true)
+  await expect(page.getByTestId('active-row')).toBeInViewport()
+}
+
+test('chart feedback sends one fixed reason only and stays dismissed across undo and reload', async ({
+  page,
+  baseURL,
+}, info) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  const { answers, hits, click, panel, top, y } = await chartSurvey(page, baseURL)
+  await expect(panel).toBeInViewport()
+  expect(await top()).toBeCloseTo(y, 0)
+  await page.screenshot({ path: info.outputPath('ask.png') })
+  await page.getByRole('button', { name: '조금 밀려요' }).press('Space')
+  await expect(panel.locator('.chartAnswers button')).toHaveCount(4)
+  await expectVisibleChartRow(page)
+  await expect(page.locator('.meter .actions .primary')).toContainText('4단 완료')
+  expect(answers()).toEqual([])
+  await page.screenshot({ path: info.outputPath('reasons.png') })
+  await click('갈수록 밀려요')
+  await expect(panel).toContainText('의견 고마워요!')
+  await expect.poll(answers).toEqual(['차트응답-점점밀림'])
+  const hit = hits.find((h) => new URL(h.url()).searchParams.get('p') === '차트응답-점점밀림')!
+  expect(Object.fromEntries(new URL(hit.url()).searchParams)).toEqual({
+    p: '차트응답-점점밀림',
+    e: '1',
+    ns: '1',
+  })
+  expect(await hit.headerValue('referer')).toBeNull()
+  expect(await hit.headerValue('cookie')).toBeNull()
+  expect(hit.postData()).toBeNull()
+  await click('한 단 되돌리기')
+  await click('3단 완료')
+  await expect(page.locator('.saveStatus')).toHaveText('기기에 저장됨')
+  await page.reload()
+  await click('4단 완료')
+  await page.waitForTimeout(1300)
+  await expect(panel).toHaveCount(0)
+  expect(answers()).toHaveLength(1)
+})
+
+test('closing chart feedback on a small phone leaves the row in place and sends nothing', async ({
+  page,
+  baseURL,
+}, info) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  const { click, answers, panel, top, y } = await chartSurvey(page, baseURL)
+  await expect(panel).toBeInViewport()
+  await click('조금 밀려요')
+  await expectVisibleChartRow(page)
+  await page.screenshot({ path: info.outputPath('small.png') })
+  expect(await top()).toBeCloseTo(y, 0)
+  await click('질문 닫기')
+  await click('4단 완료')
+  await expect(panel).toHaveCount(0)
+  expect(answers()).toEqual([])
+})
+
+test('photo chart feedback can be positive without blocking knitting', async ({ page, baseURL }, info) => {
+  const { click, answers, panel } = await chartSurvey(page, baseURL, true)
+  await expect(panel).toBeInViewport()
+  await page.screenshot({ path: info.outputPath('desktop.png') })
+  await click('4단 완료')
+  await click('잘 맞아요')
+  await expect.poll(answers).toEqual(['차트응답-잘맞음'])
+  await click('5단 완료')
+  await expect(panel).toHaveCount(0)
+})
+
+test('ignored chart feedback expires silently and cannot return on the next row', async ({
+  page,
+  baseURL,
+}) => {
+  await page.clock.install()
+  const { click, answers, panel } = await chartSurvey(page, baseURL)
+  await expect(panel).toBeVisible()
+  await page.clock.fastForward(31000)
+  await expect(panel).toHaveCount(0)
+  await click('4단 완료')
+  await page.clock.fastForward(2000)
+  await expect(panel).toHaveCount(0)
+  expect(answers()).toEqual([])
+})
+
+test('chart feedback follows the statistics opt-out even while open', async ({ page, baseURL }) => {
+  const { panel, answers } = await chartSurvey(page, baseURL)
+  await expect(panel).toBeVisible()
+  const privacy = await page.context().newPage()
+  await privacy.goto(origin + '/privacy.html')
+  await privacy.locator('#statsChoice').uncheck()
+  await expect(panel).toHaveCount(0)
+  expect(answers()).toEqual([])
+})
+
+test('chart feedback skips browsers with tracking protection', async ({ page, baseURL }) => {
+  const { panel, hits } = await chartSurvey(page, baseURL, false, '#gpc')
+  await page.waitForTimeout(1300)
+  await expect(panel).toHaveCount(0)
+  expect(hits).toHaveLength(0)
+})
+
 test('Drive connection only counts a successful manual login, never credentials or email', async ({
   page,
   baseURL,
@@ -347,6 +497,9 @@ test('visit privacy notice keeps its policy link in all languages', async ({ pag
     if (lang !== 'ko') await expect(page.locator('.statsChoice')).not.toContainText(/[가-힣]/)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     await expect(usage).toContainText('GoatCounter')
+    const survey = page.locator('[data-copy="chartFeedbackData"]')
+    await expect(survey).toContainText('GoatCounter')
+    if (lang !== 'ko') await expect(survey).not.toContainText(/[가-힣]/)
     if (lang !== 'ko') await expect(usage).not.toContainText(/[가-힣]/)
     await expect(notice.locator('a')).toHaveAttribute('href', 'https://www.goatcounter.com/help/privacy')
     if (lang !== 'ko') await expect(notice).not.toContainText('개인정보')

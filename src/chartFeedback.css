@@ -1,0 +1,77 @@
+.chartFeedback {
+  flex: none;
+  padding: 9px 15px 13px;
+  color: #28543f;
+  background: var(--mint);
+  border-radius: 15px;
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.chartFeedbackTitle,
+.chartFeedback button,
+.feedbackThanks {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.chartFeedbackTitle {
+  justify-content: space-between;
+  margin: -3px -8px 4px 0;
+}
+.chartFeedbackTitle button {
+  flex: none;
+  width: 36px;
+  height: 36px;
+}
+.chartFeedback button,
+.feedbackThanks {
+  justify-content: center;
+}
+.chartAnswers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.chartAnswers button {
+  background: white;
+  border-radius: 9px;
+  min-height: 40px;
+  padding: 6px;
+  font-size: 13px;
+  font-weight: 650;
+  text-wrap: balance;
+}
+.chartAnswers svg {
+  flex: none;
+}
+.chartAnswers button:is(:hover, :focus-visible) {
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+.chartFeedback small {
+  display: block;
+  margin-top: 7px;
+  color: #476353;
+  font-size: 12px;
+}
+.feedbackThanks {
+  padding-block: 14px;
+}
+@media (max-width: 885px) {
+  /* Grow upwards on a phone so the row button stays under the user's thumb. */
+  .progressPane:has(.chartFeedback) {
+    max-height: max(60%, calc(100% - 180px));
+  }
+  .chartFeedback {
+    order: -1;
+    padding: 6px 13px 9px;
+    border-radius: 0;
+    border-top: 1px solid var(--edge);
+  }
+  .chartFeedbackTitle {
+    margin-bottom: 0;
+  }
+  .chartFeedback small {
+    margin-top: 4px;
+  }
+}

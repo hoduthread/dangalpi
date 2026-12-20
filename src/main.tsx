@@ -1,4 +1,5 @@
-import { countFeature } from './visits'
+import { canAskAboutChart, countFeature } from './visits'
+import { ChartFeedback, chartArea } from './ChartFeedback'
 import { HelpDialog } from './HelpDialog'
 import { acrossProgress, setChartRow } from './chart'
 import { pathRun } from './chartPath'
@@ -153,6 +154,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
   const [dialog, show] = useState<Dialog | undefined>(firstVisit ? { name: 'welcome' } : undefined),
     [tool, setTool] = useState<Tool>('pan')
   const [chartPreview, setChartPreview] = useState<Region>()
+  const [feedbackArea, offerFeedback] = useState<string>()
   const [editorLeft, setEditorLeft] = useState(true)
   const [editView, setEditView] = useState({ page: 0, zoom: 100, contrast: false })
   const [advanceCheck, setAdvanceCheck] = useState(readAdvanceCheck)
@@ -328,7 +330,11 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
     save(copy)
       .then(() => {
         if (copy.kind !== 'demo') {
-          if (entry && /^\d+단 완료$/.test(entry.action)) countFeature('row')
+          if (entry && /^\d+단 완료$/.test(entry.action)) {
+            countFeature('row')
+            if (before.index === copy.index && !locked && !screen.full && canAskAboutChart())
+              offerFeedback(chartArea(copy))
+          }
           if (!before.focus && copy.focus) countFeature('focus')
           if ((copy.stickies?.length ?? 0) > (before.stickies?.length ?? 0)) countFeature('sticky')
           if (copy.regions.length > before.regions.length) {
@@ -558,7 +564,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
         e.defaultPrevented ||
         (e.target as HTMLElement)?.isContentEditable ||
         (e.target as HTMLElement)?.closest?.(
-          '.paperNote,.stickyTab,.stickyTarget,.stickyBar,.stitchGuide,.symbolButton',
+          '.paperNote,.stickyTab,.stickyTarget,.stickyBar,.stitchGuide,.symbolButton,.chartFeedback',
         ) ||
         /INPUT|TEXTAREA|SELECT/.test((e.target as Element)?.tagName)
       )
@@ -1700,6 +1706,15 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             {...panel}
             full={screen.full}
             toggleLock={toggleLock}
+            feedback={
+              feedbackArea &&
+              feedbackArea === chartArea(b) &&
+              !locked &&
+              !dialog &&
+              !busy &&
+              !symbols &&
+              tool === 'pan' && <ChartFeedback key={feedbackArea} area={feedbackArea} />
+            }
             intro={
               !locked &&
               b.kind !== 'demo' && (

@@ -59,6 +59,7 @@ type Props = Base & {
   full?: boolean
   toggleLock?: () => void
   intro?: ReactNode
+  feedback?: ReactNode
   practiceStep?: number
   locked: boolean
   advance: (action: 1 | 0 | -1) => void
@@ -731,6 +732,7 @@ export function Progress(props: Props) {
         )}
         {!hasSections && !free && manageButton}
       </div>
+      {props.feedback}
       <Counters b={b} open={open} edit={edit} locked={locked} />
     </aside>
   )
