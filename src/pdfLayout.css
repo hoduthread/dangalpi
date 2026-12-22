@@ -103,6 +103,133 @@
   color: var(--muted);
   font-size: 14px;
 }
+.workspace.splitWorkspace {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto repeat(2, minmax(0, 1fr)) auto;
+  container: split / inline-size;
+}
+.splitWorkspace > .readerBar {
+  grid-area: 1 / 1 / 2 / -1;
+}
+.splitWorkspace > .linkedRef {
+  grid-area: 4 / 1 / 5 / -1;
+  max-height: 24vh;
+}
+.splitWorkspace > .desk {
+  grid-area: 2 / 1 / 4 / 2;
+  min-width: 0;
+}
+.pdfSide {
+  grid-area: 2 / 2 / 4 / 3;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--edge);
+  background: #f4f3ee;
+  container: side / inline-size;
+}
+@container split (max-width: 680px) {
+  .splitWorkspace > .desk {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+  .pdfSide {
+    grid-area: 3 / 1 / 4 / -1;
+    border-left: none;
+    border-top: 1px solid var(--edge);
+  }
+}
+.sideBar,
+.sideBar > div {
+  display: flex;
+  align-items: center;
+}
+.sideBar {
+  justify-content: space-between;
+  padding: 3px 8px;
+  background: var(--mint);
+  color: var(--green);
+  font-size: 14px;
+}
+.sideBar .sideFit {
+  min-width: 44px;
+  height: 36px;
+  font-variant-numeric: tabular-nums;
+}
+.sideBar button:hover {
+  background: #ffffffb0;
+}
+.sideCrop span {
+  display: none;
+}
+@container side (min-width: 480px) {
+  .sideBar .sideCrop {
+    width: auto;
+    gap: 5px;
+    padding-inline: 6px;
+    font-size: 13px;
+  }
+  .sideCrop span {
+    display: inline;
+  }
+}
+.sideHint {
+  background: var(--green);
+  color: white;
+  padding: 5px;
+  font-size: 13px;
+  text-align: center;
+}
+.pdfSide .refScroll {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+}
+.sidePaper {
+  position: relative;
+  background: white;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.sidePaper:active {
+  cursor: grabbing;
+}
+.sidePaper[data-cropping='true'] {
+  cursor: crosshair;
+}
+.sidePaper .selection {
+  position: absolute;
+  pointer-events: none;
+  box-shadow: 0 0 0 100vmax #263d3533;
+}
+@container side (max-width: 390px) {
+  .sideBar {
+    padding-inline: 3px;
+  }
+  .sideBar .ico {
+    width: 31px;
+  }
+  .sideBar .pagePick {
+    min-width: 36px;
+    gap: 2px;
+  }
+  .sideBar .pagePick span {
+    display: none;
+  }
+}
+@container side (max-width: 300px) {
+  .sideBar .ico {
+    width: 26px;
+  }
+  .sideBar .pagePick svg {
+    display: none;
+  }
+}
 @media (max-width: 1150px) {
   .pdfLayout > .ico span {
     display: none;

@@ -1,8 +1,9 @@
-import { BookOpen, Check, File, Rows2 } from 'lucide-react'
+import { BookOpen, Check, File, PanelRight, Rows2 } from 'lucide-react'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { tr } from './i18n'
 import type { Book, Box } from './model'
 import { acquire } from './PdfDetail'
+import { PageBrowser } from './PageBrowser'
 import { renderPage, useCanvas, useReaderSource } from './render'
 import './pdfLayout.css'
 
@@ -10,9 +11,10 @@ const modes = {
   single: ['한 쪽씩 보기', File],
   scroll: ['연속 스크롤', Rows2],
   spread: ['두 쪽 펼쳐보기', BookOpen],
+  split: ['다른 쪽 함께 보기', PanelRight],
 } as const
 type Mode = keyof typeof modes
-type Layout = { mode: Mode; cover: boolean }
+type Layout = { mode: Mode; cover: boolean; side?: number }
 const initial: Layout = { mode: 'single', cover: false }
 
 export function usePdfLayout(b: Book, temporarySingle: boolean) {
@@ -22,8 +24,15 @@ export function usePdfLayout(b: Book, temporarySingle: boolean) {
     if (enabled) {
       try {
         const saved = JSON.parse(localStorage.getItem(key) || 'null')
-        if (saved && Object.hasOwn(modes, saved.mode))
-          return { mode: saved.mode, cover: saved.cover === true }
+        if (saved && Object.hasOwn(modes, saved.mode)) {
+          const side =
+            Number.isInteger(saved.side) && saved.side >= 0 && saved.side < b.pages ? saved.side : undefined
+          return {
+            mode: saved.mode === 'split' && side === undefined ? 'single' : saved.mode,
+            cover: saved.cover === true,
+            side,
+          }
+        }
       } catch {
         /* Private browsing may restrict storage. */
       }
@@ -39,6 +48,19 @@ export function usePdfLayout(b: Book, temporarySingle: boolean) {
     }
   }
   const mode = enabled && !temporarySingle ? layout.mode : 'single'
+  const [choosing, setChoosing] = useState(false)
+  const chooseSide = () => setChoosing(true)
+  const setSide = (side: number) => change({ ...layout, mode: 'split', side })
+  const closeSide = () => change({ ...layout, mode: 'single' })
+  const side = mode === 'split' ? layout.side : undefined
+  const sidePicker = choosing && enabled && !temporarySingle && (
+    <PageBrowser
+      book={b}
+      referencePage={layout.side ?? b.page}
+      go={setSide}
+      close={() => setChoosing(false)}
+    />
+  )
   const spread = mode === 'spread'
   const continuous = mode === 'scroll'
   const offset = layout.cover && b.pages > 2 ? 1 : 0
@@ -51,18 +73,34 @@ export function usePdfLayout(b: Book, temporarySingle: boolean) {
       : [first, last]
   const picker =
     enabled && !temporarySingle ? (
-      <LayoutPicker layout={layout} change={change} allowCover={b.pages > 2} />
+      <LayoutPicker layout={layout} change={change} chooseSide={chooseSide} allowCover={b.pages > 2} />
     ) : null
-  return { enabled, mode, spread, continuous, first, last, pages, picker }
+  return {
+    enabled,
+    mode,
+    spread,
+    continuous,
+    first,
+    last,
+    pages,
+    picker,
+    side,
+    sidePicker,
+    setSide,
+    chooseSide,
+    closeSide,
+  }
 }
 
 function LayoutPicker({
   layout,
   change,
+  chooseSide,
   allowCover,
 }: {
   layout: Layout
   change: (value: Layout) => void
+  chooseSide: () => void
   allowCover: boolean
 }) {
   const [open, show] = useState(false)
@@ -113,7 +151,8 @@ function LayoutPicker({
                 key={mode}
                 aria-pressed={layout.mode === mode}
                 onClick={() => {
-                  change({ ...layout, mode })
+                  if (mode === 'split') chooseSide()
+                  else change({ ...layout, mode })
                   show(false)
                   button.current?.focus()
                 }}
@@ -130,7 +169,7 @@ function LayoutPicker({
                 type="checkbox"
                 checked={layout.cover}
                 onChange={(e) => {
-                  change({ mode: 'spread', cover: e.target.checked })
+                  change({ ...layout, mode: 'spread', cover: e.target.checked })
                 }}
               />
               {tr('표지 따로 보기')}
@@ -234,6 +273,8 @@ export function useReaderPages(
     return canvas ? canvas.height / canvas.width : (ratios.current.get(n) ?? Math.SQRT2)
   }
   const active = sheet(b.page)
+  // Even when both panes display the same page, each needs its own DOM canvas.
+  const sideSheet = useCanvas(b, layout.side ?? -1, 'surface', source)
   useReaderSource(b, active.canvas)
-  return { ...active, sheet, ratio, sheets }
+  return { ...active, sheet, ratio, sheets, sideSheet }
 }

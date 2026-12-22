@@ -1,11 +1,31 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowRight, BookOpen, CalendarDays, Maximize, ScanLine, Scan, Timer } from 'lucide-react'
+import {
+  ArrowRight,
+  BookOpen,
+  CalendarDays,
+  Columns2,
+  Maximize,
+  Orbit,
+  ScanLine,
+  Scan,
+  Timer,
+} from 'lucide-react'
 import { language, tr } from './i18n'
 
 // Bump this only when publishing new notes. A background app rebuild isn't news.
-const edition = '2026-12-16.4'
+const edition = '2026-12-22.1'
 const seenKey = 'dangalpi.news.seen'
 const highlights = [
+  [
+    Orbit,
+    '서술과 차트를 한 번에 오가세요',
+    '도구 모음에서 포탈을 누르고 읽던 줄과 차트를 연결하세요. 차트를 확대한 뒤에도 돌아가기 버튼으로 읽던 줄에 돌아올 수 있어요.',
+  ],
+  [
+    Columns2,
+    '두 쪽을 함께 보세요',
+    'PDF 쪽 번호 옆의 보기 버튼에서 ‘다른 쪽 함께 보기’를 선택하세요. 차트만 고정하려면 참고 창에서 자르기를 누르고 원하는 부분을 드래그하세요.',
+  ],
   [
     Timer,
     '작업 타이머',

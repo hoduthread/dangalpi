@@ -1,5 +1,7 @@
 import { flushSync } from 'react-dom'
 import { usePdfLayout, useReaderPages } from './PdfLayout'
+import { PdfSide } from './PdfSide'
+import { CreatePortal, PortalList, PortalPins, opposite, pointBox, type Destination } from './Portals'
 import { AcrossBand } from './ChartTools'
 import { SelectionLens } from './ChartInspection'
 import { countFeature } from './visits'
@@ -24,6 +26,7 @@ import {
   BookOpen,
   BookmarkPlus,
   ChevronDown,
+  ChevronUp,
   ChevronLeft,
   ChevronRight,
   BookmarkMinus,
@@ -37,6 +40,8 @@ import {
   Rows3,
   FileText,
   Minus,
+  Orbit,
+  CornerUpLeft,
   PanelRightOpen,
   PenLine,
   PencilRuler,
@@ -52,7 +57,15 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type PointerEvent,
+  type RefObject,
+} from 'react'
 import { originalScan, sameFrame, type Scan } from './photoScan'
 import { ContextMenu, type MenuAnchor, type MenuAction } from './ContextMenu'
 import {
@@ -75,6 +88,7 @@ import {
   type Book,
   type Box,
   type Point,
+  type PortalEnd,
   type Region,
   type Stroke,
 } from './model'
@@ -97,7 +111,7 @@ const tools = {
   eraser: ['지우개', Eraser],
 } as const
 type ToolbarTool = keyof typeof tools
-export type Tool = ToolbarTool | 'select' | 'reference'
+export type Tool = ToolbarTool | 'select' | 'reference' | 'portal'
 type Action = Tool | 'column'
 type Props = Base & {
   screen?: ReaderScreen
@@ -268,14 +282,44 @@ function Surface({
     </>
   )
 }
-function Reference({ b, edit, linked }: Base & { linked?: { page: number; rect: Box } }) {
+function Reference({
+  b,
+  edit,
+  linked,
+  paper,
+}: Base & {
+  linked?: { page: number; rect: Box }
+  paper?: RefObject<HTMLDivElement | null>
+}) {
   const ref = linked ?? b.reference!
   const choices = linked ? [] : places(b, 'reference')
   const { canvas, error, sizeMarks } = useCanvas(b, ref.page)
   const [zoom, set] = useState(1)
+  const [folded, setFolded] = useState(false)
+  const bookmark = useRef<{ top: number; foldedTop: number; page: number; height: number } | undefined>(
+    undefined,
+  )
+  function toggleFold() {
+    const view = paper?.current
+    if (!view) return
+    const top = view.scrollTop
+    const height = view.scrollHeight
+    flushSync(() => setFolded(!folded))
+    // A taller viewport clamps scrollTop at the bottom of the page. Restore
+    // only that automatic shift, leaving deliberate page changes and pans alone.
+    if (!folded) {
+      bookmark.current = { top, foldedTop: view.scrollTop, page: b.page, height }
+    } else {
+      const saved = bookmark.current
+      if (saved && saved.page === b.page && saved.foldedTop === top && saved.height === view.scrollHeight)
+        view.scrollTop = saved.top
+      bookmark.current = undefined
+    }
+  }
   const [x, y, w, h] = ref.rect
+  const aspect = canvas ? (canvas.width * w) / (canvas.height * h) : 1
   return (
-    <aside className={linked ? 'linkedRef' : 'reference'}>
+    <aside className={linked ? 'linkedRef' : 'reference'} data-folded={folded || undefined}>
       <div className="spread">
         {linked ? (
           <b>B · {tr('{0}쪽', ref.page + 1)}</b>
@@ -304,6 +348,15 @@ function Reference({ b, edit, linked }: Base & { linked?: { page: number; rect: 
           </div>
         )}
         <div className="row">
+          {!linked && (
+            <Icon
+              className="foldReference"
+              label={tr(folded ? '참고 창 펼치기' : '참고 창 접기')}
+              aria-expanded={!folded}
+              icon={folded ? ChevronUp : ChevronDown}
+              onClick={toggleFold}
+            />
+          )}
           <Icon label={tr('참고 축소')} icon={Minus} onClick={() => set(Math.max(1, zoom - 0.5))} />
           <button onClick={() => set(1)}>{zoom * 100}%</button>
           <Icon label={tr('참고 확대')} icon={Plus} onClick={() => set(Math.min(6, zoom + 0.5))} />
@@ -323,7 +376,12 @@ function Reference({ b, edit, linked }: Base & { linked?: { page: number; rect: 
               position: 'relative',
               overflow: 'hidden',
               width: 100 * zoom + '%',
-              aspectRatio: String((canvas.width * w) / (canvas.height * h)),
+              // Fit the chart to the available height, with a width floor for narrow excerpts.
+              maxWidth: linked
+                ? undefined
+                : `max(var(--referenceMin, 50%) * ${zoom}, var(--referenceHeight) * ${zoom * aspect})`,
+              marginInline: 'auto',
+              aspectRatio: String(aspect),
             }}
           >
             <div style={{ position: 'absolute', ...rect([-x / w, -y / h, 1 / w, 1 / h]) }}>
@@ -362,10 +420,14 @@ export function Reader(props: Props) {
   const focus = !!strip
   const scroll = useRef<HTMLDivElement>(null)
   const layout = usePdfLayout(b, focus || !!props.practiceStep)
-  const { continuous, spread, first, last: lastPage } = layout
+  const { continuous, spread, first, last: lastPage, side } = layout
   const pages = useReaderPages(b, layout, scroll)
-  const { canvas, error } = pages
+  const { canvas, error, sideSheet } = pages
   const [browsing, setBrowsing] = useState(false)
+  const [portalDialog, showPortal] = useState<'list' | PortalEnd>()
+  const portalTap = useRef<Point | undefined>(undefined)
+  const [arrival, arrive] = useState<Destination>()
+  const canPortal = b.pages > 1 && !editing && !props.practiceStep
   const [managing, setManaging] = useState<false | 'list' | 'removePin'>(false)
   const [addingPin, setAddingPin] = useState(false)
   const [pinJump, jumpPin] = useState(0)
@@ -447,6 +509,7 @@ export function Reader(props: Props) {
   }
   const ratio = pages.ratio(b.page)
   const mobile = window.matchMedia('(max-width:660px)').matches
+  const mobileSplit = mobile && side !== undefined
   const gutter = full ? (mobile ? 12 : 24) : mobile ? 16 : editing ? 24 : 105
   const turn = focus && fitted(here) ? (here.chartTurn ?? 0) : 0
   const sideways = turn % 2 === 1
@@ -521,6 +584,57 @@ export function Reader(props: Props) {
   const beforeFocus = useRef<ReturnType<typeof position>>(undefined)
   const beforeAdd = useRef<ReturnType<typeof position>>(undefined)
   const anchor = useRef<ReturnType<typeof position>>(undefined)
+  // Pan and zoom belong to this reader, not to a synced book on another device.
+  type PortalView = NonNullable<ReturnType<typeof position>> & { zoom: number }
+  const portalViews = useRef(new Map<string, PortalView>())
+  const portalMove = useRef<Destination | undefined>(undefined)
+  const currentLink = arrival && b.portals?.find((l) => l.id === arrival.link.id)
+  const arrived =
+    arrival && currentLink && currentLink[arrival.end].page === b.page
+      ? { link: currentLink, end: arrival.end }
+      : undefined
+  useEffect(() => {
+    if (arrival && !arrived) arrive(undefined)
+  }, [arrival, b.page, currentLink])
+  function travel(to: Destination, fromMarker = true) {
+    const { link, end } = to
+    const origin = opposite(end)
+    const source = position()
+    if (
+      source &&
+      source.page === link[origin].page &&
+      (fromMarker || source.page !== link[end].page) &&
+      !focus
+    )
+      portalViews.current.set(link.id + origin, { ...source, zoom: percent })
+    const target = link[end]
+    const prev = portalViews.current.get(link.id + end)
+    window.clearTimeout(scrollTimer.current)
+    passivePage.current = null
+    zoomAnchor.current = undefined
+    portalMove.current = to
+    arrive(to)
+    showPortal(undefined)
+    setTool('pan')
+    edit((d) => {
+      d.focus = false
+      d.page = target.page
+      d.zoom =
+        prev?.zoom ?? (target.rect[2] > 0.01 ? clamp(Math.round(90 / target.rect[2]), 100, 300) : 100)
+    })
+  }
+  function startPortal() {
+    showPortal(undefined)
+    if (focus)
+      edit((d) => {
+        d.focus = false
+      })
+    setTool('portal')
+  }
+  function connectPortal(p: Point) {
+    setTool('pan')
+    showPortal({ page: b.page, rect: pointBox(p) })
+  }
   function remember() {
     const view = scroll.current
     if (view && Math.abs(view.clientWidth - space.w) < 1 && Math.abs(view.clientHeight - space.h) < 1)
@@ -708,7 +822,19 @@ export function Reader(props: Props) {
         p = page.current.getBoundingClientRect()
       }
     }
-    if (passive) {
+    const destination = portalMove.current
+    portalMove.current = undefined
+    if (destination && destination.link[destination.end].page === b.page && !editing && !focus) {
+      const { link, end } = destination
+      const prior = portalViews.current.get(link.id + end)
+      if (prior) center(prior.x, prior.y)
+      else {
+        const [x, y, w, h] = link[end].rect
+        center(x + w / 2, y + h / 2)
+      }
+      last.current = key
+      lastFollow.current = follow
+    } else if (passive) {
       passivePage.current = null
       last.current = key
     } else if (guide && lastJump.current !== pinJump) {
@@ -747,7 +873,8 @@ export function Reader(props: Props) {
     ) {
       last.current = key
       center(clamp(saved.x, 0, 1), clamp(saved.y, 0, 1))
-      if (saved.top === 0 && saved.page === 0) view.scrollTop = 0
+      const splitChange = saved.layout === 'split' || layout.mode === 'split'
+      if (saved.top === 0 && (saved.page === 0 || (splitChange && !continuous))) view.scrollTop = 0
     } else if (resized && !editing && key === last.current) {
       const target = here ? band(here) : (reading?.rect ?? guide?.rect)
       let centerY = saved.y
@@ -852,6 +979,7 @@ export function Reader(props: Props) {
     b.page,
     follow,
     pinJump,
+    arrival,
     editing,
     visibleRow,
     space.w,
@@ -966,6 +1094,7 @@ export function Reader(props: Props) {
     if (eraserCursor.current) eraserCursor.current.hidden = true
   }
   function start(e: PointerEvent) {
+    portalTap.current = undefined
     if (props.locked || !canvas || !page.current) return
     if (e.button === 2 || (e.button === 0 && e.ctrlKey && /Mac/.test(navigator.platform))) return
     if (menu) {
@@ -1114,7 +1243,7 @@ export function Reader(props: Props) {
     // Let users scroll to find a line without placing a bookmark on release.
     if (Math.hypot(e.clientX - d.at[0], e.clientY - d.at[1]) >= 5) {
       d.moved = true
-      if (d.action === 'bookmark' || d.action === 'sticky') d.action = 'pan'
+      if (d.action === 'bookmark' || d.action === 'sticky' || d.action === 'portal') d.action = 'pan'
     }
     if (d.action === 'pan')
       scroll.current!.scrollTo(d.scroll[0] + d.at[0] - e.clientX, d.scroll[1] + d.at[1] - e.clientY)
@@ -1156,7 +1285,7 @@ export function Reader(props: Props) {
         setTool('pan')
         return
       }
-      if (!editing && (continuous || spread)) beforeAdd.current = position()
+      if (!editing && (continuous || spread || side !== undefined)) beforeAdd.current = position()
       const bands = detect(canvas, area)
       const draft = editing
         ? {
@@ -1229,6 +1358,10 @@ export function Reader(props: Props) {
           edit((v) => toggleReadingLine(v, p, bounds))
         }
       }
+    } else if (d.action === 'portal' && tap && canPortal) {
+      // A touch generates a click after pointerup. Opening the picker now
+      // would send that click to whichever thumbnail is under the finger.
+      portalTap.current = p
     } else if ((d.action === 'bookmark' && tap) || d.action === 'stitch') {
       bookmarkAt(p, d.action === 'stitch', d.action === 'bookmark' && addingPin)
       if (d.action === 'bookmark') setTool('pan')
@@ -1257,6 +1390,7 @@ export function Reader(props: Props) {
   }
   const drawing = ['highlight', 'pen', 'check', 'eraser'].includes(tool)
   const hints: Partial<Record<Tool, string>> = {
+    portal: tr('포탈을 놓을 출발 위치를 누르세요'),
     sticky: !selectedNote
       ? b.hideStickies
         ? tr('붙임 메모가 숨겨져 있어요.')
@@ -1306,11 +1440,12 @@ export function Reader(props: Props) {
             .inverse(p)
             .every((n) => n >= 0 && n <= 1)
         : inside(p, guide.rect))
-    type Choice = 'pin' | 'removePin' | 'note' | 'box' | 'check' | 'removeCheck'
+    type Choice = 'pin' | 'removePin' | 'note' | 'box' | 'check' | 'removeCheck' | 'portal'
     const actions: MenuAction<Choice>[] = [
       onPin ? ['removePin', '책갈피 지우기', BookmarkMinus] : ['pin', '책갈피 추가', BookmarkPlus],
       ['note', focus ? '원문에 메모 추가' : '붙임 메모 추가', StickyNote],
     ]
+    if (canPortal && !focus) actions.push(['portal', '포탈 추가', Orbit])
     if (!mark) {
       actions.push(['box', '체크박스 추가', Square], ['check', '체크 표시', CircleCheck])
     } else if (mark.checked !== undefined) {
@@ -1322,6 +1457,7 @@ export function Reader(props: Props) {
     function pick(action: Choice) {
       dismissMenu()
       if (action === 'removePin') return clearBookmark()
+      if (action === 'portal') return connectPortal(p)
       if (action === 'pin') {
         bookmarkAt(p, false, true)
         setTool('pan')
@@ -1352,13 +1488,24 @@ export function Reader(props: Props) {
   const clip: Box = strip ?? [0, 0, 1, 1]
   return (
     <section
-      className="workspace"
+      className={side === undefined ? 'workspace' : 'workspace splitWorkspace'}
       onPointerDownCapture={(e) => {
         if (menu && (e.target as Element).closest('.paperNote,.stickyTab,.stickyTarget')) dismissMenu()
       }}
     >
       {menu && canMenu && paperMenu(menu)}
       {browsing && <PageBrowser book={b} close={() => setBrowsing(false)} go={pageTo} />}
+      {layout.sidePicker}
+      {portalDialog === 'list' ? (
+        <PortalList
+          {...props}
+          add={startPortal}
+          close={() => showPortal(undefined)}
+          jump={(to) => travel(to, false)}
+        />
+      ) : (
+        portalDialog && <CreatePortal {...props} from={portalDialog} close={() => showPortal(undefined)} />
+      )}
       {managing && (
         <PlacesDialog
           {...props}
@@ -1368,7 +1515,10 @@ export function Reader(props: Props) {
           select={(kind, index) => {
             edit((next) => activatePlace(next, kind, index))
             if (kind === 'pin') jumpPin((n) => n + 1)
-            else setShowWithPartner(true)
+            else {
+              if (mobileSplit) layout.closeSide()
+              setShowWithPartner(true)
+            }
             setManaging(false)
           }}
         />
@@ -1465,8 +1615,11 @@ export function Reader(props: Props) {
               <Icon
                 label={tr('참고 창')}
                 icon={PanelRightOpen}
-                aria-pressed={b.reference.expanded}
-                onClick={() => edit((d) => (d.reference!.expanded = !d.reference!.expanded))}
+                aria-pressed={!mobileSplit && b.reference.expanded}
+                onClick={() => {
+                  if (mobileSplit) layout.closeSide()
+                  edit((d) => (d.reference!.expanded = mobileSplit || !d.reference!.expanded))
+                }}
               />
             )}
           </div>
@@ -1626,6 +1779,11 @@ export function Reader(props: Props) {
                     }}
                     onPointerMove={motion}
                     onPointerUp={end}
+                    onClick={() => {
+                      const point = portalTap.current
+                      portalTap.current = undefined
+                      if (point && canPortal && tool === 'portal' && active) connectPortal(point)
+                    }}
                     onPointerCancel={(e) => {
                       hideEraser()
                       pointers.current.delete(e.pointerId)
@@ -1740,6 +1898,9 @@ export function Reader(props: Props) {
                             />
                           ))}
                         {active && selection && <div className="selection" style={rect(selection)} />}
+                        {canPortal && !focus && tool === 'pan' && !!b.portals?.length && (
+                          <PortalPins links={b.portals} page={n} arrival={arrived} jump={travel} />
+                        )}
                         {active && tool === 'eraser' && (
                           <div
                             ref={eraserCursor}
@@ -1770,6 +1931,17 @@ export function Reader(props: Props) {
           </div>
         </div>
         {lens && canvas && tool === 'select' && <SelectionLens canvas={canvas} width={width} {...lens} />}
+        {canPortal && !focus && tool === 'pan' && arrived && (
+          <button
+            className="portalBack"
+            title={arrived.link.name}
+            aria-label={tr('{0}쪽으로 돌아가기', arrived.link[opposite(arrived.end)].page + 1)}
+            onClick={() => travel({ link: arrived.link, end: opposite(arrived.end) })}
+          >
+            <CornerUpLeft size={16} />
+            {tr('{0}쪽', arrived.link[opposite(arrived.end)].page + 1)}
+          </button>
+        )}
         {!canvas && !continuous && <div className="loading">{error || tr('도안을 여는 중…')}</div>}
         {selectedNote && canvas && (
           <StickyBar
@@ -1795,6 +1967,21 @@ export function Reader(props: Props) {
                 aria-pressed={tool === t || (t === 'stitch' && b.stitch)}
                 onClick={() => choose(t)}
               />,
+              t === 'bookmark' && canPortal && (
+                <Icon
+                  key="portal"
+                  label={tr('포탈')}
+                  icon={Orbit}
+                  aria-pressed={tool === 'portal'}
+                  onClick={() => {
+                    if (tool === 'portal') setTool('pan')
+                    else if (b.portals?.length) {
+                      setTool('pan')
+                      showPortal('list')
+                    } else startPortal()
+                  }}
+                />
+              ),
               t === 'stitch' && props.toggleSymbols && !props.practiceStep && (
                 <Icon
                   key="symbols"
@@ -1923,11 +2110,43 @@ export function Reader(props: Props) {
           !stickyMode &&
           tool !== 'reference' &&
           tool !== 'bookmark' &&
+          tool !== 'portal' &&
+          !mobileSplit &&
           (!partner || showWithPartner) &&
           b.reference?.expanded && (
-            <Reference key={[b.reference.page, ...b.reference.rect].join('/')} {...props} />
+            <Reference key={[b.reference.page, ...b.reference.rect].join('/')} {...props} paper={scroll} />
           )}
       </div>
+      {side !== undefined && (
+        <PdfSide
+          page={side}
+          count={b.pages}
+          locked={props.locked}
+          ratio={sideSheet.canvas && sideSheet.canvas.height / sideSheet.canvas.width}
+          go={layout.setSide}
+          choose={layout.chooseSide}
+          close={layout.closeSide}
+          pin={
+            editing
+              ? undefined
+              : (area) => {
+                  edit((d) => addReference(d, { page: side, rect: area, expanded: true }))
+                  setShowWithPartner(true)
+                  setTool('pan')
+                  layout.closeSide()
+                }
+          }
+        >
+          {sideSheet.canvas ? (
+            <>
+              <Surface image={sideSheet.canvas} sizeMarks={sideSheet.sizeMarks} book={b} page={side} />
+              <Marks items={b.ink[side] || []} ratio={sideSheet.canvas.height / sideSheet.canvas.width} />
+            </>
+          ) : (
+            sideSheet.error || tr('불러오는 중…')
+          )}
+        </PdfSide>
+      )}
       {partner && here && !hidePartner && (
         <Reference
           {...props}

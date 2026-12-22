@@ -32,6 +32,281 @@ async function mode(p: Page, label: string) {
   await button(p, label).click()
 }
 
+async function portal(p: Page, name: string, target: number, another = false) {
+  await button(p, '포탈').click()
+  if (another) await button(p, '포탈 추가').click()
+  await expect(p.locator('.page.portal')).toBeVisible()
+  const view = (await p.locator('.paperScroll').boundingBox())!
+  const source = p.locator('.page.portal')
+  const bounds = (await source.boundingBox())!
+  if (await p.evaluate(() => navigator.maxTouchPoints > 0))
+    await source.tap({ position: { x: bounds.width * 0.86, y: 137 } })
+  else
+    await source.click({ position: { x: view.x + view.width / 2 - bounds.x, y: view.y + 148 - bounds.y } })
+  await p.getByRole('spinbutton', { name: '쪽 번호' }).fill(String(target))
+  await button(p, '쪽 이동').click()
+  const crop = p.locator('.portalTarget')
+  await expect(crop).toBeInViewport()
+  const area = (await crop.boundingBox())!
+  await p.mouse.move(area.x + area.width * 0.25, area.y + area.height * 0.32)
+  await p.mouse.down()
+  await p.mouse.move(area.x + area.width * 0.75, area.y + area.height * 0.56, { steps: 6 })
+  await p.mouse.up()
+  await p.getByLabel('포탈 이름').fill(name)
+  await button(p, '저장').click()
+  await expect(button(p, name + ' · ' + target + '쪽으로 이동')).toBeInViewport()
+}
+
+test('portals restore both zoomed views and preserve the active row across a PDF round trip', async ({
+  page: p,
+}, info) => {
+  await open(p, 25)
+  await button(p, '구간 지정').click()
+  await selectArea(p, 1)
+  await button(p, '영역 고정').click()
+  await p.getByLabel('단수', { exact: true }).fill('12')
+  await button(p, '뜨기 시작').click()
+  await button(p, '1단 완료').click()
+  for (let i = 0; i < 6; i++) await button(p, '확대').click()
+  const view = p.locator('.paperScroll')
+  const pos = () => view.evaluate((el) => [el.scrollLeft, el.scrollTop])
+  await view.evaluate((el) => el.scrollTo(100, 203))
+  await portal(p, '라글란', 22)
+  await button(p, '라글란 · 22쪽으로 이동').click()
+  await expect(sheet(p, 22).locator('.image canvas')).toBeInViewport()
+  await expect(p.locator('.readerBar .zoom')).toHaveText('180%')
+  await button(p, '확대').click()
+  await view.evaluate((el) => el.scrollTo(85, 320))
+  await button(p, '1쪽으로 돌아가기').click()
+  await expect(sheet(p, 1).locator('.image canvas')).toBeInViewport()
+  await expect.poll(pos).toEqual([100, 203])
+  await expect(p.locator('.readerBar .zoom')).toHaveText('160%')
+  await expect(button(p, '2단 완료')).toBeVisible()
+  await button(p, '라글란 · 22쪽으로 이동').click()
+  await expect(sheet(p, 22).locator('.image canvas')).toBeInViewport()
+  await expect.poll(pos).toEqual([85, 320])
+  await expect(p.locator('.readerBar .zoom')).toHaveText('190%')
+  await button(p, '라글란 · 1쪽으로 이동').click()
+  await expect(sheet(p, 1).locator('.image canvas')).toBeInViewport()
+  await expect(p.locator('.saveStatus')).toHaveText('기기에 저장됨')
+  await p.reload()
+  await expect(p.locator('.portalPoint')).toHaveCount(1)
+  await button(p, '설정 및 백업').click()
+  await button(p, '백업 및 복원').click()
+  const pending = p.waitForEvent('download')
+  await button(p, '현재 도안 백업').click()
+  const file = info.outputPath('portal.knit.zip')
+  await (await pending).saveAs(file)
+  await p.getByLabel('백업 파일').setInputFiles(file)
+  await expect(p.locator('dialog')).toHaveCount(0)
+  await button(p, '포탈').click()
+  await button(p, '라글란 이름 변경').click()
+  await p.getByLabel('포탈 이름').fill('소매')
+  await button(p, '저장').click()
+  await button(p, '소매 삭제').click()
+  await button(p, '삭제').click()
+  await expect(p.locator('.portalPoint')).toHaveCount(0)
+})
+
+test.describe('phone portals', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 360, height: 740 } })
+  test('two portal origins can share one chart and return to the right place', async ({ page: p }) => {
+    await open(p, 25)
+    await portal(p, '몸판', 22)
+    await button(p, '다음 쪽').click()
+    await expect(sheet(p, 2).locator('.image canvas')).toBeInViewport()
+    await portal(p, '소매', 22, true)
+    for (const [page, name] of [
+      [2, '소매'],
+      [1, '몸판'],
+    ] as const) {
+      await button(p, name + ' · 22쪽으로 이동').tap()
+      await expect(sheet(p, 22).locator('.image canvas')).toBeInViewport()
+      await expect(button(p, page + '쪽으로 돌아가기')).toBeInViewport()
+      await expect(p.locator('.portalPoint[data-arrived] button')).toHaveAccessibleName(
+        name + ' · ' + page + '쪽으로 이동',
+      )
+      await button(p, page + '쪽으로 돌아가기').tap()
+      await expect(sheet(p, page).locator('.image canvas')).toBeInViewport()
+      if (page === 2) await button(p, '이전 쪽').click()
+    }
+  })
+})
+
+test('a portal returns to the original position in continuous scroll', async ({ page: p }) => {
+  await open(p, 25)
+  await mode(p, '연속 스크롤')
+  const view = p.locator('.paperScroll')
+  const top = () => view.evaluate((el) => el.scrollTop)
+  await view.evaluate((el) => el.scrollTo(0, 120))
+  await portal(p, '배색', 22)
+  const original = await top()
+  await button(p, '배색 · 22쪽으로 이동').click()
+  await expect(sheet(p, 22).locator('.image canvas')).toBeInViewport()
+  await button(p, '1쪽으로 돌아가기').click()
+  await expect(sheet(p, 1).locator('.image canvas')).toBeInViewport()
+  await expect.poll(top).toBe(original)
+  await expect(p.locator('.pdf-scroll')).toBeVisible()
+})
+
+test('split view keeps an independent chart page and can pin a crop without leaving the instructions', async ({
+  page: p,
+}) => {
+  await open(p, 25)
+  await mode(p, '다른 쪽 함께 보기')
+  await p.getByRole('spinbutton', { name: '쪽 번호' }).fill('22')
+  await button(p, '쪽 이동').click()
+  const side = p.locator('.pdfSide')
+  const chart = side.locator('.image canvas')
+  await expect(chart).toBeInViewport()
+  await expect(button(p, '함께 볼 쪽 선택')).toHaveText('22 / 25')
+  expect((await side.boundingBox())!.x).toBeGreaterThan((await sheet(p, 1).boundingBox())!.x)
+  await button(p, '참고 쪽 확대').click()
+  const view = side.locator('.refScroll')
+  const pan = () => view.evaluate((el) => [el.scrollLeft, el.scrollTop])
+  await view.evaluate((el) => el.scrollTo(47, 65))
+  await expect.poll(pan).toEqual([47, 65])
+  await button(p, '다음 쪽').click()
+  await expect(sheet(p, 2).locator('.image canvas')).toBeInViewport()
+  expect(await pan()).toEqual([47, 65])
+  await expect(side.locator('.sideFit')).toHaveText('125%')
+  await expect(button(p, '함께 볼 쪽 선택')).toHaveText('22 / 25')
+  await button(p, '다음 참고 쪽').click()
+  await expect(button(p, '함께 볼 쪽 선택')).toHaveText('23 / 25')
+  await expect(button(p, '쪽 선택')).toHaveText('2 / 25')
+  await expect(p.locator('.saveStatus')).toHaveText('기기에 저장됨')
+  await p.reload()
+  await expect(chart).toBeInViewport()
+  await expect(button(p, '함께 볼 쪽 선택')).toHaveText('23 / 25')
+  await expect(sheet(p, 2).locator('.image canvas')).toBeInViewport()
+  await button(p, '이전 참고 쪽').click()
+  await expect(chart).toBeInViewport()
+  await button(p, '영역 잘라 참고 고정').click()
+  const frame = (await chart.boundingBox())!
+  await p.mouse.move(frame.x + 25, frame.y + 60)
+  await p.mouse.down()
+  await p.mouse.move(frame.x + 240, frame.y + 275, { steps: 5 })
+  await expect(side.locator('.selection')).toBeVisible()
+  await p.mouse.up()
+  await expect(side).toHaveCount(0)
+  await expect(p.locator('.reference .image canvas')).toBeInViewport()
+  await expect(p.locator('.reference b')).toContainText('22쪽')
+  await expect(button(p, '쪽 선택')).toHaveText('2 / 25')
+  const crop = p.locator('.reference .refScroll')
+  expect(await crop.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1)
+  await button(p, '참고 확대').click()
+  expect(await crop.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(1)
+  await button(p, '다음 쪽').click()
+  await expect(sheet(p, 3).locator('.image canvas')).toBeInViewport()
+  await expect(p.locator('.reference b')).toContainText('22쪽')
+  await p.locator('.paperScroll').evaluate((el) => el.scrollTo(0, el.scrollHeight))
+  const paper = (await sheet(p, 3).boundingBox())!
+  expect(paper.y + paper.height).toBeLessThan((await p.locator('.reference').boundingBox())!.y)
+})
+
+test('a phone docks the pinned chart below the reader and can fold it without losing the crop', async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 390, height: 844 })
+  await open(p, 4)
+  await mode(p, '다른 쪽 함께 보기')
+  await button(p, '4쪽').click()
+  await button(p, '영역 잘라 참고 고정').click()
+  const chart = (await p.locator('.sidePaper').boundingBox())!
+  await p.mouse.move(chart.x + 20, chart.y + 12)
+  await p.mouse.down()
+  await p.mouse.move(chart.x + 155, chart.y + 147, { steps: 5 })
+  await p.mouse.up()
+  const ref = p.locator('.reference')
+  const view = p.locator('.paperScroll')
+  await expect(ref.locator('.image canvas')).toBeInViewport()
+  for (const [width, height] of [
+    [390, 844],
+    [360, 740],
+    [375, 667],
+    [320, 568],
+  ]) {
+    await p.setViewportSize({ width, height })
+    const paper = (await view.boundingBox())!
+    const tools = (await p.locator('.toolbox').boundingBox())!
+    const dock = (await ref.boundingBox())!
+    expect(paper.height).toBeGreaterThan(80)
+    expect(paper.y + paper.height).toBeLessThanOrEqual(tools.y + 1)
+    expect(tools.y + tools.height).toBeLessThanOrEqual(dock.y + 1)
+    expect(dock.height).toBeLessThan((await p.locator('.desk').boundingBox())!.height * 0.46)
+    expect(await ref.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+    const original = await view.evaluate((el) => {
+      el.scrollTop = el.scrollHeight
+      return el.scrollTop
+    })
+    await button(p, '참고 창 접기').click()
+    await expect(ref.locator('.refScroll')).toBeHidden()
+    expect((await view.boundingBox())!.height).toBeGreaterThan(paper.height + 40)
+    await button(p, '참고 창 펼치기').click()
+    await expect(ref.locator('.image canvas')).toBeInViewport()
+    await expect.poll(() => view.evaluate((el) => el.scrollTop)).toBe(original)
+    await expect(ref.locator('b')).toContainText('4쪽')
+  }
+  await button(p, '참고 창 접기').click()
+  await view.evaluate((el) => (el.scrollTop = 25))
+  await button(p, '참고 창 펼치기').click()
+  await expect.poll(() => view.evaluate((el) => el.scrollTop)).toBe(25)
+  await mode(p, '다른 쪽 함께 보기')
+  await button(p, '3쪽').click()
+  await expect(ref).toHaveCount(0)
+  await button(p, '함께 보기 닫기').click()
+  await expect(ref.locator('.image canvas')).toBeInViewport()
+})
+
+test('phone split view stacks the panes and can show two parts of the same page', async ({ page: p }) => {
+  await p.setViewportSize({ width: 390, height: 844 })
+  await open(p, 4)
+  await mode(p, '다른 쪽 함께 보기')
+  await p.keyboard.press('Escape')
+  await expect(p.locator('.pdfSide')).toHaveCount(0)
+  await mode(p, '다른 쪽 함께 보기')
+  await button(p, '1쪽').click()
+  await expect(sheet(p, 1).locator('.image canvas')).toBeInViewport()
+  await expect(p.locator('.pdfSide .image canvas')).toBeInViewport()
+  await expect(button(p, '이전 참고 쪽')).toBeDisabled()
+  await button(p, '함께 볼 쪽 선택').click()
+  await button(p, '4쪽').click()
+  await expect(button(p, '다음 참고 쪽')).toBeDisabled()
+  await expect(p.locator('.pdfSide .image canvas')).toBeInViewport()
+  const screen = await p.context().newCDPSession(p)
+  const y = (await p.locator('.sidePaper').boundingBox())!.y + 80
+  await screen.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [
+      { x: 135, y },
+      { x: 235, y },
+    ],
+  })
+  await screen.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
+    touchPoints: [
+      { x: 85, y },
+      { x: 285, y },
+    ],
+  })
+  await screen.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await expect(p.locator('.sideFit')).toHaveText('200%')
+  await expect(p.locator('.readerBar .zoom')).toHaveText('100%')
+  for (const width of [390, 320]) {
+    await p.setViewportSize({ width, height: 844 })
+    const top = (await p.locator('.paperScroll').boundingBox())!
+    const bottom = (await p.locator('.pdfSide').boundingBox())!
+    expect(bottom.y).toBeGreaterThanOrEqual(top.y + top.height - 1)
+    expect(
+      await p.locator('.sideBar').evaluate((el) => el.scrollWidth - el.clientWidth),
+    ).toBeLessThanOrEqual(1)
+    await expect(button(p, '함께 보기 닫기')).toBeInViewport()
+  }
+  await button(p, '함께 보기 닫기').click()
+  await expect(p.locator('.pdfSide')).toHaveCount(0)
+  await expect(button(p, '쪽 선택')).toHaveText('1 / 4')
+})
+
 async function selectArea(p: Page, n: number) {
   const page = sheet(p, n).locator('.page.select')
   await expect(page.locator('.image canvas')).toBeInViewport()
@@ -42,6 +317,26 @@ async function selectArea(p: Page, n: number) {
   await p.mouse.up()
   await expect(button(p, '편집 구간으로 이동')).toBeVisible()
 }
+
+test('the chart stays beside the active section during editing and row progress', async ({ page: p }) => {
+  await open(p, 5)
+  await mode(p, '다른 쪽 함께 보기')
+  await button(p, '5쪽').click()
+  await button(p, '구간 지정').click()
+  await selectArea(p, 1)
+  await expect(p.locator('.pdfSide .image canvas')).toBeInViewport()
+  await button(p, '영역 고정').click()
+  await p.getByLabel('단수', { exact: true }).fill('4')
+  await button(p, '뜨기 시작').click()
+  await button(p, '1단 완료').click()
+  await expect(button(p, '함께 볼 쪽 선택')).toHaveText('5 / 5')
+  await expect(sheet(p, 1).getByTestId('active-row')).toBeInViewport()
+  await button(p, '집중 모드').click()
+  await expect(p.locator('.pdfSide')).toHaveCount(0)
+  await button(p, '원문 보기').click()
+  await expect(button(p, '함께 볼 쪽 선택')).toHaveText('5 / 5')
+  await expect(p.locator('.pdfSide .image canvas')).toBeInViewport()
+})
 
 test('a spread keeps both pages and draws the section only on the selected sheet', async ({ page: p }) => {
   await open(p, 4)
@@ -227,9 +522,13 @@ test('continuous scroll updates the page, lazily releases canvases and restores 
   await expect(sheet(p, 2).locator('.image canvas')).toBeVisible()
   await expect(sheet(p, 32).locator('canvas')).toHaveCount(0)
   const frame = (await view.boundingBox())!
-  await p.mouse.move(frame.x + 180, frame.y + frame.height - 85)
+  // Move the top of page two into the upper quarter of the reader even
+  // when the progress controls reduce the available height on phones.
+  const start = frame.y + frame.height - 85
+  const distance = (await sheet(p, 2).boundingBox())!.y - frame.y - frame.height / 4
+  await p.mouse.move(frame.x + 180, start)
   await p.mouse.down()
-  await p.mouse.move(frame.x + 180, frame.y + 10, { steps: 12 })
+  await p.mouse.move(frame.x + 180, start - distance, { steps: 12 })
   // Hold the finger in place beyond the debounce delay before release.
   await p.waitForTimeout(250)
   await p.mouse.up()

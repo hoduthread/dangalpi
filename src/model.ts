@@ -19,6 +19,8 @@ export type Point = [number, number]
 export type SavedPlace = { page: number; rect: Box; name?: string }
 export type Bookmark = SavedPlace & { x: number; chartU?: number }
 export type ReferenceArea = SavedPlace & { expanded: boolean }
+export type PortalEnd = { page: number; rect: Box }
+export type Portal = { id: string; name: string; color: number; from: PortalEnd; to: PortalEnd }
 export type Task = {
   label: string
   start: number
@@ -135,6 +137,7 @@ export type Book = {
   otherPins?: Bookmark[]
   reference?: ReferenceArea
   otherReferences?: ReferenceArea[]
+  portals?: Portal[]
   note: string
   updated: number
   pieces: Piece[]

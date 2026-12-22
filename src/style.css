@@ -763,9 +763,22 @@ dialog.wide:has(.pageGrid) {
   width: min(370px, 75%);
   font-size: 14px;
 }
+.desk,
+.linkedRef {
+  --referenceHeight: 26vh;
+}
+/* Leave room to scroll even the last instruction above a pinned chart. */
+@media (min-width: 661px) {
+  .desk:has(> .reference) > .paperScroll > .centering:not(.focused) {
+    padding-bottom: calc(var(--referenceHeight) + 132px);
+  }
+}
+.reference .foldReference {
+  display: none;
+}
 .refScroll {
   overflow: auto;
-  max-height: 26vh;
+  max-height: var(--referenceHeight);
   scrollbar-width: thin;
 }
 .progressPane {
@@ -2139,10 +2152,64 @@ footer .primary {
     max-width: 96%;
     font-size: 13px;
   }
+  /* Measure the actual reading area after the counter and header have taken
+     their space. Keep the chart and tools outside the scrolling instructions. */
+  .desk:has(> .reference) {
+    display: flex;
+    flex-direction: column;
+    container-type: size;
+  }
+  .desk:has(> .reference) > .paperScroll {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+  }
+  .desk:has(> .reference) > .paperScroll > .centering {
+    padding-bottom: 12px;
+  }
+  .desk:has(> .reference) > :is(.toolbox, .windows) {
+    position: static;
+    transform: none;
+    align-self: center;
+    flex: none;
+    margin-block: 2px;
+    padding-block: 1px;
+  }
   .reference {
-    bottom: 66px;
-    right: 9px;
-    width: calc(100% - 18px);
+    --referenceHeight: max(48px, min(26vh, 44cqh - 42px));
+    --referenceMin: 24%;
+    position: static;
+    flex: none;
+    width: 100%;
+    padding: 0 6px 5px;
+    gap: 0;
+    border: none;
+    border-radius: 0;
+    border-top: 1px solid var(--edge);
+    box-shadow: none;
+  }
+  .reference > .spread {
+    gap: 2px;
+    background: var(--mint);
+    color: var(--green);
+    margin-inline: -6px;
+    padding-inline: 10px 4px;
+  }
+  .reference .row {
+    gap: 2px;
+  }
+  .reference .foldReference {
+    display: flex;
+  }
+  .reference[data-folded] {
+    padding-bottom: 0;
+  }
+  .reference[data-folded] .refScroll {
+    height: 0;
+    overflow: hidden;
+  }
+  .reference[data-folded] .row button:not(.foldReference, :last-child) {
+    display: none;
   }
   .meter {
     grid-template-columns: minmax(0, 1fr) minmax(152px, 46%);

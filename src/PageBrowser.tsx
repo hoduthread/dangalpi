@@ -1,4 +1,4 @@
-import { ArrowRight, Bookmark, PanelsTopLeft, StickyNote } from 'lucide-react'
+import { ArrowRight, Bookmark, Orbit, PanelsTopLeft, StickyNote } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { tr } from './i18n'
 import type { Book } from './model'
@@ -10,17 +10,23 @@ export function PageBrowser({
   book,
   close,
   go,
+  referencePage,
+  portal = false,
 }: {
   book: Book
   close: () => void
   go: (page: number) => void
+  referencePage?: number
+  portal?: boolean
 }) {
+  const selected = referencePage ?? book.page
   const grid = useRef<HTMLDivElement>(null)
   useEffect(() => observePagePreviews(book, grid.current!), [book.id, book.kind, book.pages])
 
   function select(page: number) {
     if (!Number.isInteger(page) || page < 0 || page >= book.pages) return
-    if (page !== book.page) go(page)
+    if (portal) return go(page)
+    if (referencePage !== undefined || page !== book.page) go(page)
     close()
   }
 
@@ -29,7 +35,12 @@ export function PageBrowser({
     titles: [] as string[],
     pins: [] as string[],
     refs: [] as string[],
+    portals: [] as string[],
   }))
+  for (const link of book.portals ?? []) {
+    pages[link.from.page]?.portals.push(link.name)
+    if (link.to.page !== link.from.page) pages[link.to.page]?.portals.push(link.name)
+  }
   for (const pin of places(book, 'pin')) pages[pin.page]?.pins.push(pin.name || tr('책갈피'))
   for (const ref of places(book, 'reference')) pages[ref.page]?.refs.push(ref.name || tr('참고 자료'))
   if (!book.hideStickies) {
@@ -40,7 +51,13 @@ export function PageBrowser({
   return (
     <Modal
       wide
-      title={tr('페이지 미리보기')}
+      title={tr(
+        portal
+          ? '포탈로 연결할 쪽 선택'
+          : referencePage === undefined
+            ? '페이지 미리보기'
+            : '함께 볼 쪽 선택',
+      )}
       close={close}
       actions={
         book.pages > 1 && (
@@ -60,7 +77,7 @@ export function PageBrowser({
               inputMode="numeric"
               min={1}
               max={book.pages}
-              defaultValue={book.page + 1}
+              defaultValue={selected + 1}
               aria-label={tr('쪽 번호')}
               onFocus={(e) => e.target.select()}
             />
@@ -73,12 +90,13 @@ export function PageBrowser({
       }
     >
       <div className="pageGrid" ref={grid}>
-        {pages.map(({ notes, titles, pins, refs }, page) => {
-          const current = page === book.page
+        {pages.map(({ notes, titles, pins, refs, portals }, page) => {
+          const current = page === selected
           const description = [
             titles.join(' · '),
             ...pins,
             ...refs,
+            ...portals,
             notes > 0 && tr('붙임 메모 {0}개', notes),
           ]
             .filter(Boolean)
@@ -96,6 +114,11 @@ export function PageBrowser({
               <span className="pageThumb" data-page={page} aria-hidden="true" />
               <span className="pageCaption">
                 {tr('{0}쪽', page + 1)}
+                {portals.length > 0 && (
+                  <span className="pageBookmark" title={portals.join(' · ')}>
+                    <Orbit size={16} />
+                  </span>
+                )}
                 {pins.length > 0 && (
                   <span className="pageBookmark" title={pins.join(' · ')}>
                     <Bookmark size={16} fill="currentColor" />

@@ -14,6 +14,22 @@ const book = () => makeBook('sample', 'A', 'demo', 'demo.pdf', 3)
 const pin = (page) => ({ page, x: 0.5, rect: [0, 0.2, 1, 0.01] })
 const ref = (page) => ({ page, rect: [0, 0.1, 0.8, 0.2], expanded: true })
 
+test('portal backups require unique ids and two valid locations, even on a shared page', () => {
+  const b = book()
+  const link = { id: 'a', name: '몸판', color: 0, from: pin(0), to: ref(2) }
+  const valid = (...portals) => validPlaces({ ...b, portals })
+  assert.ok(valid(link, { ...link, id: 'b', from: pin(2) }))
+  assert.equal(valid(link, link), false)
+  for (const change of [
+    { name: ' ' },
+    { color: 5 },
+    { from: null },
+    { to: ref(3) },
+    { to: { page: 1, rect: [0, 0, 2, 1] } },
+  ])
+    assert.equal(valid({ ...link, ...change }), false)
+})
+
 test('old single bookmarks can be moved, saved, selected and removed without losing other positions', () => {
   const b = book()
   b.pin = pin(0)

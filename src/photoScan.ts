@@ -70,6 +70,7 @@ export function needsCopy(b: Book, s: Scan) {
       b.otherPins?.some(here) ||
       here(b.reference) ||
       b.otherReferences?.some(here) ||
+      b.portals?.some((link) => here(link.from) || here(link.to)) ||
       b.regions.some((r) => here(r) || here(r.links?.partner))
     )
   )

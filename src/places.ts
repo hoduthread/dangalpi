@@ -79,6 +79,36 @@ export function deletePlace(book: Book, kind: PlaceKind, index: number) {
 }
 
 export function validPlaces(book: Book) {
+  if (book.portals !== undefined) {
+    if (!Array.isArray(book.portals)) return false
+    const ids = new Set<string>()
+    for (const link of book.portals) {
+      if (
+        !link ||
+        typeof link.id !== 'string' ||
+        !link.id ||
+        ids.has(link.id) ||
+        typeof link.name !== 'string' ||
+        !link.name.trim() ||
+        link.name.length > nameLimit ||
+        !Number.isInteger(link.color) ||
+        link.color < 0 ||
+        link.color > 4
+      )
+        return false
+      ids.add(link.id)
+      for (const end of [link.from, link.to]) {
+        if (
+          !end ||
+          !Number.isInteger(end.page) ||
+          end.page < 0 ||
+          end.page >= book.pages ||
+          !validBox(end.rect)
+        )
+          return false
+      }
+    }
+  }
   for (const kind of ['pin', 'reference'] as const) {
     const others = kind === 'pin' ? book.otherPins : book.otherReferences
     if (others !== undefined && (!Array.isArray(others) || (others.length && !book[kind]))) return false

@@ -1,5 +1,5 @@
 import { tr, language } from './i18n.ts'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type RefObject } from 'react'
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist'
 import { pdfSizes, type SizeList } from './pdfSizes'
 import { hasSizeList } from './patternSize'
@@ -275,7 +275,12 @@ export function useReaderSource(b: Book, canvas?: HTMLCanvasElement) {
     }
   }, [key, canvas])
 }
-export function useCanvas(b: Book, page: number, usage: 'crop' | 'surface' = 'surface') {
+export function useCanvas(
+  b: Book,
+  page: number,
+  usage: 'crop' | 'surface' = 'surface',
+  shared?: RefObject<{ doc: Promise<PDFDocumentProxy> } | null>,
+) {
   useEffect(
     () => () => {
       if (activePhotos?.id === b.id) activePhotos = undefined
@@ -302,7 +307,11 @@ export function useCanvas(b: Book, page: number, usage: 'crop' | 'surface' = 'su
     }
     const controller = new AbortController()
     const { signal } = controller
-    renderPage(b, page, signal)
+    const source = shared?.current
+    const job = source
+      ? source.doc.then((doc) => (!signal.aborted ? renderPage(b, page, signal, false, doc) : undefined))
+      : renderPage(b, page, signal)
+    job
       .then((result) => {
         if (result && !signal.aborted) set({ ...result, key, sizeKey })
       })
@@ -310,7 +319,7 @@ export function useCanvas(b: Book, page: number, usage: 'crop' | 'surface' = 'su
         if (!signal.aborted) set({ key, error: tr('이 쪽을 표시할 수 없어요. 원본 파일을 확인하세요.') })
       })
     return () => controller.abort()
-  }, [key, sizeKey, usage])
+  }, [key, sizeKey, usage, shared])
   if (state.key !== key) return { key }
   return state.sizeKey === sizeKey ? state : { ...state, sizeMarks: undefined }
 }
