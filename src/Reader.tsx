@@ -501,6 +501,7 @@ export function Reader(props: Props) {
   const [preview, setPreview] = useState<Stroke[]>(),
     [selection, setSelection] = useState<Box>()
   const [space, setSpace] = useState({ w: 880, h: 700 })
+  const [firstCorner, setFirstCorner] = useState<{ point: Point; nearTop: boolean }>()
   const [lens, setLens] = useState<{ point: Point; at: Point; origin: Point }>()
   const page = useRef<HTMLDivElement>(null)
   const pointers = useRef(new Map<number, Point>()),
@@ -1092,8 +1093,9 @@ export function Reader(props: Props) {
   }
   useEffect(() => {
     clearDrag()
+    setFirstCorner(undefined)
     pointers.current.clear()
-  }, [b.page, tool, props.locked])
+  }, [b.id, b.page, tool, props.locked])
   function commit(items: Stroke[]) {
     hist.undo.push(inks)
     if (hist.undo.length > 60) hist.undo.shift()
@@ -1166,6 +1168,15 @@ export function Reader(props: Props) {
   function hideEraser() {
     if (eraserCursor.current) eraserCursor.current.hidden = true
   }
+  function aim(e: PointerEvent, point: Point, origin: Point) {
+    // Capture can move outside the paper. Project the clamped page points back to the screen.
+    const sheet = e.currentTarget.getBoundingClientRect()
+    const screenPoint = (p: Point): Point => {
+      const [x, y] = turnPoint(p, turn)
+      return [sheet.x + x * sheet.width, sheet.y + y * sheet.height]
+    }
+    setLens({ point, at: screenPoint(point), origin: screenPoint(origin) })
+  }
   function start(e: PointerEvent) {
     portalTap.current = undefined
     if (props.locked || !canvas || !page.current) return
@@ -1186,7 +1197,8 @@ export function Reader(props: Props) {
     const p = pagePoint(e),
       view = scroll.current!
     let action: Action = e.button > 0 ? 'pan' : tool
-    if (action === 'select' || action === 'rotateSelection') setLens({ point: p, at, origin: at })
+    if (action === 'select') aim(e, p, firstCorner?.point ?? p)
+    if (action === 'rotateSelection') aim(e, p, p)
     const vertical = !!((here?.chartTurn ?? 0) % 2)
     const axis = vertical ? 1 : 0
     if (
@@ -1323,21 +1335,10 @@ export function Reader(props: Props) {
     }
     if (d.action === 'pan')
       scroll.current!.scrollTo(d.scroll[0] + d.at[0] - e.clientX, d.scroll[1] + d.at[1] - e.clientY)
-    else if (['select', 'reference', 'rotateSelection'].includes(d.action)) {
+    else if (d.action === 'select') aim(e, p, firstCorner?.point ?? p)
+    else if (d.action === 'reference' || d.action === 'rotateSelection') {
       setSelection(box(d.start, p))
-      if (d.action === 'select' || d.action === 'rotateSelection') {
-        // Pointer capture continues beyond the sheet. Follow the actual selection corners.
-        const sheet = e.currentTarget.getBoundingClientRect()
-        const screenPoint = ([x, y]: Point): Point => [
-          sheet.x + x * sheet.width,
-          sheet.y + y * sheet.height,
-        ]
-        setLens({
-          point: p,
-          at: screenPoint(turnPoint(p, turn)),
-          origin: screenPoint(turnPoint(d.start, turn)),
-        })
-      }
+      if (d.action === 'rotateSelection') aim(e, p, d.start)
     } else if (['pen', 'highlight', 'eraser'].includes(d.action)) paint(d, p)
   }
   function end(e: PointerEvent) {
@@ -1350,10 +1351,21 @@ export function Reader(props: Props) {
       tap = !d.moved && Math.hypot(e.clientX - d.at[0], e.clientY - d.at[1]) < 5
     if (d.markerRow) paint(d, p)
     clearDrag()
-    const area = box(d.start, p)
     if (d.action === 'select' || d.action === 'reference' || d.action === 'rotateSelection') {
+      // A section uses two releases. Moving a pressed pointer only refines the current point.
+      const origin = d.action === 'select' ? firstCorner?.point : d.start
+      if (!origin) {
+        const nearTop = e.clientY - scroll.current!.getBoundingClientRect().top < 86
+        setFirstCorner({ point: p, nearTop })
+        return
+      }
+      const area = box(origin, p)
       if (area[2] * width < 8 || area[3] * height < 6) {
-        notice(tr('원하는 범위를 사각형으로 드래그하세요.'))
+        notice(
+          d.action === 'select'
+            ? tr('첫 점에서 대각선으로 더 멀리 찍어 주세요.')
+            : tr('원하는 범위를 사각형으로 드래그하세요.'),
+        )
         return
       }
       if (d.action === 'reference' || d.action === 'rotateSelection') {
@@ -1372,6 +1384,7 @@ export function Reader(props: Props) {
         setTool('pan')
         return
       }
+      setFirstCorner(undefined)
       if (!editing && (continuous || spread || side !== undefined)) beforeAdd.current = position()
       const bands = detect(canvas, area)
       const draft = editing
@@ -1506,7 +1519,7 @@ export function Reader(props: Props) {
         ? tr('옮길 줄을 누르세요')
         : tr('책갈피를 놓을 줄을 누르세요'),
     stitch: tr('멈춘 코를 누르세요'),
-    select: tr('읽을 구간을 드래그하세요'),
+    select: firstCorner ? tr('대각선 반대쪽을 찍으세요') : tr('읽을 구간의 첫 모서리를 찍으세요'),
     rotateSelection: tr('돌려 볼 영역을 드래그하세요'),
     reference: tr('참고할 영역을 드래그하세요'),
   }
@@ -2065,6 +2078,12 @@ export function Reader(props: Props) {
                     }}
                     onPointerMove={motion}
                     onPointerUp={end}
+                    onLostPointerCapture={(e) => {
+                      if (drag.current?.id === e.pointerId && drag.current.action === 'select') {
+                        pointers.current.delete(e.pointerId)
+                        clearDrag()
+                      }
+                    }}
                     onClick={() => {
                       const point = portalTap.current
                       portalTap.current = undefined
@@ -2186,6 +2205,22 @@ export function Reader(props: Props) {
                             />
                           ))}
                         {active && selection && <div className="selection" style={rect(selection)} />}
+                        {active && tool === 'select' && firstCorner && (
+                          <div
+                            className="sectionPoint"
+                            aria-hidden="true"
+                            style={{
+                              left: firstCorner.point[0] * 100 + '%',
+                              top: firstCorner.point[1] * 100 + '%',
+                            }}
+                          />
+                        )}
+                        {active && tool === 'select' && lens && (
+                          <div className="sectionGuide" aria-hidden="true">
+                            <i style={{ left: lens.point[0] * 100 + '%' }} />
+                            <i style={{ top: lens.point[1] * 100 + '%' }} />
+                          </div>
+                        )}
                         {canPortal && !focus && tool === 'pan' && !!b.portals?.length && (
                           <PortalPins links={b.portals} page={n} arrival={arrived} jump={travel} />
                         )}
@@ -2219,7 +2254,13 @@ export function Reader(props: Props) {
           </div>
         </div>
         {lens && canvas && (tool === 'select' || tool === 'rotateSelection') && (
-          <SelectionLens turn={turn} canvas={canvas} width={width} {...lens} />
+          <SelectionLens
+            turn={turn}
+            canvas={canvas}
+            width={width}
+            crosshair={tool === 'select'}
+            {...lens}
+          />
         )}
         {canPortal && !focus && tool === 'pan' && arrived && (
           <button
@@ -2328,9 +2369,13 @@ export function Reader(props: Props) {
         {hints[tool] && !(selecting && lens) && (
           <div
             data-selecting={selecting || undefined}
+            data-section={tool === 'select' ? (firstCorner?.nearTop ? 'lower' : 'top') : undefined}
             className={stickyMode ? 'floatHint row noteHint' : 'floatHint row'}
           >
-            {hints[tool]}
+            {tool === 'select' ? <span aria-live="polite">{hints[tool]}</span> : hints[tool]}
+            {tool === 'select' && firstCorner && (
+              <Icon label={tr('첫 점 다시 찍기')} icon={Undo2} onClick={() => setFirstCorner(undefined)} />
+            )}
             {tool === 'bookmark' && b.pin && !addingPin && (
               <button
                 className="addBookmark"

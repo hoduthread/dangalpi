@@ -101,10 +101,8 @@ test('selecting a length goal starts a new unsaved length section', async ({ pag
   await button(p, '길이에 맞춰 뜨기').click()
   await p.locator('.featureActions').getByText('바로 사용하기').first().click()
   const box = (await p.locator('.page.select').boundingBox())!
-  await p.mouse.move(box.x + box.width * 0.22, box.y + 90)
-  await p.mouse.down()
-  await p.mouse.move(box.x + box.width / 2, box.y + 170, { steps: 6 })
-  await p.mouse.up()
+  await p.mouse.click(box.x + box.width * 0.22, box.y + 90)
+  await p.mouse.click(box.x + box.width / 2, box.y + 170)
   await expect(button(p, '길이 도달')).toHaveAttribute('aria-pressed', 'true')
   await expect(p.locator('.featureTarget')).toBeInViewport()
 })

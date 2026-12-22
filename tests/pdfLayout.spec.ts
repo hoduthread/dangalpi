@@ -312,10 +312,8 @@ async function selectArea(p: Page, n: number) {
   const page = sheet(p, n).locator('.page.select')
   await expect(page.locator('.image canvas')).toBeInViewport()
   const box = (await page.boundingBox())!
-  await p.mouse.move(box.x + box.width * 0.28, box.y + 150)
-  await p.mouse.down()
-  await p.mouse.move(box.x + box.width * 0.7, box.y + 215, { steps: 5 })
-  await p.mouse.up()
+  await p.mouse.click(box.x + box.width * 0.28, box.y + 150)
+  await p.mouse.click(box.x + box.width * 0.7, box.y + 215)
   await expect(button(p, '편집 구간으로 이동')).toBeVisible()
 }
 
@@ -408,10 +406,8 @@ for (const layout of ['한 쪽씩 보기', '연속 스크롤', '두 쪽 펼쳐�
     }
     await button(p, '구간 지정').click()
     const page = (await sheet(p, 1).locator('.page.select').boundingBox())!
-    await p.mouse.move(page.x + 180, page.y + 330)
-    await p.mouse.down()
-    await p.mouse.move(page.x + 460, page.y + 400, { steps: 5 })
-    await p.mouse.up()
+    await p.mouse.click(page.x + 180, page.y + 330)
+    await p.mouse.click(page.x + 460, page.y + 400)
     const manual = layout === '연속 스크롤'
     if (manual) await button(p, '길이 도달').click()
     else {

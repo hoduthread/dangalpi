@@ -199,7 +199,7 @@ export function Sections({ b, open, select, go }: Props) {
           </div>
         )
       })}
-      {!b.regions.length && <p>{tr('도안을 드래그해 첫 구간을 지정하세요.')}</p>}
+      {!b.regions.length && <p>{tr('도안에서 대각선 두 모서리를 찍어 첫 구간을 지정하세요.')}</p>}
     </SectionList>
   )
 }

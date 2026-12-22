@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { PDFDocument } from 'pdf-lib'
-import { allowRapidRows, openWorkspace } from './openWorkspace'
+import { allowRapidRows, openWorkspace, selectSection } from './openWorkspace'
 
 test('per-piece changes and within-row counts survive reload and undo', async ({ page: p }, info) => {
   await openWorkspace(p, '/')
@@ -120,7 +120,7 @@ test('multiple cropped PDF strips follow separate cycles in one section', async 
   await crop()
   await click('참고 창 닫기')
   await click('구간 지정')
-  await crop()
+  await selectSection(p, 0.2, 0.25, 0.7, 0.8)
   await click('차트 ↑')
   await p.getByLabel('단수', { exact: true }).fill('10')
   await p.locator('.motifToggle').click()

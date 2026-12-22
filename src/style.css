@@ -2826,3 +2826,10 @@ html:is(:lang(en), :lang(es)) .shapingLine span {
 .floatHint[data-selecting] button {
   pointer-events: auto;
 }
+.floatHint[data-section] {
+  width: max-content;
+  word-break: keep-all;
+}
+.floatHint[data-section='lower'] {
+  top: 96px;
+}

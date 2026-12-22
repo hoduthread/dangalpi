@@ -2,30 +2,44 @@ import { test, expect } from '@playwright/test'
 import { openWorkspace } from './openWorkspace'
 import { PDFDocument, rgb } from 'pdf-lib'
 
-test('the selection lens leaves all four corners clear when dragging in either direction', async ({
-  page: p,
-}) => {
+test('two releases choose corners, with crosshairs and a lens on both presses', async ({ page: p }) => {
   await openWorkspace(p, '/')
   await p.getByRole('button', { name: '구간 추가', exact: true }).click()
   const paper = p.locator('.page.select')
-  const box = (await paper.boundingBox())!
-  const x = Math.round(box.x + box.width * 0.5)
+  const sheet = (await paper.boundingBox())!
+  const x = Math.round(sheet.x + sheet.width * 0.5)
   const y = Math.round((await p.locator('.paperScroll').boundingBox())!.y + 240)
-  await p.mouse.move(x, y)
-  await p.mouse.down()
   const lens = p.locator('.selectionLens')
-  await expect(lens.locator('circle')).toBeVisible()
+  const guides = paper.locator('.sectionGuide i')
+  const point = paper.locator('.sectionPoint')
+  const editor = p.locator('.editingBand')
+  await p.mouse.move(x - 100, y - 100)
+  await p.mouse.down()
+  await p.mouse.move(x, y, { steps: 4 })
+  await expect(lens.locator('path').last()).toHaveAttribute('d', 'M-50 0H50 M0 -50V50')
+  await expect(guides).toHaveCount(2)
+  await expect(point).toHaveCount(0)
+  await p.mouse.up()
+  await expect(lens).toHaveCount(0)
+  await expect(guides).toHaveCount(0)
+  await expect(editor).toHaveCount(0)
+  const mark = (await point.boundingBox())!
+  expect(mark.x + mark.width / 2).toBeCloseTo(x, 0)
+  expect(mark.y + mark.height / 2).toBeCloseTo(y, 0)
+  await p.mouse.move(x + 42, y + 20)
+  await p.mouse.down()
   for (const [dx, dy] of [
     [200, 104],
     [-200, 104],
-    [-180, -104],
     [180, -104],
+    [-180, -104],
   ]) {
     await p.mouse.move(x + dx, y + dy, { steps: 4 })
-    await expect(lens.locator('polyline').last()).toHaveAttribute(
-      'points',
-      `${-Math.sign(dx) * 50},0 0,0 0,${-Math.sign(dy) * 50}`,
-    )
+    await expect(lens.locator('path').last()).toHaveAttribute('d', 'M-50 0H50 M0 -50V50')
+    const vertical = (await guides.first().boundingBox())!
+    const horizontal = (await guides.last().boundingBox())!
+    expect(vertical.x + vertical.width / 2).toBeCloseTo(x + dx, 0)
+    expect(horizontal.y + horizontal.height / 2).toBeCloseTo(y + dy, 0)
     const rect = (await lens.boundingBox())!
     for (const cx of [x, x + dx]) {
       for (const cy of [y, y + dy]) {
@@ -34,9 +48,88 @@ test('the selection lens leaves all four corners clear when dragging in either d
       }
     }
   }
+  await expect(paper.locator('.selection')).toHaveCount(0)
+  await expect(editor).toHaveCount(0)
   await p.mouse.up()
   await expect(lens).toHaveCount(0)
-  await expect(p.locator('.editingBand')).toBeInViewport()
+  await expect(p.locator('.sectionPoint, .sectionGuide')).toHaveCount(0)
+  await expect(editor).toBeInViewport()
+  const bounds = await editor.evaluate((el) =>
+    [el.style.left, el.style.top, el.style.width, el.style.height].map(parseFloat),
+  )
+  const expected = [
+    (x - 180 - sheet.x) / sheet.width,
+    (y - 104 - sheet.y) / sheet.height,
+    180 / sheet.width,
+    104 / sheet.height,
+  ]
+  expected.forEach((v, i) => expect(bounds[i]).toBeCloseTo(v * 100, 2))
+})
+
+test('a first corner can be retried or discarded without creating a section', async ({ page: p }) => {
+  await openWorkspace(p, '/')
+  const add = p.getByRole('button', { name: '구간 추가', exact: true })
+  await add.click()
+  const point = p.locator('.sectionPoint')
+  const sheet = (await p.locator('.page.select').boundingBox())!
+  const x = sheet.x + sheet.width * 0.5
+  const y = (await p.locator('.paperScroll').boundingBox())!.y + 240
+  await p.mouse.click(x, y)
+  await p.mouse.click(x, y + 80)
+  await expect(point).toBeVisible()
+  await expect(p.locator('.editingBand')).toHaveCount(0)
+  await p.getByRole('button', { name: '첫 점 다시 찍기' }).click()
+  await expect(point).toHaveCount(0)
+  await p.mouse.click(x, y)
+  await p.keyboard.press('Escape')
+  await expect(point).toHaveCount(0)
+  await add.click()
+  await p.mouse.click(x + 80, y + 60)
+  await expect(point).toBeVisible()
+  await expect(p.locator('.editingBand')).toHaveCount(0)
+})
+
+test.describe('touch section points', () => {
+  test.use({ hasTouch: true, viewport: { width: 375, height: 812 } })
+  test('cancel and pinch do not commit a point', async ({ page: p }) => {
+    await openWorkspace(p, '/')
+    await p.getByLabel('도안 사진').setInputFiles('public/icon-512.png')
+    await p.locator('.page .image canvas[width="512"]').waitFor()
+    await p.getByRole('button', { name: '구간 지정', exact: true }).tap()
+    const sheet = (await p.locator('.page.select').boundingBox())!
+    const start = {
+      x: Math.round(sheet.x + sheet.width * 0.23),
+      y: Math.round(sheet.y + sheet.height * 0.35),
+    }
+    const end = { x: start.x + 145, y: start.y + 76 }
+    const cdp = await p.context().newCDPSession(p)
+    const touch = (
+      type: 'touchStart' | 'touchMove' | 'touchCancel' | 'touchEnd',
+      ...touchPoints: (typeof start)[]
+    ) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+    const lens = p.locator('.selectionLens')
+    const dot = p.locator('.sectionPoint')
+    await touch('touchStart', start)
+    await expect(lens).toBeVisible()
+    await touch('touchCancel')
+    await expect(lens).toHaveCount(0)
+    await expect(dot).toHaveCount(0)
+    await p.touchscreen.tap(start.x, start.y)
+    await expect(dot).toBeVisible()
+    await touch('touchStart', end)
+    await touch('touchStart', end, start)
+    await touch('touchEnd')
+    await expect(dot).toBeVisible()
+    await expect(lens).toHaveCount(0)
+    await touch('touchStart', start)
+    await touch('touchMove', end)
+    await expect(lens).toBeVisible()
+    await expect(p.locator('.editingBand')).toHaveCount(0)
+    await touch('touchEnd')
+    await expect(p.locator('.editingBand')).toBeVisible()
+    await expect(dot).toHaveCount(0)
+    await cdp.detach()
+  })
 })
 
 test('inspect and rotate the selected grid only, preserving progress, markers and focus', async ({
@@ -121,7 +214,8 @@ test('3x selection lens, mobile checkpoints and sideways PDF alignment', async (
   await paper.waitFor()
   await click('구간 지정')
   const b = (await paper.boundingBox())!
-  await p.mouse.move(b.x + 0.2 * b.width, b.y + 0.26 * b.height)
+  await p.mouse.click(b.x + 0.2 * b.width, b.y + 0.26 * b.height)
+  await p.mouse.move(b.x + 0.7 * b.width, b.y + 0.68 * b.height)
   await p.mouse.down()
   await p.mouse.move(b.x + 0.8 * b.width, b.y + 0.74 * b.height, { steps: 5 })
   await expect(p.locator('.selectionLens')).toBeVisible()

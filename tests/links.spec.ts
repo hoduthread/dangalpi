@@ -1,4 +1,4 @@
-import { allowRapidRows, openWorkspace } from './openWorkspace'
+import { allowRapidRows, openWorkspace, selectSection } from './openWorkspace'
 import { expect, test, type Page } from '@playwright/test'
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 async function draw(p: Page, selector: string, top: number, bottom: number, left = 0.5, right = 0.5) {
@@ -18,7 +18,7 @@ test('two repeat groups on mobile, custom edits, gap, preview, backup and undo',
   await p.getByLabel('도안 파일').setInputFiles('public/icon-512.png')
   await button(p, '구간 지정').click()
   await p.locator('.page canvas').waitFor()
-  await draw(p, '.page', 0.2, 0.8, 0.2, 0.8)
+  await selectSection(p, 0.2, 0.2, 0.8, 0.8)
   await expect(button(p, '부분 반복 설정')).toBeInViewport({ ratio: 0.95 })
   await p.getByLabel('줄 수', { exact: true }).fill('10')
   await button(p, '부분 반복 설정').click()
@@ -97,7 +97,7 @@ async function setup(p: Page) {
   await p.getByLabel('도안 파일').setInputFiles('public/icon-512.png')
   await button(p, '구간 지정').click()
   await p.locator('.page canvas').waitFor()
-  await draw(p, '.page', 0.3, 0.5, 0.2, 0.8)
+  await selectSection(p, 0.2, 0.3, 0.8, 0.5)
   await button(p, '단별 원문 지정').click()
   await p.locator('.linkPaper canvas').waitFor()
   await p.getByLabel('한 번에 뜰 단수', { exact: true }).fill('6')

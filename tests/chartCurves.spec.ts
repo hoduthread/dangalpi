@@ -28,10 +28,8 @@ test('a bowed photo follows its printed rows after save and reload', async ({ pa
   await expect(canvas).toHaveAttribute('width', '1200')
   await click('구간 지정')
   const b = (await canvas.boundingBox())!
-  await p.mouse.move(b.x + 0.2 * b.width, b.y + 0.2 * b.height)
-  await p.mouse.down()
-  await p.mouse.move(b.x + 0.8 * b.width, b.y + 0.8 * b.height, { steps: 8 })
-  await p.mouse.up()
+  await p.mouse.click(b.x + 0.2 * b.width, b.y + 0.2 * b.height)
+  await p.mouse.click(b.x + 0.8 * b.width, b.y + 0.8 * b.height)
   await click('차트 ↑')
   const rows = p.getByLabel('단수', { exact: true })
   await rows.fill('3')

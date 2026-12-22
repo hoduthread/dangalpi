@@ -29,10 +29,8 @@ async function setup(p: Page, align = false) {
   await canvas.waitFor()
   await click('구간 지정')
   const box = (await canvas.boundingBox())!
-  await p.mouse.move(box.x + 0.2 * box.width, box.y + 0.2 * box.height)
-  await p.mouse.down()
-  await p.mouse.move(box.x + 0.8 * box.width, box.y + 0.8 * box.height, { steps: 10 })
-  await p.mouse.up()
+  await p.mouse.click(box.x + 0.2 * box.width, box.y + 0.2 * box.height)
+  await p.mouse.click(box.x + 0.8 * box.width, box.y + 0.8 * box.height)
   await click('차트 ↑')
   await p.getByLabel('단수', { exact: true }).fill('8')
   if (align) {

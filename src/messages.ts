@@ -791,13 +791,18 @@ export const messages: Record<string, readonly [string, string, string, string]>
     '点暂停的位置标记针目，再点针标工具可隐藏竖线。',
     'Toca el punto donde paraste para marcar la columna. Vuelve a pulsar el marcador para ocultar la línea vertical.',
   ],
-  '구간 지정을 누르고 도안에서 읽을 범위를 드래그하세요. 진행 방식을 고른 뒤 뜨기 시작을 누르면 단 완료에 맞춰 표시가 움직여요.':
-    [
-      'Choose Set section and drag over the instructions. Pick a reading mode and start knitting. In line or chart mode the highlight follows completed rows.',
-      '区間指定を選び、図案の範囲をドラッグします。読み方を選んで編み始めると、行や編み図の表示が段の完了に合わせて進みます。',
-      '点设置区段并拖选范围。选好阅读方式后开始编织。逐行或图表模式会随完成的行数移动高亮。',
-      'Define la sección arrastrando sobre el patrón. Elige el modo y empieza a tejer. En texto o gráfico, el resaltado avanza al completar cada vuelta.',
-    ],
+  '구간 지정을 누르고 대각선 두 모서리를 차례로 찍으세요. 누른 채 움직이면 확대경과 십자선이 보여요. 손을 떼면 그 위치에 점이 찍혀요.': [
+    'Choose Select section and tap two diagonally opposite corners. Press and move to aim with the magnifier and crosshairs. Release to place each point.',
+    '区間指定を選び、対角の2点を順にタップします。押しながら動かすと拡大鏡と十字線が表示され、離した位置に点が付きます。',
+    '点选择区段，依次点两个对角。按住移动可用放大镜和十字线瞄准，松开时确定该点。',
+    'Elige Marcar sección y toca dos esquinas opuestas en diagonal. Mantén pulsado y mueve para ajustar con la lupa y la cruz. Suelta para fijar cada punto.',
+  ],
+  '두 점으로 만든 구간을 확인하고 진행 방식을 고른 뒤 뜨기 시작을 누르세요.': [
+    'Check the section, choose a reading mode and start knitting.',
+    '2点で指定した区間を確認し、進め方を選んで編み始めます。',
+    '确认两点框选的区段，选择阅读方式后开始编织。',
+    'Comprueba la sección, elige el modo de lectura y empieza a tejer.',
+  ],
   '반복할 첫 단과 끝 단을 차례로 누르고 첫 번째를 포함한 총 횟수를 정해 적용하세요. 다른 구간도 같은 방법으로 추가할 수 있어요.':
     [
       'Tap the first and last rows of a repeat. Set the total including the first pass and apply. Repeat these steps to add another range.',
@@ -3062,11 +3067,11 @@ export const messages: Record<string, readonly [string, string, string, string]>
     '不会改变进度。',
     'No cambia el progreso.',
   ],
-  '도안을 드래그해 첫 구간을 지정하세요.': [
-    'Drag on the pattern to mark your first section.',
-    'ドラッグして最初の区間を指定します。',
-    '拖动选取第一区段。',
-    'Arrastra para marcar la primera sección.',
+  '도안에서 대각선 두 모서리를 찍어 첫 구간을 지정하세요.': [
+    'Tap two diagonally opposite corners to mark your first section.',
+    '対角の2点をタップして最初の区間を指定します。',
+    '依次点两个对角，选取第一区段。',
+    'Toca dos esquinas opuestas en diagonal para marcar la primera sección.',
   ],
   '단별 작업': ['Row tasks', '段別作業', '行任务', 'Tareas'],
   '단별 작업 설정': ['Set row tasks', '段別作業設定', '设置行任务', 'Configurar tareas'],
@@ -3159,12 +3164,6 @@ export const messages: Record<string, readonly [string, string, string, string]>
     '从哪里开始？',
     '¿Por dónde empezamos?',
   ],
-  '도안에서 읽을 범위를 드래그하면 한 단씩 따라갈 수 있어요.': [
-    'Drag over the instructions to follow them row by row.',
-    '範囲をドラッグすると1段ずつ追えます。',
-    '拖选范围即可逐行跟织。',
-    'Arrastra sobre las instrucciones para seguirlas vuelta a vuelta.',
-  ],
   '구간 지정': ['Select section', '区間指定', '选择区段', 'Marcar sección'],
   카운터: ['Counters', 'カウンター', '计数器', 'Contadores'],
   '부위 목록': ['Pieces', 'パーツ一覧', '部件列表', 'Piezas'],
@@ -3212,12 +3211,10 @@ export const messages: Record<string, readonly [string, string, string, string]>
     '轻点停下的针目',
     'Toca el último punto',
   ],
-  '읽을 구간을 드래그하세요': [
-    'Drag to select a section',
-    '区間をドラッグ',
-    '拖动选取区段',
-    'Arrastra para marcar una sección',
-  ],
+  '읽을 구간의 첫 모서리를 찍으세요': ['Tap the first corner of the section', '区間の最初の角をタップ', '点区段的第一个角', 'Toca la primera esquina de la sección'],
+  '대각선 반대쪽을 찍으세요': ['Tap the opposite corner', '対角の点をタップ', '点对角', 'Toca la esquina opuesta'],
+  '첫 점 다시 찍기': ['Reset first point', '最初の点を打ち直す', '重选第一点', 'Volver a marcar el primer punto'],
+  '첫 점에서 대각선으로 더 멀리 찍어 주세요.': ['Tap farther away diagonally from the first point.', '最初の点から斜めにもう少し離れた位置をタップしてください。', '请沿对角线在离第一点更远的位置点按。', 'Marca el otro punto más lejos en diagonal.'],
   '참고할 영역을 드래그하세요': [
     'Drag over a reference area',
     '参照範囲をドラッグ',

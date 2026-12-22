@@ -1,5 +1,13 @@
 import type { Page } from '@playwright/test'
 
+export async function selectSection(p: Page, x: number, y: number, endX: number, endY: number) {
+  const paper = p.locator('.page.select .image canvas')
+  await paper.waitFor()
+  const r = (await paper.boundingBox())!
+  await p.mouse.click(r.x + r.width * x, r.y + r.height * y)
+  await p.mouse.click(r.x + r.width * endX, r.y + r.height * endY)
+}
+
 // For scripted runs that intentionally complete many rows back-to-back.
 export async function allowRapidRows(page: Page) {
   await page.getByRole('button', { name: '설정 및 백업', exact: true }).click()

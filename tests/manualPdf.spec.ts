@@ -293,10 +293,8 @@ test('read immediately, count independently, recover the line and carry complete
   await click('닫기')
   await click('구간 지정')
   const b = (await paper.boundingBox())!
-  await p.mouse.move(b.x + 0.08 * b.width, b.y + 0.16 * b.height)
-  await p.mouse.down()
-  await p.mouse.move(b.x + 0.6 * b.width, b.y + 0.25 * b.height, { steps: 4 })
-  await p.mouse.up()
+  await p.mouse.click(b.x + 0.08 * b.width, b.y + 0.16 * b.height)
+  await p.mouse.click(b.x + 0.6 * b.width, b.y + 0.25 * b.height)
   await expect(p.locator('.regionEditor')).toContainText('앞서 뜬 2단')
   await p.getByLabel('줄 수', { exact: true }).fill('2')
   await click('뜨기 시작')
@@ -478,10 +476,8 @@ test('a PDF with explicit sizes and row numbers only uses manual links and repea
   await expect(p.locator('.sizeBadge')).toHaveText('M')
   await btn(p, '구간 지정').click()
   const a = (await p.locator('.page canvas').boundingBox())!
-  await p.mouse.move(a.x + 0.06 * a.width, a.y + 0.16 * a.height)
-  await p.mouse.down()
-  await p.mouse.move(a.x + 0.92 * a.width, a.y + 0.4 * a.height, { steps: 6 })
-  await p.mouse.up()
+  await p.mouse.click(a.x + 0.06 * a.width, a.y + 0.16 * a.height)
+  await p.mouse.click(a.x + 0.92 * a.width, a.y + 0.4 * a.height)
   await btn(p, '단별 원문 지정').click()
   await p.locator('.linkPaper canvas').waitFor()
   await expect(p.locator('.linkRows .mapped, .sizeMark')).toHaveCount(0)
@@ -517,10 +513,8 @@ test('two-line ribbing follows RS and WS until the knitter measures and finishes
   await btn(p, '도안 열기').click()
   await btn(p, '구간 지정').click()
   const a = (await p.locator('.page .image canvas').boundingBox())!
-  await p.mouse.move(a.x + 0.07 * a.width, a.y + 0.15 * a.height)
-  await p.mouse.down()
-  await p.mouse.move(a.x + 0.55 * a.width, a.y + 0.26 * a.height, { steps: 6 })
-  await p.mouse.up()
+  await p.mouse.click(a.x + 0.07 * a.width, a.y + 0.15 * a.height)
+  await p.mouse.click(a.x + 0.55 * a.width, a.y + 0.26 * a.height)
   await btn(p, '길이 도달').click()
   await p.getByLabel('목표 길이 (cm)').fill('9')
   await p.getByLabel('첫 단의 면').selectOption('1')
@@ -569,10 +563,8 @@ async function selectWrappedText(p: Page) {
   await btn(p, '도안 열기').click()
   await btn(p, '구간 지정').click()
   const a = (await p.locator('.page canvas').boundingBox())!
-  await p.mouse.move(a.x + 0.07 * a.width, a.y + 0.15 * a.height)
-  await p.mouse.down()
-  await p.mouse.move(a.x + 0.85 * a.width, a.y + 0.34 * a.height, { steps: 6 })
-  await p.mouse.up()
+  await p.mouse.click(a.x + 0.07 * a.width, a.y + 0.15 * a.height)
+  await p.mouse.click(a.x + 0.85 * a.width, a.y + 0.34 * a.height)
   await expect(p.locator('.lineHeading b')).toHaveText('4줄 → 4단')
 }
 
@@ -625,10 +617,8 @@ test.describe('touch PDF groups', () => {
     await btn(p, '도안 열기').tap()
     await btn(p, '구간 지정').tap()
     const a = (await p.locator('.page canvas').boundingBox())!
-    await p.mouse.move(a.x + a.width * 0.06, a.y + a.height * 0.15)
-    await p.mouse.down()
-    await p.mouse.move(a.x + a.width * 0.56, a.y + a.height * 0.27, { steps: 6 })
-    await p.mouse.up()
+    await p.mouse.click(a.x + a.width * 0.06, a.y + a.height * 0.15)
+    await p.mouse.click(a.x + a.width * 0.56, a.y + a.height * 0.27)
     await btn(p, '단별 원문 지정').tap()
     await p.locator('.linkPaper canvas').waitFor()
     const increaseTo = async (label: string, n: number) => {
