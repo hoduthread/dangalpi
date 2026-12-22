@@ -6,7 +6,7 @@ import { cornersOf, fromView, gridMap, inView, turnPoint, validGrid, curvesInVie
 import { validAcross } from './chart'
 import { tr } from './i18n'
 import { line, type Book, type Point, type Region } from './model'
-import { useChartSource } from './chartSource'
+import { uprightChart, useChartSource } from './chartSource'
 import { fitGrid } from './chartFit'
 import { fitCurves } from './chartCurves'
 import { adjustEdge, canFitRows, validCurves } from './rowEdges'
@@ -93,17 +93,7 @@ export function ChartCorners({
 }) {
   const { canvas: original, view, error } = useChartSource(book, r)
   const [turn, setTurn] = useState(r.chartTurn ?? 0)
-  const source = useMemo(() => {
-    if (!original || !turn) return original
-    const c = document.createElement('canvas')
-    c.width = turn % 2 ? original.height : original.width
-    c.height = turn % 2 ? original.width : original.height
-    const ctx = c.getContext('2d')!
-    ctx.translate(c.width / 2, c.height / 2)
-    ctx.rotate((turn * Math.PI) / 2)
-    ctx.drawImage(original, -original.width / 2, -original.height / 2)
-    return c
-  }, [original, turn])
+  const source = useMemo(() => original && uprightChart(original, turn), [original, turn])
   const target = useRef<HTMLCanvasElement>(null)
   const [guides, toggle] = useState(true)
   const [edges, setEdges] = useState(r.chartEdges)

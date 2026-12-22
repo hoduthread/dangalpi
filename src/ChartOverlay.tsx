@@ -16,6 +16,7 @@ export function ChartOverlay({
   editing: boolean
 }) {
   const map = gridMap(r.chartCorners, r.chartEdges, r.chartCurves)
+  const step = Math.ceil(r.rows / 80)
   const row = line(r),
     start = row / r.rows,
     end = (row + 1) / r.rows
@@ -37,7 +38,14 @@ export function ChartOverlay({
   }
   return (
     <svg className="chartOverlay" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
-      {editing && <polygon className="chartOutline" points={map.area(0,1).join(' ')} />}
+      {editing && <polygon className="chartOutline" points={map.area(0, 1).join(' ')} />}
+      {editing && (r.chartCurves || r.chartEdges) && (
+        <g fill="none" stroke="#087d70" strokeOpacity="0.65" strokeDasharray="3 3">
+          {Array.from({ length: Math.floor((r.rows - 1) / step) }, (_, i) => (
+            <polyline key={i} points={map.rule(((i + 1) * step) / r.rows).join(' ')} />
+          ))}
+        </g>
+      )}
       {r.path && !range ? (
         (r.path.runs[row]?.length ? r.path.runs[row] : [{ left: 0, right: 1 }]).map((s, i) => (
           <polygon

@@ -76,6 +76,18 @@ async function crop(book: Book, page: number, view: Box, source: HTMLCanvasEleme
   return canvas
 }
 
+export function uprightChart(original: HTMLCanvasElement, turn: number) {
+  if (!turn) return original
+  const c = document.createElement('canvas')
+  c.width = turn % 2 ? original.height : original.width
+  c.height = turn % 2 ? original.width : original.height
+  const ctx = c.getContext('2d')!
+  ctx.translate(c.width / 2, c.height / 2)
+  ctx.rotate((turn * Math.PI) / 2)
+  ctx.drawImage(original, -original.width / 2, -original.height / 2)
+  return c
+}
+
 export function useChartSource(book: Book, r: Region, margin = true) {
   const { canvas: source, error, key } = useCanvas(book, r.page, 'crop')
   const view = margin ? chartView(r.rect) : r.rect

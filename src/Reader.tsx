@@ -1408,6 +1408,7 @@ export function Reader(props: Props) {
         name: 'region',
         index: editing ? editingIndex : -1,
         selectionSize: [area[2] * width, area[3] * height],
+        rising: ((origin[0] - p[0]) * (origin[1] - p[1]) < 0) !== !!(pageTurn % 2),
         draft,
         bands,
         preview: selectPreview(area),

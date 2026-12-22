@@ -31,11 +31,16 @@ async function setup(p: Page, align = false) {
   const box = (await canvas.boundingBox())!
   await p.mouse.click(box.x + 0.2 * box.width, box.y + 0.2 * box.height)
   await p.mouse.click(box.x + 0.8 * box.width, box.y + 0.8 * box.height)
-  await click('차트 ↑')
-  await p.getByLabel('단수', { exact: true }).fill('8')
+  await expect(p.locator('.chartGuess')).toContainText('8단으로 추정')
+  await expect(p.getByLabel('단수', { exact: true })).toHaveValue('8')
   if (align) {
     await click('격자 자동 맞춤')
     await expect(p.locator('dialog [role="status"]')).toContainText('8단에 맞췄어요')
+    await click('적용')
+  } else {
+    // Exercise unfitted paths too, since new charts now start aligned.
+    await click('확대 확인')
+    await click('사각형으로 초기화')
     await click('적용')
   }
   await click('격자 따라가기')

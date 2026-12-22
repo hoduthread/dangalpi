@@ -1,4 +1,6 @@
 import { ChartOptions, RowSuggestion } from './ChartTools'
+import { AutoChartScan, type ChartGuess } from './AutoChartScan'
+import { tooDense } from './chartRows'
 import { canFitRows } from './rowEdges'
 import { ChartCorners, ChartGrid } from './ChartCorners'
 import { PathSetup } from './PathPicker'
@@ -351,6 +353,7 @@ function RegionModes({
 }
 
 function RepeatSetup({
+  estimate,
   showGroups,
   book,
   selectionSize,
@@ -366,6 +369,7 @@ function RepeatSetup({
 }: {
   book: Book
   pending: (v: boolean) => void
+  estimate?: 'check' | 'ok'
   showGroups?: boolean
   selectionSize?: Point
   showAlignment?: 'manual' | 'curve'
@@ -440,6 +444,21 @@ function RepeatSetup({
         />
       )}
       <div className="repeatBox">
+        {chart && estimate && (
+          <div className="spread chartGuess">
+            <span role="status">
+              {tr('{0}단으로 추정', r.rows)} · {tr(r.chartCurves ? '곡선 맞춤' : '격자 자동 맞춤')}
+              <small>
+                {estimate === 'check'
+                  ? tr('단수가 다를 수 있어요. 경계선을 확인하세요.')
+                  : tr('첫 단과 마지막 단을 확인하세요.')}
+              </small>
+            </span>
+            <button className="link" aria-haspopup="dialog" onClick={() => aligning('manual')}>
+              {tr('확대 확인')}
+            </button>
+          </div>
+        )}
         {!r.links && !r.sourceBands && (
           <div className="spread">
             <span>
@@ -825,6 +844,7 @@ export function RegionEditor({
   book,
   initial,
   selectionSize,
+  rising,
   bands = [],
   index,
   completed,
@@ -845,6 +865,7 @@ export function RegionEditor({
   guide?: import('./features').Feature
   initial: Region
   selectionSize?: Point
+  rising?: boolean
   bands?: Point[]
   index: number
   completed: boolean
@@ -870,6 +891,9 @@ export function RegionEditor({
       : initial,
   )
   const [pendingRepeat, setPendingRepeat] = useState(false)
+  const freshSelection = index < 0 && rising !== undefined && !guide
+  const [scanning, setScanning] = useState(freshSelection)
+  const [estimate, setEstimate] = useState<{ guess: ChartGuess; review: boolean } | null>()
   const [linking, connect] = useState(false)
   const [at, seek] = useState<number>()
   const [compact, fold] = useState(false)
@@ -930,6 +954,16 @@ export function RegionEditor({
   useEffect(() => {
     if (initial.rect === originalRect.current) return
     originalRect.current = initial.rect
+    setEstimate(undefined)
+    setScanning(
+      freshSelection &&
+        (r.mode === 0 || r.mode === 5) &&
+        !r.links &&
+        !r.across &&
+        !r.path &&
+        !hasPartial(r) &&
+        !r.counters.length,
+    )
     layouts.current.clear()
     seek(undefined)
     set((prev) => ({
@@ -1049,6 +1083,51 @@ export function RegionEditor({
     }
     change(layout)
   }
+  if (scanning && rising !== undefined)
+    return (
+      <aside className="regionEditor modal" aria-label={title}>
+        <div className="editorHeading">
+          <h2 ref={titleRef} tabIndex={-1}>
+            {title}
+          </h2>
+          <div className="grow" />
+          <Icon icon={X} label={tr('편집 취소')} onClick={close} />
+        </div>
+        <AutoChartScan
+          book={book}
+          r={r}
+          rising={rising}
+          done={(result) => {
+            setScanning(false)
+            if (result === 'skip') return
+            if (result === 'miss') return setEstimate(null)
+            const { guess, review } = result
+            const size = selectionSize?.[(guess.chartTurn ?? 0) % 2 ? 0 : 1]
+            setEstimate({ guess, review: !!review || (!!size && tooDense(guess.rows, size)) })
+            layouts.current.set(0, {
+              mode: r.times > 1 ? 2 : 0,
+              rows: Math.max(1, detected.length),
+              times: r.times,
+              cursor: 0,
+              bands: detected,
+              sourceBands: undefined,
+              links: undefined,
+              repeatRange: undefined,
+              repeatRanges: undefined,
+            })
+            set({
+              ...r,
+              ...guess,
+              mode: 5,
+              face: r.face || 1,
+              cursor: 0,
+              bands: [],
+              sourceBands: undefined,
+            })
+          }}
+        />
+      </aside>
+    )
   if (linking)
     return (
       <RowLinks
@@ -1120,6 +1199,11 @@ export function RegionEditor({
               </button>
             </div>
             <RegionModes selected={goal} choose={mode} advanced={advanced} />
+            {estimate === null && (goal === 0 || goal === 5) && (
+              <small className="info" role="status">
+                {tr('격자를 찾지 못했어요. 차트라면 차트 ↑에서 단수를 입력하세요.')}
+              </small>
+            )}
             {preview &&
               initial.rect === r.rect &&
               !r.path &&
@@ -1192,6 +1276,16 @@ export function RegionEditor({
             {goal === 1 && <FirstFace r={r} change={change} />}
             {repeatable && (
               <RepeatSetup
+                estimate={
+                  estimate &&
+                  estimate.guess.rows === r.rows &&
+                  estimate.guess.chartEdges === r.chartEdges &&
+                  estimate.guess.chartCurves === r.chartCurves
+                    ? estimate.review
+                      ? 'check'
+                      : 'ok'
+                    : undefined
+                }
                 showGroups={guide === 'group'}
                 key={goal}
                 selectionSize={selectionSize}

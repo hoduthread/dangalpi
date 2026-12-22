@@ -126,7 +126,12 @@ function trace(list: Peak[], top: number, bottom: number, n: number) {
   return best
 }
 
-export function fitGrid(canvas: HTMLCanvasElement, points: Point[], rows: number, photo = false) {
+export function fitGrid(
+  canvas: HTMLCanvasElement | OffscreenCanvas,
+  points: Point[],
+  rows: number,
+  photo = false,
+) {
   if (!canFitRows(rows)) return
   const [x, y, w, h] = bounds(points)
   const width = Math.round(w * canvas.width),

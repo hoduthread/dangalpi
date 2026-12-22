@@ -12,9 +12,11 @@ import {
 // Keep the original drag rectangle so reset, switching modes and cancelling a draft are lossless.
 // Saved corners are page coordinates. A small margin lets handles reach beyond the initial drag.
 export function chartView([x, y, w, h]: Box): Box {
+  // A sloping, shallow band can extend past both ends of the selected diagonal.
+  const marginY = Math.max(h * 0.12, Math.min(h * 0.5, w * 0.2))
   const left = Math.max(0, x - w * 0.12),
-    top = Math.max(0, y - h * 0.12)
-  return [left, top, Math.min(1, x + w * 1.12) - left, Math.min(1, y + h * 1.12) - top]
+    top = Math.max(0, y - marginY)
+  return [left, top, Math.min(1, x + w * 1.12) - left, Math.min(1, y + h + marginY) - top]
 }
 export function cornersOf([x, y, w, h]: Box): Point[] {
   return [

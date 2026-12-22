@@ -11,7 +11,12 @@ export function tooDense(rows: number, height: number) {
 
 // Find evenly spaced horizontal rules, not rows of text. A tapered chart may
 // have very short or missing rules, especially towards the cast-on edge.
-export function chartRowEstimate(canvas: HTMLCanvasElement, rect: Box, corners?: Point[], photo = false) {
+export function chartRowEstimate(
+  canvas: HTMLCanvasElement | OffscreenCanvas,
+  rect: Box,
+  corners?: Point[],
+  photo = false,
+) {
   const points = corners ?? cornersOf(rect)
   const { width: w, height: h } = canvas
   const m = projection(points, w, h)

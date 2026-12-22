@@ -136,6 +136,14 @@
   background: #1164ba;
   color: white;
 }
+.repeatBox .chartGuess {
+  background: var(--mint);
+  color: var(--green);
+  font-size: 14px;
+}
+.chartGuess button {
+  flex-shrink: 0;
+}
 .rowCaution {
   display: block;
   padding: 4px 12px 10px;

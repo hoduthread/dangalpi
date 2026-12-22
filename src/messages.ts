@@ -1147,6 +1147,12 @@ export const messages: Record<string, readonly [string, string, string, string]>
     'Arrastra las esquinas para encuadrar el patrón.',
   ],
   '사진 편집': ['Edit photo', '写真を編集', '编辑照片', 'Editar foto'],
+  '단수와 격자선을 찾고 있어요…': ['Finding rows and grid lines…', '段数と罫線を検出中…', '正在检测行数和网格线…', 'Buscando filas y líneas de la cuadrícula…'],
+  '직접 설정': ['Set manually', '手動で設定', '手动设置', 'Configurar manualmente'],
+  '확대 확인': ['Inspect', '拡大して確認', '放大检查', 'Ampliar'],
+  '단수가 다를 수 있어요. 경계선을 확인하세요.': ['The count may be off. Check the row boundaries.', '段数が異なる可能性があります。境界線を確認してください。', '行数可能有误，请检查行边界。', 'El recuento puede variar. Revisa los límites de las filas.'],
+  '첫 단과 마지막 단을 확인하세요.': ['Check the first and last rows.', '最初と最後の段を確認してください。', '请检查首行和末行。', 'Comprueba la primera y la última fila.'],
+  '격자를 찾지 못했어요. 차트라면 차트 ↑에서 단수를 입력하세요.': ['No grid detected. For a chart, select Chart ↑ and enter the row count.', 'マス目を検出できませんでした。編み図の場合は「編み図 ↑」で段数を入力してください。', '未检测到网格。若为图表，请选择图表 ↑ 并输入行数。', 'No se detectó una cuadrícula. Para un gráfico, elige Gráfico ↑ e indica las filas.'],
   '격자 자동 맞춤': ['Snap to grid', 'マス目に自動調整', '自动对齐网格', 'Ajustar a la cuadrícula'],
   '곡선 맞춤': ['Follow curved rows', '曲線に合わせる', '贴合弯曲行', 'Seguir filas curvas'],
   '자동·곡선 맞춤은 4~500단에서 사용할 수 있어요.': ['Grid and curve fitting require 4–500 rows.', '自動調整と曲線合わせは4～500段で使えます。', '自动对齐和曲线贴合适用于 4 至 500 行。', 'El ajuste de cuadrícula y curvas requiere entre 4 y 500 filas.'],
@@ -2521,12 +2527,12 @@ export const messages: Record<string, readonly [string, string, string, string]>
       '编辑时可缩放翻页。点准星返回区段，折叠面板会保留输入。',
       'Amplía o cambia de página al editar. Vuelve con la diana. Al plegar el panel se conservan los cambios.',
     ],
-  '글 도안은 ‘한 줄씩 ↓’, 기호 도안은 ‘차트 ↑’를 고르세요. 차트는 숫자 칸을 빼고 격자만 선택한 뒤 차트 단수를 입력하세요. ‘영역 고정’은 같은 곳을 보며 단수만 세고, ‘길이 도달’은 직접 길이를 잰 뒤 구간을 종료해요.':
+  '글 도안은 ‘한 줄씩 ↓’, 기호 도안은 ‘차트 ↑’를 고르세요. 숫자 칸을 빼고 격자의 두 모서리를 찍으면 단수와 줄 위치를 추정해요. ‘확대 확인’으로 안내선을 확인하세요. ‘영역 고정’은 같은 곳을 보며 단수만 세고, ‘길이 도달’은 직접 길이를 잰 뒤 구간을 종료해요.':
     [
-      'Choose Line by line ↓ for written instructions or Chart ↑ for a grid. Select only the grid without the numbers, then enter the chart row count. Fixed area counts rows without moving the highlight. For Length, measure your work and end the section yourself.',
-      '文章は「1行ずつ ↓」、記号図は「編み図 ↑」を選びます。数字の欄を除いたマス目だけを選択し、段数を入力してください。「範囲固定」は同じ範囲で段数だけ数えます。「長さ」は実寸を測って区間を終了します。',
-      '文字说明选“逐行 ↓”，符号图解选“图表 ↑”。只框选网格，不含数字栏，再输入图表行数。“固定区域”只计行数，高亮不移动。选“长度”时，请实测后手动结束区段。',
-      'Elige Línea a línea ↓ para instrucciones escritas o Gráfico ↑ para una cuadrícula. Selecciona las celdas sin los números e indica las vueltas del gráfico. Área fija solo cuenta vueltas. Con Longitud, mide la labor y termina la sección manualmente.',
+      'Choose Line by line ↓ for written instructions or Chart ↑ for a grid. Tap opposite grid corners, excluding numbers, to estimate rows and guides. Choose Inspect to check them. Fixed area counts rows without moving the highlight. For Length, measure your work and end the section yourself.',
+      '文章は「1行ずつ ↓」、記号図は「編み図 ↑」を選びます。数字を除いた対角の2点を選ぶと段数と罫線を推定します。「拡大して確認」で確認できます。「範囲固定」は同じ範囲で段数だけ数えます。「長さ」は実寸を測って区間を終了します。',
+      '文字说明选“逐行 ↓”，符号图解选“图表 ↑”。避开数字栏，点选网格的两个对角即可估算行数和行线。点“放大检查”确认。“固定区域”只计行数，高亮不移动。选“长度”时，请实测后手动结束区段。',
+      'Elige Línea a línea ↓ para instrucciones escritas o Gráfico ↑ para una cuadrícula. Marca dos esquinas opuestas sin los números para estimar las filas y las guías. Pulsa Ampliar para revisarlas. Área fija solo cuenta vueltas. Con Longitud, mide la labor y termina la sección manualmente.',
     ],
   '한 번만 뜨면 반복 횟수를 1회로 두세요. 두 줄을 총 9회 뜨면 18단이에요. ‘코 수가 달라져요’에서 1단부터 4단마다 2코씩 늘리면 1, 5, 9, 13단에 늘림이 표시돼요. 집중 모드에서는 1줄, 3줄, 5줄, 전체를 선택할 수 있어요.':
     [
