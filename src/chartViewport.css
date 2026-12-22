@@ -1,0 +1,128 @@
+.gridViewport {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+  container-type: inline-size;
+}
+.gridZoom {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.gridZoom button {
+  min-height: 34px;
+  min-width: 34px;
+  padding: 6px 10px;
+  font-size: 13px;
+  border-radius: 9px;
+  background: var(--tint);
+}
+.gridZoom button[aria-pressed='true'] {
+  background: var(--green);
+  color: white;
+}
+.gridZoom span {
+  font-size: 13px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  min-width: 42px;
+}
+.gridWindow {
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+  height: clamp(165px, calc(94dvh - 496px), 58dvh);
+  border-radius: 12px;
+  background: var(--tint);
+}
+.cornerCheck .gridWindow {
+  height: clamp(175px, calc(94dvh - 314px), 62dvh);
+}
+.gridScroll {
+  min-width: 0;
+  flex: 1;
+  overflow: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+  user-select: none;
+  cursor: grab;
+}
+.gridScroll:active {
+  cursor: grabbing;
+}
+.gridPadding {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 100%;
+  min-height: 100%;
+  padding: 24px;
+}
+.gridScroll .scanSheet {
+  max-width: none;
+}
+.gridScroll .scanSheet > canvas {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  max-width: none;
+}
+.gridMini {
+  flex: none;
+  width: 110px;
+  border-left: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+.gridMini[hidden] {
+  display: none;
+}
+.gridMini > div {
+  position: relative;
+  width: 100%;
+  max-height: 100%;
+  overflow: hidden;
+  box-shadow: 0 1px 5px #28200a24;
+}
+.gridMini canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: pointer;
+  touch-action: none;
+}
+.gridMini span {
+  position: absolute;
+  pointer-events: none;
+  border: 2px solid var(--accent);
+  background: #ff965413;
+  box-shadow: 0 0 0 500px #20292266;
+  box-sizing: border-box;
+}
+@container (max-width:550px) {
+  .gridMini {
+    display: none;
+  }
+}
+@container (max-width:370px) {
+  .gridZoom {
+    gap: 2px;
+  }
+  .gridZoom button {
+    font-size: 12px;
+    padding: 5px;
+    white-space: normal;
+  }
+}
+@media (max-width: 480px) {
+  .chartFit .gridWindow {
+    height: clamp(150px, calc(94dvh - 525px), 46dvh);
+  }
+}

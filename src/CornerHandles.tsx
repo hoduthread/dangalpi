@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent, type RefObject } from 'react'
+import { useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from 'react'
 import { tr } from './i18n'
 import { clamp, type Point } from './model'
 import './photoScan.css'
@@ -21,11 +21,12 @@ export function CornerHandles({
   update: (points: Point[]) => void
 }) {
   const [active, focus] = useState<number>()
+  const lensBox = useRef<HTMLDivElement>(null)
   const loupe = useRef<HTMLCanvasElement>(null)
   const drag = useRef<
     { pointer: number; index: number; x: number; y: number; box: DOMRect; start: Point } | undefined
   >(undefined)
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (active === undefined || !loupe.current) return
     const c = canvas.current!,
       ctx = loupe.current.getContext('2d')!
@@ -34,6 +35,21 @@ export function CornerHandles({
     ctx.fillRect(0, 0, 176, 176)
     const size = Math.min(88, (36 * c.width) / Math.max(1, c.getBoundingClientRect().width))
     ctx.drawImage(c, x * c.width - size / 2, y * c.height - size / 2, size, size, 0, 0, 176, 176)
+    const view = c.closest<HTMLElement>('.gridScroll')
+    const lens = lensBox.current
+    if (!view || !lens) return
+    const place = () => {
+      const sheet = c.getBoundingClientRect()
+      const rect = view.getBoundingClientRect()
+      const right = sheet.left + x * sheet.width > rect.left + view.clientWidth / 2
+      lens.style.right = 'auto'
+      lens.style.left =
+        rect.left - sheet.left + (right ? 10 : view.clientWidth - lens.offsetWidth - 10) + 'px'
+      lens.style.top = rect.top - sheet.top + 10 + 'px'
+    }
+    place()
+    view.addEventListener('scroll', place)
+    return () => view.removeEventListener('scroll', place)
   }, [corners, active, canvas])
   function change(i: number, x: number, y: number) {
     const next = corners.slice()
@@ -90,7 +106,11 @@ export function CornerHandles({
         />
       ))}
       {active !== undefined && (
-        <div className="scanLoupe" style={corners[active][0] > 0.5 ? { left: 0 } : { right: 0 }}>
+        <div
+          ref={lensBox}
+          className="scanLoupe"
+          style={corners[active][0] > 0.5 ? { left: 0 } : { right: 0 }}
+        >
           <canvas ref={loupe} width={176} height={176} />
         </div>
       )}

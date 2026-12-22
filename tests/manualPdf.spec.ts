@@ -293,6 +293,7 @@ test('read immediately, count independently, recover the line and carry complete
   await expect(p.locator('textarea[name=memo]')).toHaveValue('나만의 메모')
   await click('닫기')
   await click('구간 지정')
+  await click('서술형')
   const b = (await paper.boundingBox())!
   await p.mouse.click(b.x + 0.08 * b.width, b.y + 0.16 * b.height)
   await p.mouse.click(b.x + 0.6 * b.width, b.y + 0.25 * b.height)
@@ -476,6 +477,7 @@ test('a PDF with explicit sizes and row numbers only uses manual links and repea
   await btn(p, '저장').click()
   await expect(p.locator('.sizeBadge')).toHaveText('M')
   await btn(p, '구간 지정').click()
+  await p.getByRole('button', { name: '서술형', exact: true }).click()
   const a = (await p.locator('.page canvas').boundingBox())!
   await p.mouse.click(a.x + 0.06 * a.width, a.y + 0.16 * a.height)
   await p.mouse.click(a.x + 0.92 * a.width, a.y + 0.4 * a.height)
@@ -515,6 +517,7 @@ test('two-line ribbing follows RS and WS until the knitter measures and finishes
   })
   await btn(p, '도안 열기').click()
   await btn(p, '구간 지정').click()
+  await p.getByRole('button', { name: '서술형', exact: true }).click()
   const a = (await p.locator('.page .image canvas').boundingBox())!
   await p.mouse.click(a.x + 0.07 * a.width, a.y + 0.15 * a.height)
   await p.mouse.click(a.x + 0.55 * a.width, a.y + 0.26 * a.height)
@@ -564,6 +567,7 @@ async function selectWrappedText(p: Page) {
   })
   await btn(p, '도안 열기').click()
   await btn(p, '구간 지정').click()
+  await p.getByRole('button', { name: '서술형', exact: true }).click()
   const a = (await p.locator('.page canvas').boundingBox())!
   await p.mouse.click(a.x + 0.07 * a.width, a.y + 0.15 * a.height)
   await p.mouse.click(a.x + 0.85 * a.width, a.y + 0.34 * a.height)
@@ -795,6 +799,7 @@ test.describe('touch PDF groups', () => {
     })
     await btn(p, '도안 열기').tap()
     await btn(p, '구간 지정').tap()
+    await p.getByRole('button', { name: '서술형', exact: true }).click()
     const a = (await p.locator('.page canvas').boundingBox())!
     await p.mouse.click(a.x + a.width * 0.06, a.y + a.height * 0.15)
     await p.mouse.click(a.x + a.width * 0.56, a.y + a.height * 0.27)
@@ -846,6 +851,7 @@ test.describe('touch PDF groups', () => {
     })
     await btn(p, '도안 열기').tap()
     await btn(p, '구간 지정').tap()
+    await p.getByRole('button', { name: '서술형', exact: true }).click()
     await selectSection(p, 0.06, 0.15, 0.56, 0.27)
     await btn(p, '단마다 볼 설명').tap()
     await p.getByLabel('한 번에 뜰 단수', { exact: true }).fill('5')
@@ -902,6 +908,7 @@ test.describe('touch PDF groups', () => {
     })
     await btn(p, '도안 열기').tap()
     await btn(p, '구간 지정').tap()
+    await p.getByRole('button', { name: '서술형', exact: true }).click()
     const a = (await p.locator('.page canvas').boundingBox())!
     await p.mouse.click(a.x + a.width * 0.06, a.y + a.height * 0.15)
     await p.mouse.click(a.x + a.width * 0.56, a.y + a.height * 0.27)

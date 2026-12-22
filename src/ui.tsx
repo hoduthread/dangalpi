@@ -18,6 +18,7 @@ export type Dialog =
         | 'tasks'
         | 'rename'
         | 'measure'
+        | 'sectionKind'
         | 'stitchCount'
         | 'scan'
         | 'pattern'

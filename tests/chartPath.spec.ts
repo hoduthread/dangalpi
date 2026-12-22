@@ -28,9 +28,11 @@ async function setup(p: Page, align = false) {
   const canvas = p.locator('.page .image canvas')
   await canvas.waitFor()
   await click('구간 지정')
+  await click('차트형')
   const box = (await canvas.boundingBox())!
   await p.mouse.click(box.x + 0.2 * box.width, box.y + 0.2 * box.height)
   await p.mouse.click(box.x + 0.8 * box.width, box.y + 0.8 * box.height)
+  await click('차트 펼치기')
   await expect(p.locator('.chartGuess')).toContainText('8단으로 추정')
   await expect(p.getByLabel('단수', { exact: true })).toHaveValue('8')
   if (align) {

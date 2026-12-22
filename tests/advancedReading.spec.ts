@@ -120,6 +120,7 @@ test('multiple cropped PDF strips follow separate cycles in one section', async 
   await crop()
   await click('참고 창 닫기')
   await click('구간 지정')
+  await click('서술형')
   await selectSection(p, 0.2, 0.25, 0.7, 0.8)
   await click('차트 ↑')
   await p.getByLabel('단수', { exact: true }).fill('10')

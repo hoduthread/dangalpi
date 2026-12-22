@@ -1,5 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { autoChart } from '../src/autoChart.ts'
+import { chartRowEstimate } from '../src/chartRows.ts'
 import { fitCurves } from '../src/chartCurves.ts'
 import { cornersOf, gridMap, gridPin, validChartCorners, turnPoint } from '../src/chartGeometry.ts'
 import { region, band, locate } from '../src/model.ts'
@@ -20,6 +22,35 @@ function chart(light) {
   }
   return { data, width, height }
 }
+test('confirmed corners keep their positions when only curved tracing can count the rows', () => {
+  const { width, height, data } = chart(false)
+  const getImageData = (x, y, w, h) => {
+    const pixels = new Uint8ClampedArray(w * h * 4)
+    for (let j = 0; j < h; j++) {
+      const start = 4 * ((y + j) * width + x)
+      pixels.set(data.subarray(start, start + w * 4), j * w * 4)
+    }
+    return { data: pixels, width: w, height: h }
+  }
+  const canvas = { width, height, getContext: () => ({ getImageData }) }
+  assert.equal(autoChart(canvas, points, true, true, {}), undefined)
+  for (let x = 90; x <= 810; x += 24) {
+    const top = 60 - Math.round(35 * Math.sin((Math.PI * (x - 90)) / 720))
+    for (let y = top; y <= top + 480; y++) {
+      const i = 4 * (y * width + x)
+      data.fill(50, i, i + 3)
+    }
+  }
+  assert.equal(chartRowEstimate(canvas, rect, points, true), undefined)
+  for (const flip of [false, true]) {
+    const result = autoChart(canvas, points, flip, true, { previousRows: 19 })
+    assert.equal(result?.rows, 20)
+    assert.deepEqual(result.corners, cornersOf(rect))
+    assert.ok(result.curves)
+    assert.equal(result.review, true)
+  }
+})
+
 for (const light of [false, true])
   test(
     'tracking ' + (light ? 'pale rules on ink' : 'dark rules on paper') + ' with no reference column',

@@ -17,6 +17,8 @@ import {
 } from './i18n.ts'
 import {
   ArrowLeftRight,
+  AlignLeft,
+  Grid3X3,
   BookOpen,
   Check,
   ChevronDown,
@@ -164,9 +166,9 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
   const [chartPreview, setChartPreview] = useState<Region>()
   const sourceRowPicker = useRef<((row: number) => void) | null>(null)
   const readerPicker = useRef<((target: 'split' | 'pages' | 'rotate') => void) | null>(null)
-  const selectionGoal = useRef<Feature | undefined>(undefined)
+  const [selectionGoal, setSelectionGoal] = useState<Feature | 'chartSelection'>()
   useEffect(() => {
-    if (tool !== 'select') selectionGoal.current = undefined
+    if (tool !== 'select') setSelectionGoal(undefined)
   }, [tool, b.id])
   const [feedbackArea, offerFeedback] = useState<string>()
   const [editorLeft, setEditorLeft] = useState(true)
@@ -306,18 +308,18 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
   }
   function open(d: Dialog) {
     expandHeader(false)
-    if (d.name === 'region' && d.index < 0 && selectionGoal.current) {
-      const goal = selectionGoal.current
-      selectionGoal.current = undefined
+    if (d.name === 'region' && d.index < 0 && selectionGoal) {
+      const goal = selectionGoal
+      setSelectionGoal(undefined)
       d = {
         ...d,
         showRepeats: goal === 'partial',
-        guide: goal,
+        guide: goal === 'chartSelection' ? undefined : goal,
         draft:
           goal === 'length'
             ? { ...d.draft, mode: 3 }
-            : goal === 'grid'
-              ? { ...d.draft, mode: 5, face: 1, bands: [] }
+            : goal === 'grid' || goal === 'chartSelection'
+              ? { ...d.draft, mode: 5, face: 1, bands: [], rows: 1 }
               : d.draft,
       }
     }
@@ -521,6 +523,10 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
     setTool(t)
   }
   function select() {
+    open({ name: 'sectionKind' })
+  }
+  function beginSelection(goal?: Feature | 'chartSelection') {
+    setSelectionGoal(goal)
     close()
     setTool('select')
     edit((v) => {
@@ -537,8 +543,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
         return open({ name: 'settings', section: action })
       case 'shape':
         if (r) return open({ name: 'tasks' })
-        selectionGoal.current = action
-        return select()
+        return beginSelection(action)
       case 'stitchCount':
         return open({ name: r?.parts ? 'tasks' : 'stitchCount' })
       case 'recentRows':
@@ -556,8 +561,8 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
       case 'group':
       case 'length':
       case 'grid':
+        return beginSelection(action)
       case 'section':
-        selectionGoal.current = action
         return select()
       case 'split':
       case 'rotate':
@@ -702,6 +707,32 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
               }}
             />
           )
+        )
+      case 'sectionKind':
+        return popup(
+          tr('어떤 구간을 읽을까요?'),
+          <div className="sectionKinds">
+            <button type="button" aria-label={tr('서술형')} onClick={() => beginSelection()}>
+              <AlignLeft size={24} />
+              <span>
+                <b>{tr('서술형')}</b>
+                <small>{tr('글로 된 설명을 위에서 아래로 읽어요.')}</small>
+              </span>
+              <ChevronRight size={18} />
+            </button>
+            <button
+              type="button"
+              aria-label={tr('차트형')}
+              onClick={() => beginSelection('chartSelection')}
+            >
+              <Grid3X3 size={24} />
+              <span>
+                <b>{tr('차트형')}</b>
+                <small>{tr('차트를 넉넉히 감싸도록 두 점을 찍어 주세요.')}</small>
+              </span>
+              <ChevronRight size={18} />
+            </button>
+          </div>,
         )
       case 'welcome':
         return <Welcome close={close} practice={() => open({ name: 'tour' })} add={add} />
@@ -1407,11 +1438,13 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             tasks={d.name === 'tasks'}
             completed={index >= 0 && index < b.index}
             close={close}
-            save={(value) => {
+            save={(value, following) => {
               edit((v) => {
+                const savedIndex = index < 0 ? v.regions.length : index
                 if (index < 0) {
                   delete v.readingLine
                   v.regions.push(value)
+                  if (following) v.regions.push(following)
                 } else {
                   const prev = v.regions[index]
                   if (
@@ -1440,7 +1473,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
                   }
                   v.regions[index] = value
                 }
-                if (v.index === (index < 0 ? v.regions.length - 1 : index)) v.page = value.page
+                if (v.index === savedIndex) v.page = value.page
               })
               close()
               scroll((i) => i + 1)
@@ -1847,6 +1880,9 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             key={b.id}
             locked={locked}
             tool={tool}
+            chartSelection={
+              selectionGoal === 'chartSelection' || selectionGoal === 'grid' || editing?.mode === 5
+            }
             addSection={select}
             setTool={changeTool}
             readerPicker={readerPicker}

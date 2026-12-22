@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { RotateCcw, RotateCw, Undo2 } from 'lucide-react'
+import { ChartViewport } from './ChartViewport'
 import { CornerHandles } from './CornerHandles'
 import { RowInspector } from './ChartInspection'
 import { cornersOf, fromView, gridMap, inView, turnPoint, validGrid, curvesInView } from './chartGeometry'
@@ -12,10 +13,20 @@ import { fitCurves } from './chartCurves'
 import { adjustEdge, canFitRows, validCurves } from './rowEdges'
 import { Modal } from './ui'
 
-export function ChartGrid({ points, r, guides = true }: { points: Point[]; r: Region; guides?: boolean }) {
+export function ChartGrid({
+  points,
+  r,
+  guides = true,
+  inspectRow,
+}: {
+  points: Point[]
+  r: Region
+  guides?: boolean
+  inspectRow?: number
+}) {
   const map = gridMap(points, r.chartEdges, r.chartCurves)
   const outline = r.chartCurves ? map.area(0, 1) : points
-  const row = line(r)
+  const row = inspectRow === undefined ? line(r) : r.rows - inspectRow
   const cols =
     r.across && validAcross(r.across) ? r.across.stitches * (r.across.single ? 1 : r.across.repeats) : 0
   // Limit the number of lines on dense charts and on invalid intermediate form values.
@@ -140,6 +151,14 @@ export function ChartCorners({
   const map = gridMap(points, edges, curves)
   const position = index / r.rows
   const eligible = Number.isInteger(r.rows) && r.rows <= 500
+  const [inspection, inspect] = useState({ row: 1 })
+  // Move only on an explicit navigation request, never while dragging a handle.
+  const focus = useMemo(
+    () => ({
+      point: map.at(0.5, middle ? position : 1 - (inspection.row - 0.5) / Math.max(1, r.rows)),
+    }),
+    [inspection, middle, index, turn, r.rows],
+  )
   function reset() {
     setCurves(undefined)
     setTurn(0)
@@ -253,51 +272,50 @@ export function ChartCorners({
             <RotateCw size={18} />
           </button>
         </div>
-        <div className="scanStage">
-          {source ? (
-            <div className="scanSheet">
-              <canvas ref={target} width={1} height={1} />
-              <ChartGrid
-                r={{ ...r, chartEdges: edges, chartCurves: curves }}
-                points={points}
-                guides={guides}
-              />
-              <CornerHandles
-                canvas={target}
-                corners={points}
-                valid={validGrid}
-                update={(p) => {
-                  setCurves(undefined)
-                  move(toPage(p))
-                  tell('')
-                }}
-              />
-              {middle && (
-                <>
-                  <svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden>
-                    <polyline
-                      points={map.rule(position).join(' ')}
-                      fill="none"
-                      stroke="#116bd6"
-                      strokeWidth="2"
-                      vectorEffect="non-scaling-stroke"
-                    />
-                  </svg>
-                  <CornerHandles
-                    canvas={target}
-                    label={tr('{0}단 위 경계', r.rows - index)}
-                    corners={[map.at(0.5, position)]}
-                    valid={() => true}
-                    keyStep={0.08 / r.rows}
-                    update={([p]) => adjust(p)}
+        {source ? (
+          <ChartViewport key={turn} source={source} focus={focus}>
+            <canvas ref={target} width={1} height={1} />
+            <ChartGrid
+              r={{ ...r, chartEdges: edges, chartCurves: curves }}
+              points={points}
+              guides={guides}
+              inspectRow={eligible && r.rows >= 2 ? inspection.row : undefined}
+            />
+            <CornerHandles
+              canvas={target}
+              corners={points}
+              valid={validGrid}
+              update={(p) => {
+                setCurves(undefined)
+                move(toPage(p))
+                tell('')
+              }}
+            />
+            {middle && (
+              <>
+                <svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden>
+                  <polyline
+                    points={map.rule(position).join(' ')}
+                    fill="none"
+                    stroke="#116bd6"
+                    strokeWidth="2"
+                    vectorEffect="non-scaling-stroke"
                   />
-                </>
-              )}
-            </div>
-          ) : (
-            <small>{error || tr('불러오는 중…')}</small>
-          )}
-        </div>
+                </svg>
+                <CornerHandles
+                  canvas={target}
+                  label={tr('{0}단 위 경계', r.rows - index)}
+                  corners={[map.at(0.5, position)]}
+                  valid={() => true}
+                  keyStep={0.08 / r.rows}
+                  update={([p]) => adjust(p)}
+                />
+              </>
+            )}
+          </ChartViewport>
+        ) : (
+          <small>{error || tr('불러오는 중…')}</small>
+        )}
         {source && eligible && r.rows >= 2 && (
           <RowInspector
             canvas={source}
@@ -305,6 +323,11 @@ export function ChartCorners({
             edges={edges}
             curves={curves}
             rows={r.rows}
+            row={inspection.row}
+            jump={(row) => {
+              showMiddle(false)
+              inspect({ row })
+            }}
             nudge={nudge}
           />
         )}

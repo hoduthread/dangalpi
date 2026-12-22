@@ -121,6 +121,7 @@ type ToolbarTool = keyof typeof tools
 export type Tool = ToolbarTool | 'select' | 'rotateSelection' | 'reference' | 'portal'
 type Action = Tool | 'column'
 type Props = Base & {
+  chartSelection?: boolean
   addSection?: () => void
   highlighted?: () => void
   readerPicker?: RefObject<((target: 'split' | 'pages' | 'rotate') => void) | null>
@@ -1581,7 +1582,11 @@ export function Reader(props: Props) {
         ? tr('옮길 줄을 누르세요')
         : tr('책갈피를 놓을 줄을 누르세요'),
     stitch: tr('멈춘 코를 누르세요'),
-    select: firstCorner ? tr('대각선 반대쪽을 찍으세요') : tr('읽을 구간의 첫 모서리를 찍으세요'),
+    select: firstCorner
+      ? tr('대각선 반대쪽을 찍으세요')
+      : props.chartSelection
+        ? tr('차트를 넉넉히 감싸도록 두 점을 찍어 주세요.')
+        : tr('읽을 구간의 첫 모서리를 찍으세요'),
     rotateSelection: tr('돌려 볼 영역을 드래그하세요'),
     reference: tr('참고할 영역을 드래그하세요'),
   }
@@ -2287,6 +2292,18 @@ export function Reader(props: Props) {
                             />
                           ))}
                         {active && selection && <div className="selection" style={rect(selection)} />}
+                        {active &&
+                          tool === 'select' &&
+                          firstCorner &&
+                          lens?.sheet === n &&
+                          firstCorner.point[0] !== lens.point[0] &&
+                          firstCorner.point[1] !== lens.point[1] && (
+                            <div
+                              className="selection sectionPreview"
+                              aria-hidden="true"
+                              style={rect(box(firstCorner.point, lens.point))}
+                            />
+                          )}
                         {active && tool === 'select' && firstCorner && (
                           <div
                             className="sectionPoint"

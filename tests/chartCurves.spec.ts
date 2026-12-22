@@ -27,9 +27,11 @@ test('a bowed photo follows its printed rows after save and reload', async ({ pa
   const canvas = p.locator('.page .image canvas')
   await expect(canvas).toHaveAttribute('width', '1200')
   await click('구간 지정')
+  await click('차트형')
   const b = (await canvas.boundingBox())!
   await p.mouse.click(b.x + 0.2 * b.width, b.y + 0.2 * b.height)
   await p.mouse.click(b.x + 0.8 * b.width, b.y + 0.8 * b.height)
+  await click('차트 펼치기')
   await expect(p.locator('.chartGuess')).toContainText('18단으로 추정 · 곡선 맞춤')
   await expect(p.locator('.page .chartOverlay polyline')).toHaveCount(17)
   const rows = p.getByLabel('단수', { exact: true })

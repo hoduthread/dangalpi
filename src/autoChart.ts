@@ -164,13 +164,13 @@ function offset(a: Strip, b: Strip, top: number, height: number, pitch: number) 
   return [shift, shift + tilt]
 }
 
-function estimate(image: ImageData, points: Point[], flip: boolean) {
+function estimate(image: ImageData, points: Point[], flip: boolean, pinned = false) {
   const h = image.height
   const a = signals(image, points)
   if (!a) return
   const { strips, pitch, top, bottom, height, parts } = a
-  // Keep the two tapped corners fixed. Reconstruct the other two from the
-  // accumulated motion and count the intervals in each strip independently.
+  // Measure relative drift between strips. With four confirmed corners,
+  // constrain each edge to both endpoints while retaining the local bow.
   const drift = [[0, 0]]
   for (let i = 1; i <= parts; i++) {
     const [u, v] = offset(strips[i - 1], strips[i], top, height, pitch)
@@ -179,19 +179,17 @@ function estimate(image: ImageData, points: Point[], flip: boolean) {
   }
   const dt = drift[parts][0],
     db = drift[parts][1]
-  const ys = [
-    top - (flip ? dt : 0),
-    top + (flip ? 0 : dt),
-    bottom + (flip ? db : 0),
-    bottom - (flip ? 0 : db),
-  ]
-  const corners = points.map(([x], i): Point => [x, ys[i] / h])
+  const ys = pinned
+    ? points.map((p) => p[1] * h)
+    : [top - (flip ? dt : 0), top + (flip ? 0 : dt), bottom + (flip ? db : 0), bottom - (flip ? 0 : db)]
+  const corners = pinned ? points : points.map(([x], i): Point => [x, ys[i] / h])
   const counts: number[] = []
   const intervals: number[] = []
   for (let j = 0; j <= parts; j++) {
     const { peaks } = strips[j]
-    const y0 = ys[0] + drift[j][0],
-      y1 = ys[3] + drift[j][1]
+    const u = j / parts
+    const y0 = ys[0] + drift[j][0] + (ys[1] - ys[0] - dt) * u,
+      y1 = ys[3] + drift[j][1] + (ys[2] - ys[3] - db) * u
     let hits = 0
     let last: Peak | undefined, first: Peak | undefined
     let steps = 0
@@ -243,6 +241,7 @@ function trace(
   image: ImageData,
   measurement: NonNullable<ReturnType<typeof estimate>>,
   flip: boolean,
+  pinned = false,
 ): AutoFit | undefined {
   const { pitch, strips, review } = measurement
   let { rows, corners } = measurement
@@ -251,6 +250,16 @@ function trace(
     if (!canFitRows(count) || !validGrid(ps)) return
     const curves = fitCurves(image, ps, count)
     if (!curves || !curvesInView(ps, curves)) return
+    if (pinned) {
+      const error =
+        Math.max(
+          ...[curves[0], curves[curves.length - 1]].flatMap((col) => [
+            Math.abs(col[0]),
+            Math.abs(col[count] - 1),
+          ]),
+        ) * count
+      return { curves, delta: 0, error }
+    }
     const top = curves[flip ? curves.length - 1 : 0][0] * count
     const bottom = (curves[flip ? 0 : curves.length - 1][count] - 1) * count
     return { curves, delta: Math.round(top - bottom), error: Math.max(Math.abs(top), Math.abs(bottom)) }
@@ -258,6 +267,7 @@ function trace(
   let match = traceAt(corners, rows)
   // A stepped chart may have insufficient evidence at one edge.
   if (!match) {
+    if (pinned) return
     const parallel = corners.map(([x, y], i): Point => {
       if (i === (flip ? 0 : 1)) return [x, corners[flip ? 3 : 2][1] - (rows * pitch) / h]
       if (i === (flip ? 2 : 3)) return [x, corners[flip ? 1 : 0][1] + (rows * pitch) / h]
@@ -304,11 +314,34 @@ export function autoChart(
   points: Point[],
   flip: boolean,
   photo: boolean,
+  pinned?: { previousRows?: number; rows?:number },
 ): AutoFit | undefined {
   const { width: w, height: h } = canvas
   const rect = bounds(points)
   if (w * rect[2] < 30 || h * rect[3] < 16 || w * h > 18000000) return
   const image = canvas.getContext('2d')!.getImageData(0, 0, w, h)
+  // A corrected quadrilateral is authoritative. Estimate pitch in its own
+  // perspective, without snapping the corners back to a neighbouring grid.
+  if (pinned) {
+    if (!validGrid(points)) return
+    const direct = pinned.rows ?? chartRowEstimate(canvas, rect, points, photo)
+    if (!direct && hasColumns(image, points)) {
+      const measured = estimate(image, points, flip, true)
+      if (measured) {
+        const fit = trace(image, measured, flip, true)
+        if (fit) return { ...fit, review: true }
+      }
+    }
+    const rows = direct ?? pinned.previousRows
+    if (!rows) return
+    const curves = fitCurves(image, points, rows)
+    return {
+      rows,
+      corners: points,
+      review: true,
+      curves: curves && curvesInView(points, curves) ? curves : undefined,
+    }
+  }
   if (!hasColumns(image, points)) return
   const measured = estimate(image, points, flip)
   // A diagonal that clips the outer rows can look like a smaller, straight

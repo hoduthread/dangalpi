@@ -156,6 +156,7 @@ test('real work counts repeated uses, not demo rows or pattern details', async (
   await expect(page.locator('.freeCounter')).toBeVisible()
   await page.locator('.page canvas').waitFor()
   await click('구간 지정')
+  await click('서술형')
   const r = (await page.locator('.page canvas').boundingBox())!
   await page.mouse.click(r.x + r.width * 0.2, r.y + r.height * 0.32)
   await page.mouse.click(r.x + r.width * 0.8, r.y + r.height * 0.55)
@@ -245,6 +246,7 @@ async function chartSurvey(page: Page, baseURL?: string, photo = false, suffix =
   await expect(page.locator('.freeCounter')).toBeVisible()
   await page.locator('.page canvas').waitFor()
   await click('구간 지정')
+  await click('서술형')
   const box = (await page.locator('.page canvas').boundingBox())!
   await page.mouse.click(box.x + box.width * 0.2, box.y + box.height * 0.2)
   await page.mouse.click(box.x + box.width * 0.8, box.y + box.height * 0.8)

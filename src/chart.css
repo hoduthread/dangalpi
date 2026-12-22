@@ -228,9 +228,6 @@ dialog.wide:has(.chartFit) {
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
-.chartFit .scanStage {
-  --scan-height: clamp(144px, calc(94dvh - 498px), 58dvh);
-}
 .chartFit .spread > label {
   display: flex;
   flex-direction: row;
@@ -280,11 +277,6 @@ dialog.wide:has(.chartFit) {
 @media (max-width: 480px) {
   .chartFit .spread {
     flex-wrap: wrap;
-  }
-  .chartFit .scanStage {
-    --scan-height: clamp(130px, calc(94dvh - 555px), 46dvh);
-    height: auto;
-    min-height: 170px;
   }
 }
 .chartFlow {

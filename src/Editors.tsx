@@ -33,6 +33,7 @@ import {
 import { useRef, useState, useEffect } from 'react'
 import {
   band,
+  region,
   countAt,
   current,
   freeReading,
@@ -910,7 +911,7 @@ export function RegionEditor({
   completed: boolean
   tasks: boolean
   startNow: boolean
-  save: (r: Region) => void
+  save: (r: Region, next?: Region) => void
   close: () => void
   erase?: () => void
   redraw: () => void
@@ -930,8 +931,9 @@ export function RegionEditor({
       : initial,
   )
   const [pendingRepeat, setPendingRepeat] = useState(false)
-  const freshSelection = index < 0 && rising !== undefined && !guide
-  const [scanning, setScanning] = useState(freshSelection)
+  const freshSelection = index < 0 && rising !== undefined
+  const [following, setFollowing] = useState<ChartGuess>()
+  const [scanning, setScanning] = useState(freshSelection && initial.mode === 5)
   const [estimate, setEstimate] = useState<{ guess: ChartGuess; review: boolean } | null>()
   const [linking, connect] = useState(false)
   const [at, seek] = useState<number>()
@@ -993,10 +995,11 @@ export function RegionEditor({
   useEffect(() => {
     if (initial.rect === originalRect.current) return
     originalRect.current = initial.rect
+    setFollowing(undefined)
     setEstimate(undefined)
     setScanning(
       freshSelection &&
-        (r.mode === 0 || r.mode === 5) &&
+        r.mode === 5 &&
         !r.links &&
         !r.across &&
         !r.path &&
@@ -1198,11 +1201,18 @@ export function RegionEditor({
           book={book}
           r={r}
           rising={rising}
+          close={close}
           done={(result) => {
             setScanning(false)
             if (result === 'skip') return
             if (result === 'miss') return setEstimate(null)
+            if ('manual' in result) {
+              setEstimate(null)
+              set({ ...r, chartCorners: result.manual, chartEdges: undefined, chartCurves: undefined })
+              return
+            }
             const { guess, review } = result
+            setFollowing(result.next)
             const size = selectionSize?.[(guess.chartTurn ?? 0) % 2 ? 0 : 1]
             setEstimate({ guess, review: !!review || (!!size && tooDense(guess.rows, size)) })
             layouts.current.set(0, {
@@ -1305,6 +1315,14 @@ export function RegionEditor({
                 {tr('두 보기의 단수가 달라요. 반복 범위와 코 증감을 확인하세요.')}
               </small>
             )}
+            {following && r.mode === 5 && (
+              <div className="spread info">
+                <span>{tr('아래 {0}단 → 위 {1}단 · 두 구간으로 저장해요.', limit(r), following.rows)}</span>
+                <button type="button" className="link" onClick={() => setFollowing(undefined)}>
+                  {tr('연결 해제')}
+                </button>
+              </div>
+            )}
             <FirstFace r={{ ...r, done: displayedDone }} change={change} />
             {goal === 1 && (
               <div className="repeatBox">
@@ -1383,9 +1401,9 @@ export function RegionEditor({
                 seek={seek}
               />
             )}
-            {estimate === null && (goal === 0 || goal === 5) && (
+            {estimate === null && goal === 5 && (
               <small className="info" role="status">
-                {tr('격자를 찾지 못했어요. 차트라면 차트 ↑에서 단수를 입력하세요.')}
+                {tr('격자를 찾지 못했어요. 차트 단수를 직접 입력하세요.')}
               </small>
             )}
             {preview &&
@@ -1527,7 +1545,23 @@ export function RegionEditor({
         <button
           className="primary"
           disabled={!!issue || redrawing || pendingRepeat}
-          onClick={() => save(draft)}
+          onClick={() => {
+            if (!following || draft.mode !== 5) return save(draft)
+            const face =
+              (draft.face === 1 || draft.face === 2) && limit(draft) % 2 === 1 ? 3 - draft.face : draft.face
+            save(draft, {
+              ...region(
+                draft.page,
+                following.rect,
+                draft.title + ' · ' + tr('위쪽 차트'),
+                following.rows,
+                5,
+              ),
+              ...following,
+              face,
+              reverseChart: draft.reverseChart,
+            })
+          }}
         >
           {startNow ? tr('뜨기 시작') : index < 0 ? tr('구간 추가') : tr('저장')}
         </button>

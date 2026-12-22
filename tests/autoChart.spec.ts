@@ -1,7 +1,11 @@
 import { test, expect, type Page } from '@playwright/test'
 import { openWorkspace } from './openWorkspace'
 
-async function select(p: Page, kind: 'straight' | 'bow' | 'ruled') {
+async function select(
+  p: Page,
+  kind: 'straight' | 'bow' | 'ruled' | 'tall',
+  action: 'confirm' | 'written' | 'adjust' = 'confirm',
+) {
   await openWorkspace(p, '/')
   const click = (name: string) => p.getByRole('button', { name, exact: true }).click()
   const url = await p.evaluate((kind) => {
@@ -12,6 +16,11 @@ async function select(p: Page, kind: 'straight' | 'bow' | 'ruled') {
     ctx.fillStyle = 'white'
     ctx.fillRect(0, 0, c.width, c.height)
     ctx.fillStyle = '#343434'
+    if (kind === 'tall') {
+      for (let x = 510; x <= 690; x += 15) ctx.fillRect(x, 180, 2, 540)
+      for (let y = 180; y <= 720; y += 12) ctx.fillRect(510, y, 180, 2)
+      return c.toDataURL()
+    }
     for (let x = 240; x <= 960; x++) {
       const u = (x - 240) / 720
       const y = 180 + (kind === 'bow' ? Math.round(90 * u - 35 * Math.sin(Math.PI * u)) : 0)
@@ -28,11 +37,84 @@ async function select(p: Page, kind: 'straight' | 'bow' | 'ruled') {
   const canvas = p.locator('.page .image canvas')
   await expect(canvas).toHaveAttribute('width', '1200')
   await click('구간 지정')
+  await click(action === 'written' ? '서술형' : '차트형')
   const box = (await canvas.boundingBox())!
-  await p.mouse.click(box.x + 0.2 * box.width, box.y + 0.8 * box.height)
-  await p.mouse.click(box.x + 0.8 * box.width, box.y + (kind === 'bow' ? 0.3 : 0.2) * box.height)
+  await p.mouse.click(box.x + (kind === 'tall' ? 0.425 : 0.2) * box.width, box.y + 0.8 * box.height)
+  await p.mouse.click(
+    box.x + (kind === 'tall' ? 0.575 : 0.8) * box.width,
+    box.y + (kind === 'bow' ? 0.3 : 0.2) * box.height,
+  )
+  if (action === 'written') return click
+  const handles = p.locator('.cornerCheck .scanHandle')
+  await expect(handles).toHaveCount(4)
+  if (kind === 'tall') {
+    await expect(p.locator('.cornerCheck .gridMini')).toBeHidden()
+    await click('너비에 맞추기')
+    await expect(p.locator('.cornerCheck .gridMini')).toBeVisible()
+  }
+  if (action === 'adjust') {
+    const corner = handles.first()
+    const x = (await corner.boundingBox())!.x
+    await corner.press('ArrowRight')
+    expect((await corner.boundingBox())!.x).toBeGreaterThan(x)
+    await click('되돌리기')
+    expect((await corner.boundingBox())!.x).toBeCloseTo(x, 1)
+    await corner.press('Shift+ArrowRight')
+    await expect(p.locator('.cornerCheck')).toContainText('단수를 다시')
+  }
+  await click('차트 펼치기')
   return click
 }
+
+test('tall chart inspection follows checkpoints, zoom and overview without changing the crop', async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 960, height: 1160 })
+  const click = await select(p, 'tall')
+  await click('확대 확인')
+  const fit = p.locator('.chartFit')
+  const view = fit.locator('.gridScroll')
+  const top = () => view.evaluate((el) => el.scrollTop)
+  const box = fit.locator('.scanSheet')
+  const outline = fit.locator('.chartGrid polygon').last()
+  const shape = await outline.getAttribute('points')
+  await expect(fit.getByRole('button', { name: '너비에 맞추기' })).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(top).toBeGreaterThan(600)
+  const bottom = await top()
+  const handle = fit.locator('.scanHandle').last()
+  await expect(handle).toBeInViewport()
+  const point = (await handle.boundingBox())!
+  await p.mouse.move(point.x + point.width / 2, point.y + point.height / 2)
+  await p.mouse.down()
+  await expect(fit.locator('.scanLoupe')).toBeInViewport({ ratio: 0.95 })
+  await p.mouse.up()
+  const tabs = fit.locator('.inspectChoice button')
+  await tabs.nth(1).click()
+  await expect.poll(top).toBeLessThan(bottom * 0.75)
+  expect(await top()).toBeGreaterThan(bottom * 0.25)
+  await tabs.last().click()
+  await expect.poll(top).toBeLessThan(50)
+  const mini = fit.locator('.gridMini canvas')
+  const dims = (await mini.boundingBox())!
+  await mini.click({ position: { x: dims.width / 2, y: dims.height - 5 } })
+  await expect.poll(top).toBeGreaterThan(bottom * 0.8)
+  await mini.click({ position: { x: dims.width / 2, y: dims.height / 3 } })
+  const width = (await box.boundingBox())!.width
+  await fit.getByRole('button', { name: '차트 확대' }).click()
+  await expect.poll(async () => (await box.boundingBox())!.width).toBeGreaterThan(width * 1.3)
+  const center = await view.evaluate((el) => (el.scrollTop + el.clientHeight / 2) / el.scrollHeight)
+  expect(center).toBeCloseTo(1 / 3, 1)
+  await click('전체 보기')
+  for (const h of await fit.locator('.scanHandle').all()) await expect(h).toBeInViewport()
+  await p.setViewportSize({ width: 375, height: 812 })
+  await click('너비에 맞추기')
+  await expect(mini).toBeHidden()
+  await expect.poll(top).toBeLessThan(50)
+  await tabs.first().click()
+  await expect.poll(top).toBeGreaterThan(100)
+  expect(await fit.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await expect(outline).toHaveAttribute('points', shape!)
+})
 
 for (const kind of ['straight', 'bow'] as const) {
   test(kind + ' grid needs only the opposite corners and confirmation', async ({ page: p }) => {
@@ -54,13 +136,11 @@ for (const kind of ['straight', 'bow'] as const) {
   })
 }
 
-test('horizontal rules alone leave the text layout and manual chart controls available', async ({
-  page: p,
-}) => {
+test('horizontal rules preserve the explicitly chosen chart with manual controls', async ({ page: p }) => {
   const click = await select(p, 'ruled')
   await expect(p.locator('.regionEditor')).toContainText('격자를 찾지 못했어요')
   await expect(p.locator('.chartGuess')).toHaveCount(0)
-  await click('차트 ↑')
+  await expect(p.getByRole('button', { name: '차트 ↑' })).toHaveAttribute('aria-pressed', 'true')
   await p.getByLabel('단수', { exact: true }).fill('16')
   await click('편집 취소')
   await expect(p.locator('.regionEditor')).toHaveCount(0)
@@ -132,4 +212,27 @@ test.describe('phone chart', () => {
     await click('적용')
     await expect(p.getByLabel('단수', { exact: true })).toHaveValue('16')
   })
+})
+
+test('a grid cannot override a written selection', async ({ page: p }) => {
+  const click = await select(p, 'straight', 'written')
+  await expect(p.getByRole('button', { name: '한 줄씩 ↓', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await expect(p.locator('.cornerCheck,.chartGuess,.flatEditor')).toHaveCount(0)
+  await click('편집 취소')
+})
+test('adjusted corners are kept after fitting and after save', async ({ page: p }) => {
+  const click = await select(p, 'straight', 'adjust')
+  await expect(p.getByLabel('단수', { exact: true })).toHaveValue('18')
+  const outline = p.locator('.chartOutline').first()
+  await expect(outline).toHaveAttribute('points', /.+/)
+  const points = await outline.getAttribute('points')
+  await click('뜨기 시작')
+  await expect(p.locator('.saveStatus')).toHaveText('기기에 저장됨')
+  await p.reload()
+  await click('구간 설정')
+  await expect(outline).toHaveAttribute('points', points!)
+  await expect(p.locator('.cornerCheck')).toHaveCount(0)
 })

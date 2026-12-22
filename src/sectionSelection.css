@@ -1,0 +1,112 @@
+dialog:has(.sectionKinds) {
+  width: min(440px, calc(100% - 24px));
+}
+.sectionKinds {
+  display: grid;
+  gap: 10px;
+}
+.sectionKinds button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 15px;
+  padding: 17px 16px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  text-align: left;
+  white-space: normal;
+  color: var(--green);
+}
+.sectionKinds button:is(:hover, :focus-visible) {
+  background: var(--mint);
+  border-color: var(--green);
+}
+.sectionKinds button > span {
+  flex: 1;
+  display: grid;
+  gap: 5px;
+  line-height: 1.35;
+  color: var(--ink);
+}
+.sectionKinds b {
+  font-size: 17px;
+}
+.sectionKinds small {
+  font-size: 14px;
+  font-weight: 400;
+  color: #63655e;
+  word-break: keep-all;
+}
+.sectionKinds button > svg {
+  flex: none;
+}
+.sectionKinds button > svg:first-child {
+  width: 26px;
+  height: 26px;
+}
+.cornerCheck p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  word-break: keep-all;
+}
+.cornerCheck .spread {
+  font-size: 14px;
+  gap: 8px;
+  color: var(--green);
+}
+.cornerCheck .primary {
+  min-height: 45px;
+}
+.sectionPreview.selection {
+  background: #249b761c;
+  border-color: #0d745b;
+  box-shadow:
+    0 0 0 1px #ffffffa6,
+    inset 0 0 0 1px #ffffff85;
+  pointer-events: none;
+}
+@media (max-width: 480px) {
+  .sectionKinds button {
+    padding: 15px 12px;
+    gap: 10px;
+  }
+  .sectionKinds small {
+    font-size: 13px;
+  }
+}
+
+.gridOptions {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.gridOptions button {
+  flex: 1 1 auto;
+  font-size: 13px;
+  min-height: 36px;
+  padding: 6px;
+  background: var(--tint);
+}
+.gridOptions button[aria-pressed='true'] {
+  color: white;
+  background: var(--green);
+}
+.cornerCheck:has(.gridOptions) .gridWindow {
+  height: clamp(164px, calc(94dvh - 475px), 55dvh);
+}
+.cornerCheck .gridTrim {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+}
+.cornerCheck .gridTrim input {
+  width: 18px;
+  height: 18px;
+}
+.cornerCheck input.gridRowInput {
+  width: 80px;
+  min-width: 60px;
+  text-align: center;
+}

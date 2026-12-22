@@ -79,6 +79,8 @@ export function RowInspector({
   edges,
   curves,
   rows,
+  row,
+  jump,
   nudge,
 }: {
   canvas: HTMLCanvasElement
@@ -86,13 +88,13 @@ export function RowInspector({
   edges?: number[]
   curves?: number[][]
   rows: number
+  row: number
+  jump: (row: number) => void
   nudge: (index: number, offset: number) => void
 }) {
-  const [step, pick] = useState(0)
   const [u, pan] = useState(0.5)
   const target = useRef<HTMLCanvasElement>(null)
   const choices = [...new Set([1, Math.ceil(rows / 2), rows])]
-  const row = choices[step] ?? 1
   const i = rows - row
   const anchor = useRef<{ x: number; u: number } | undefined>(undefined)
   const scale = useRef(1)
@@ -125,8 +127,8 @@ export function RowInspector({
   return (
     <div className="rowInspector">
       <div className="inspectChoice">
-        {choices.map((n, k) => (
-          <button key={n} type="button" aria-pressed={row === n} onClick={() => pick(k)}>
+        {choices.map((n) => (
+          <button key={n} type="button" aria-pressed={row === n} onClick={() => jump(n)}>
             {tr(n === 1 ? '첫 단' : n === rows ? '마지막 단' : '중간 단')} · {n}
           </button>
         ))}
