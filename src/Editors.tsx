@@ -387,6 +387,7 @@ function RepeatSetup({
       rows,
       bands: [],
       chartEdges: undefined,
+      chartCurves: undefined,
       path: undefined,
       cursor: 0,
       ...(perRow ? { counters: [{ ...r.counters[0], times: 0 }] } : {}),
@@ -452,7 +453,7 @@ function RepeatSetup({
           <div className="repeatTools">
             <button type="button" aria-haspopup="dialog" onClick={() => aligning('auto')}>
               <Scan size={16} /> {tr('격자 자동 맞춤')}
-              {r.chartEdges ? <Check size={16} /> : <ArrowRight size={16} />}
+              {r.chartEdges || r.chartCurves ? <Check size={16} /> : <ArrowRight size={16} />}
             </button>
           </div>
         )}
@@ -501,9 +502,18 @@ function RepeatSetup({
             book={book}
             r={at === undefined ? r : { ...r, done: at }}
             close={() => aligning(false)}
-            apply={(chartCorners, chartEdges, chartTurn) => {
-              const unchanged = chartCorners === r.chartCorners && chartEdges === r.chartEdges
-              change({ chartCorners, chartEdges, chartTurn, path: unchanged ? r.path : undefined })
+            apply={(chartCorners, chartEdges, chartTurn, chartCurves) => {
+              const unchanged =
+                chartCorners === r.chartCorners &&
+                chartEdges === r.chartEdges &&
+                chartCurves === r.chartCurves
+              change({
+                chartCorners,
+                chartEdges,
+                chartTurn,
+                chartCurves,
+                path: unchanged ? r.path : undefined,
+              })
               aligning(false)
             }}
           />
@@ -908,6 +918,7 @@ export function RegionEditor({
       rect: initial.rect,
       ...chartOrientation(initial.page, initial.rect),
       chartEdges: undefined,
+      chartCurves: undefined,
       path: undefined,
       bands: [],
       sourceBands: undefined,
@@ -941,6 +952,7 @@ export function RegionEditor({
     reverseChart: r.mode === 5 ? r.reverseChart : undefined,
     chartCorners: r.mode === 5 ? r.chartCorners : undefined,
     chartEdges: r.mode === 5 ? r.chartEdges : undefined,
+    chartCurves: r.mode === 5 ? r.chartCurves : undefined,
     chartTurn: r.mode === 5 ? r.chartTurn : undefined,
     cursor: r.mode === 5 ? (gridChanged || initial.mode !== 5 ? 0 : initial.cursor) : r.cursor,
     targetCm: r.mode === 3 ? decimal(length) : undefined,

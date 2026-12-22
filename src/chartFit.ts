@@ -1,5 +1,6 @@
 import { bounds, chartView, gridMap, inView, validGrid } from './chartGeometry.ts'
 import type { Point } from './model.ts'
+import { printedGrid } from './printedGrid.ts'
 
 type Peak = { p: number; strength: number }
 export type GridFit = { corners: Point[]; edges: number[]; matched: number }
@@ -124,7 +125,7 @@ function trace(list: Peak[], top: number, bottom: number, n: number) {
   return best
 }
 
-export function fitGrid(canvas: HTMLCanvasElement, points: Point[], rows: number) {
+export function fitGrid(canvas: HTMLCanvasElement, points: Point[], rows: number, photo = false) {
   if (!Number.isInteger(rows) || rows < 4 || rows > 500) return
   const [x, y, w, h] = bounds(points)
   const width = Math.round(w * canvas.width),
@@ -161,6 +162,22 @@ export function fitGrid(canvas: HTMLCanvasElement, points: Point[], rows: number
       if (px < 0 || py < 0 || px >= src.width || py >= src.height) continue
       const k = (py * src.width + px) * 4
       pixels[i * W + j] = 255 - ((src.data[k] + src.data[k + 1] * 2 + src.data[k + 2]) >> 2)
+    }
+  }
+  if (photo && height / rows >= 14) {
+    const grid = printedGrid(width, height, (x, y) => pixels[(y + padY) * W + x + padX])
+    if (grid && grid.rows === rows) {
+      const corners = [
+        map.at(0, grid.top(0) / height),
+        map.at(1, grid.top(1) / height),
+        map.at(1, grid.bottom(1) / height),
+        map.at(0, grid.bottom(0) / height),
+      ]
+      if (
+        corners.every((p) => p.every((v) => v >= 0 && v <= 1)) &&
+        validGrid(inView(chartView(bounds(points)), corners))
+      )
+        return { corners, edges: Array.from({ length: rows + 1 }, (_, i) => i / rows), matched: rows }
     }
   }
   const radiusPx = Math.max(3, Math.round((height / rows) * 0.17))

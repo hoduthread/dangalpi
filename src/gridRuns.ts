@@ -1,7 +1,7 @@
 import type { Run } from './chartPath.ts'
 
-// Estimate column pitch from long vertical strokes. Do not use visible ink
-// inside the cell to decide whether a stitch exists.
+// Estimate column pitch from long vertical strokes. Symbols alone are never
+// enough to establish a stitch: they must sit inside a ruled span.
 export function detectRuns(image: ImageData, rows: number): Run[][] | undefined {
   const { width: w, height: h, data } = image
   const step = h / rows
@@ -10,21 +10,27 @@ export function detectRuns(image: ImageData, rows: number): Run[][] | undefined 
     const i = (y * w + x) * 4
     return 255 - ((data[i] + data[i + 1] * 2 + data[i + 2]) >> 2)
   }
+  // A printed line is darker than the paper on either side. An absolute ink
+  // threshold also counts grey no-stitch areas and shadows as solid lines.
+  const gap = Math.max(2, Math.round(step * 0.2))
   const strength = new Float32Array(w)
   const walls: Uint8Array[] = []
   for (let r = 0; r < rows; r++) {
     const row = new Uint8Array(w)
     for (let x = 0; x < w; x++) {
-      let min = 255
-      for (let y = Math.round((r + 0.12) * step); y < Math.round((r + 0.88) * step); y++)
-        min = Math.min(min, ink(x, y))
-      // Ignore uniform backgrounds and broad bands of shading.
-      row[x] = min
-    }
-    const raw = row.slice()
-    const gap = Math.max(2, Math.round(step * 0.22))
-    for (let x = 0; x < w; x++) {
-      row[x] = Math.max(0, raw[x] - Math.min(raw[Math.max(0, x - gap)], raw[Math.min(w - 1, x + gap)]))
+      let hits = 0,
+        sum = 0
+      const top = Math.round((r + 0.15) * step),
+        bottom = Math.round((r + 0.85) * step)
+      for (let y = top; y < bottom; y++) {
+        const bg = Math.max(x >= gap ? ink(x - gap, y) : 0, x + gap < w ? ink(x + gap, y) : 0)
+        const contrast = ink(x, y) - bg
+        if (contrast >= 18) {
+          hits++
+          sum += contrast
+        }
+      }
+      if (hits >= (bottom - top) * 0.48) row[x] = sum / hits
       strength[x] += row[x]
     }
     walls.push(row)
@@ -111,7 +117,7 @@ export function detectRuns(image: ImageData, rows: number): Run[][] | undefined 
     origin = (sy - pitch * sx) / total
   }
   if (!Number.isFinite(pitch) || pitch < 3) return
-  const tol = Math.max(1.2, pitch * 0.16)
+  const tol = Math.max(1.2, pitch * 0.32)
   origin -= pitch * Math.floor((origin + tol) / pitch)
   const xs: number[] = []
   for (let x = origin; x < w + tol; x += pitch) {
@@ -127,41 +133,74 @@ export function detectRuns(image: ImageData, rows: number): Run[][] | undefined 
     }
     xs.push(Math.max(0, Math.min(w, best + 0.5)))
   }
+  // Search around each expected boundary separately. A photographed grid
+  // may bend by several pixels across a row, even after perspective fitting.
+  function rail(a: number, b: number, edge: number) {
+    const start = Math.floor(a + (b - a) * 0.18)
+    const end = Math.ceil(b - (b - a) * 0.18)
+    const pos = edge * step
+    const radius = Math.max(1.5, step * 0.29)
+    for (let y = Math.max(0, Math.floor(pos - radius)); y < Math.min(h, pos + radius); y++) {
+      let count = 0
+      for (let x = start; x < end; x++) {
+        const bg = Math.max(y >= gap ? ink(x, y - gap) : 0, y + gap < h ? ink(x, y + gap) : 0)
+        if (ink(x, y) - bg >= 17) count++
+      }
+      if (count >= (end - start) * 0.58) return true
+    }
+    return false
+  }
+  const rails = Array.from({ length: rows + 1 }, (_, r) => xs.slice(1).map((b, i) => rail(xs[i], b, r)))
   const runs = walls.map((wall, r) => {
     const borders = xs.map((x) => {
       for (let i = Math.max(0, Math.floor(x - tol)); i <= Math.min(w - 1, Math.ceil(x + tol) - 1); i++)
         if (wall[i] >= 21) return true
       return false
     })
+    // Cables and decreases can replace several interior dividers with one
+    // symbol. Require two real end walls, continuous rules and a marking
+    // spanning the interior. Never bridge an unprinted gap between branches.
+    const cells = xs
+      .slice(1)
+      .map(
+        (_, i) =>
+          borders[i] &&
+          borders[i + 1] &&
+          ((rails[r][i] && rails[r + 1][i]) || (r === 0 && rails[1][i]) || (r === rows - 1 && rails[r][i])),
+      )
+    let first = -1
+    for (let i = 0; i < xs.length; i++) {
+      if (!borders[i]) continue
+      if (first >= 0 && i - first >= 2 && i - first <= 12) {
+        let ruled = true
+        for (let j = first; j < i; j++) {
+          if (!rails[r][j] || !rails[r + 1][j]) ruled = false
+        }
+        if (ruled) {
+          let marked = 0
+          const start = Math.ceil(xs[first] + pitch * 0.2),
+            end = Math.floor(xs[i] - pitch * 0.2)
+          for (let x = start; x < end; x++) {
+            let lo = 255,
+              hi = 0
+            for (let y = Math.round((r + 0.2) * step); y < Math.round((r + 0.8) * step); y++) {
+              const v = ink(x, y)
+              lo = Math.min(lo, v)
+              hi = Math.max(hi, v)
+            }
+            if (hi - lo >= 32) marked++
+          }
+          if (marked >= (end - start) * 0.38) cells.fill(true, first, i)
+        }
+      }
+      first = i
+    }
     const result: Run[] = []
     let active: Run | undefined
     for (let i = 0; i + 1 < xs.length; i++) {
-      // Two walls alone could be the opposite sides of a one-cell gap.
       const a = xs[i],
         b = xs[i + 1]
-      let supported = 0,
-        both = 0,
-        samples = 0
-      for (let j = Math.floor(a + pitch * 0.22); j < b - pitch * 0.22; j++) {
-        let matches = 0
-        for (const edge of [r, r + 1]) {
-          let best = 0
-          const pos = edge * step
-          for (let y = Math.max(0, Math.floor(pos - 1.5)); y < Math.min(h, pos + 1.5); y++)
-            best = Math.max(best, ink(j, y))
-          if (best >= 20) matches++
-        }
-        if (matches) supported++
-        if (matches === 2) both++
-        samples++
-      }
-      const left = borders[i],
-        right = borders[i + 1]
-      const outer = r === 0 || r === rows - 1
-      if (
-        (left && right && supported >= samples * 0.45 && (outer || both >= samples * 0.35)) ||
-        ((left || right) && both >= samples * 0.85)
-      ) {
+      if (cells[i]) {
         if (!active) {
           active = { left: a / w, right: b / w, cells: 0 }
           result.push(active)

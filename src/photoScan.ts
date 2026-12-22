@@ -1,5 +1,5 @@
 import type { Book, Point } from './model.ts'
-import { rowPosition } from './rowEdges.ts'
+import { rowPosition, curvedPosition } from './rowEdges.ts'
 
 // Clockwise, in normalized coordinates after EXIF orientation and the user's quarter turns.
 export type Scan = { corners: Point[]; turn: number; light: number; sharp: number }
@@ -115,7 +115,13 @@ export function projection(points: Point[], w: number, h: number) {
   }
 }
 
-export async function rectify(src: ImageData, points: Point[], signal?: AbortSignal, edges?: number[]) {
+export async function rectify(
+  src: ImageData,
+  points: Point[],
+  signal?: AbortSignal,
+  edges?: number[],
+  curves?: number[][],
+) {
   const { width: w, height: h, data: s } = src
   const m = projection(points, w, h)
   const out = new ImageData(m.width, m.height)
@@ -125,9 +131,10 @@ export async function rectify(src: ImageData, points: Point[], signal?: AbortSig
       await new Promise((resolve) => setTimeout(resolve, 0))
       signal?.throwIfAborted()
     }
-    const v = rowPosition((y + 0.5) / m.height, edges)
+    const row = rowPosition((y + 0.5) / m.height, edges)
     for (let x = 0; x < m.width; x++, i += 4) {
       const u = (x + 0.5) / m.width,
+        v = curves ? curvedPosition(u, row, curves) : row,
         z = 1 + m.g * u + m.k * v
       const px = bound((m.ax + m.bx * u + m.dx * v) / z - 0.5, w - 1)
       const py = bound((m.ay + m.by * u + m.dy * v) / z - 0.5, h - 1)

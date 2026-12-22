@@ -21,10 +21,14 @@ export function RowSuggestion({
 }) {
   const { canvas } = useCanvas(book, r.page, 'crop')
   const count = useMemo(
-    () => canvas && chartRowEstimate(canvas, r.rect, r.chartCorners),
-    [canvas, r.rect, r.chartCorners],
+    () =>
+      !r.chartEdges &&
+      !r.chartCurves &&
+      canvas &&
+      chartRowEstimate(canvas, r.rect, r.chartCorners, book.kind === 'image'),
+    [canvas, r.rect, r.chartCorners, r.chartEdges, r.chartCurves, book.kind],
   )
-  if (r.chartEdges || !count || count === r.rows) return null
+  if (r.chartCurves || r.chartEdges || !count || count === r.rows) return null
   if (!r.chartCorners && selectionSize && tooDense(count, selectionSize[1]))
     return (
       <small className="rowCaution">

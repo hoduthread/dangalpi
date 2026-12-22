@@ -1,3 +1,47 @@
+// Uniform horizontal samples of the vertical positions of all rules,
+// in the coordinate system of the four-corner projection.
+export function validCurves(curves: number[][], rows: number) {
+  return (
+    Array.isArray(curves) &&
+    curves.length >= 3 &&
+    curves.length <= 65 &&
+    Number.isInteger(rows) &&
+    rows >= 1 &&
+    rows <= 500 &&
+    curves.every(
+      (col) =>
+        Array.isArray(col) &&
+        col.length === rows + 1 &&
+        col.every((v, i) => Number.isFinite(v) && v >= -0.2 && v <= 1.2 && (!i || v > col[i - 1])),
+    )
+  )
+}
+
+export function curvedPosition(u: number, v: number, cols: number[][]) {
+  const x = Math.max(0, Math.min(1, u)) * (cols.length - 1)
+  const j = Math.min(Math.floor(x), cols.length - 2)
+  const y = v * (cols[0].length - 1)
+  const i = Math.max(0, Math.min(Math.floor(y), cols[0].length - 2))
+  const a = cols[j],
+    b = cols[j + 1]
+  const left = a[i] + (y - i) * (a[i + 1] - a[i])
+  const right = b[i] + (y - i) * (b[i + 1] - b[i])
+  return left + (x - j) * (right - left)
+}
+
+export function curvedFraction(u: number, v: number, cols: number[][]) {
+  const n = cols[0].length - 1
+  let lo = 0,
+    hi = n
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1
+    if (curvedPosition(u, mid / n, cols) <= v) lo = mid
+    else hi = mid
+  }
+  const a = curvedPosition(u, lo / n, cols)
+  return (lo + (v - a) / (curvedPosition(u, hi / n, cols) - a)) / n
+}
+
 export function validEdges(edges: number[], rows: number) {
   return (
     Array.isArray(edges) &&

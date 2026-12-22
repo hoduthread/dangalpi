@@ -2,17 +2,19 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { RotateCcw, RotateCw, Undo2 } from 'lucide-react'
 import { CornerHandles } from './CornerHandles'
 import { RowInspector } from './ChartInspection'
-import { cornersOf, fromView, gridMap, inView, turnPoint, validGrid } from './chartGeometry'
+import { cornersOf, fromView, gridMap, inView, turnPoint, validGrid, curvesInView } from './chartGeometry'
 import { validAcross } from './chart'
 import { tr } from './i18n'
 import { line, type Book, type Point, type Region } from './model'
 import { useChartSource } from './chartSource'
 import { fitGrid } from './chartFit'
-import { adjustEdge } from './rowEdges'
+import { fitCurves } from './chartCurves'
+import { adjustEdge, validCurves } from './rowEdges'
 import { Modal } from './ui'
 
 export function ChartGrid({ points, r, guides = true }: { points: Point[]; r: Region; guides?: boolean }) {
-  const map = gridMap(points, r.chartEdges)
+  const map = gridMap(points, r.chartEdges, r.chartCurves)
+  const outline = r.chartCurves ? map.area(0, 1) : points
   const row = line(r)
   const cols =
     r.across && validAcross(r.across) ? r.across.stitches * (r.across.single ? 1 : r.across.repeats) : 0
@@ -22,6 +24,18 @@ export function ChartGrid({ points, r, guides = true }: { points: Point[]; r: Re
     const step = n > 100 ? Math.ceil(n / 100) * 5 : 1
     return Array.from({ length: Math.floor((n - 1) / step) }, (_, j) => {
       const i = (j + 1) * step
+      if (horizontal && r.chartCurves)
+        return (
+          <polyline
+            key={i}
+            points={map.rule(i / n).join(' ')}
+            stroke="#087d70"
+            fill="none"
+            strokeOpacity={i % 5 === 0 ? 0.82 : 0.45}
+            strokeDasharray="3 3"
+            vectorEffect="non-scaling-stroke"
+          />
+        )
       const [x1, y1] = horizontal ? map.at(0, i / n) : map.at(i / n, 0)
       const [x2, y2] = horizontal ? map.at(1, i / n) : map.at(i / n, 1)
       return (
@@ -41,7 +55,7 @@ export function ChartGrid({ points, r, guides = true }: { points: Point[]; r: Re
   }
   return (
     <svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true" className="chartGrid">
-      <path fillRule="evenodd" d={'M0 0H1V1H0Z M' + points.join(' L') + 'Z'} fill="#20292255" />
+      <path fillRule="evenodd" d={'M0 0H1V1H0Z M' + outline.join(' L') + 'Z'} fill="#20292255" />
       {rules(r.rows, true)}
       {rules(cols, false)}
       {guides && r.rows > 0 && (
@@ -54,7 +68,7 @@ export function ChartGrid({ points, r, guides = true }: { points: Point[]; r: Re
         />
       )}
       <polygon
-        points={points.join(' ')}
+        points={outline.join(' ')}
         stroke="#137561"
         fill="none"
         strokeWidth="1.5"
@@ -75,7 +89,7 @@ export function ChartCorners({
   r: Region
   close: () => void
   auto?: boolean
-  apply: (points?: Point[], edges?: number[], turn?: number) => void
+  apply: (points?: Point[], edges?: number[], turn?: number, curves?: number[][]) => void
 }) {
   const { canvas: original, view, error } = useChartSource(book, r)
   const [turn, setTurn] = useState(r.chartTurn ?? 0)
@@ -93,6 +107,7 @@ export function ChartCorners({
   const target = useRef<HTMLCanvasElement>(null)
   const [guides, toggle] = useState(true)
   const [edges, setEdges] = useState(r.chartEdges)
+  const [curves, setCurves] = useState(r.chartCurves)
   const [anchors, setAnchors] = useState<number[]>([])
   const [middle, showMiddle] = useState(false)
   const [index, select] = useState(Math.floor(r.rows / 2))
@@ -112,6 +127,7 @@ export function ChartCorners({
     const raw = edited ?? cornersOf(r.rect)
     move(raw.map((_, i) => raw[(i + 4 - by) % 4]))
     setTurn((turn + by + 4) % 4)
+    setCurves(undefined)
     setEdges(undefined)
     setAnchors([])
     showMiddle(false)
@@ -128,10 +144,11 @@ export function ChartCorners({
       snap()
     }
   }, [source])
-  const map = gridMap(points, edges)
+  const map = gridMap(points, edges, curves)
   const position = index / r.rows
   const eligible = Number.isInteger(r.rows) && r.rows <= 500
   function reset() {
+    setCurves(undefined)
     setTurn(0)
     move(undefined)
     setEdges(undefined)
@@ -141,19 +158,41 @@ export function ChartCorners({
   }
   function snap() {
     if (!source) return
-    const result = fitGrid(source, points, r.rows)
+    const result = fitGrid(source, points, r.rows, book.kind === 'image')
     if (!result || !validGrid(result.corners)) {
       tell(tr('격자가 불분명해요. 단수와 네 모서리를 확인하세요.'))
       return
     }
     move(toPage(result.corners))
+    setCurves(undefined)
     setEdges(result.edges)
     setAnchors([])
     toggle(true)
     showMiddle(false)
     tell(tr('{0}단에 맞췄어요. 첫 단과 마지막 단을 확인하세요.', r.rows))
   }
+  function follow() {
+    if (!source) return
+    const data = source.getContext('2d')!.getImageData(0, 0, source.width, source.height)
+    const result = fitCurves(data, points, r.rows)
+    if (!result || !curvesInView(points, result)) {
+      tell(tr('격자가 불분명해요. 단수와 네 모서리를 확인하세요.'))
+      return
+    }
+    if (!edited) move(cornersOf(r.rect))
+    setCurves(result)
+    setEdges(undefined)
+    setAnchors([])
+    toggle(true)
+    showMiddle(false)
+    tell(tr('곡선을 따라 맞췄어요. 첫 단과 중간 단, 마지막 단을 확인하세요.'))
+  }
   function adjust(p: Point, boundary = index) {
+    if (curves) {
+      const offset = map.inverse(p)[1] - boundary / r.rows
+      shiftCurve(boundary, offset)
+      return
+    }
     const original = edges ?? Array.from({ length: r.rows + 1 }, (_, i) => i / r.rows)
     const v = gridMap(points).inverse(p)[1]
     setEdges(adjustEdge(original, boundary, v, anchors))
@@ -161,7 +200,25 @@ export function ChartCorners({
     if (!anchors.includes(boundary)) setAnchors([...anchors, boundary])
     tell('')
   }
+  function shiftCurve(boundary: number, offset: number) {
+    if (!curves) return
+    const next = curves.map((col) => {
+      const v = col[boundary] + offset
+      const target = Math.max(
+        (col[boundary - 1] ?? -0.2) + 0.2 / r.rows,
+        Math.min((col[boundary + 1] ?? 1.2) - 0.2 / r.rows, v),
+      )
+      return col.map((y, i) => (i === boundary ? target : y))
+    })
+    if (!validCurves(next, r.rows) || !curvesInView(points, next)) return
+    setCurves(next)
+    tell('')
+  }
   function nudge(boundary: number, offset: number) {
+    if (curves) {
+      shiftCurve(boundary, offset / r.rows)
+      return
+    }
     const base = gridMap(points)
     if (boundary > 0 && boundary < r.rows) {
       select(boundary)
@@ -207,12 +264,17 @@ export function ChartCorners({
           {source ? (
             <div className="scanSheet">
               <canvas ref={target} width={1} height={1} />
-              <ChartGrid r={{ ...r, chartEdges: edges }} points={points} guides={guides} />
+              <ChartGrid
+                r={{ ...r, chartEdges: edges, chartCurves: curves }}
+                points={points}
+                guides={guides}
+              />
               <CornerHandles
                 canvas={target}
                 corners={points}
                 valid={validGrid}
                 update={(p) => {
+                  setCurves(undefined)
                   move(toPage(p))
                   tell('')
                 }}
@@ -221,7 +283,8 @@ export function ChartCorners({
                 <>
                   <svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden>
                     <polyline
-                      points={[map.at(0, position), map.at(1, position)].join(' ')}
+                      points={map.rule(position).join(' ')}
+                      fill="none"
                       stroke="#116bd6"
                       strokeWidth="2"
                       vectorEffect="non-scaling-stroke"
@@ -243,13 +306,31 @@ export function ChartCorners({
           )}
         </div>
         {source && eligible && r.rows >= 2 && (
-          <RowInspector canvas={source} points={points} edges={edges} rows={r.rows} nudge={nudge} />
+          <RowInspector
+            canvas={source}
+            points={points}
+            edges={edges}
+            curves={curves}
+            rows={r.rows}
+            nudge={nudge}
+          />
         )}
         {eligible && r.rows >= 2 && (
           <div className="fitActions">
             {r.rows >= 4 && (
               <button className="soft" type="button" disabled={!source} onClick={snap}>
                 {tr('격자 자동 맞춤')}
+              </button>
+            )}
+            {r.rows >= 4 && (
+              <button
+                className="soft"
+                type="button"
+                disabled={!source}
+                aria-pressed={!!curves}
+                onClick={follow}
+              >
+                {tr('곡선 맞춤')}
               </button>
             )}
             <button
@@ -282,7 +363,7 @@ export function ChartCorners({
         )}
         {middle && <small>{tr('파란 점을 위아래로 움직이세요. 다른 경계도 이어서 맞출 수 있어요.')}</small>}
         {status && <small role="status">{status}</small>}
-        {r.path && (edited !== r.chartCorners || edges !== r.chartEdges) && (
+        {r.path && (edited !== r.chartCorners || edges !== r.chartEdges || curves !== r.chartCurves) && (
           <small>{tr('다시 맞추면 시작 칸을 다시 선택해야 해요.')}</small>
         )}
         <div className="spread">
@@ -303,7 +384,7 @@ export function ChartCorners({
             type="button"
             className="primary"
             disabled={!source}
-            onClick={() => apply(edited, edges, turn || undefined)}
+            onClick={() => apply(edited, edges, turn || undefined, curves)}
           >
             {tr('적용')}
           </button>

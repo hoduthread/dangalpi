@@ -91,6 +91,7 @@ export function PathPicker({
             inView(view, r.chartCorners),
             controller.signal,
             r.chartEdges,
+            r.chartCurves,
           )
         : ctx.getImageData(0, 0, source.width, source.height)
       if (controller.signal.aborted) return
@@ -161,7 +162,9 @@ export function PathPicker({
       const fraction = (row + 1) / r.rows
       const [x, y, w, h] = r.rect
       patch.rows = row + 1
-      if (r.chartCorners) {
+      if (r.chartCurves) {
+        patch.chartCurves = r.chartCurves.map((col) => col.slice(0, row + 2))
+      } else if (r.chartCorners) {
         patch.chartCorners = gridMap(r.chartCorners, r.chartEdges).area(0, fraction)
         const edges = r.chartEdges
         if (edges) patch.chartEdges = edges.slice(0, row + 2).map((v) => v / edges[row + 1])

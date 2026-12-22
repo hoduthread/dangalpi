@@ -1004,10 +1004,11 @@ export function Reader(props: Props) {
         const rtl = chartDirection(here) === 'rtl'
         const range = pathRange(here, rtl)
         if (range) {
-          const cell = gridMap(here.chartCorners ?? cornersOf(here.rect), here.chartEdges).at(
-            rtl ? range.right : range.left,
-            (line(here) + 0.5) / here.rows,
-          )
+          const cell = gridMap(
+            here.chartCorners ?? cornersOf(here.rect),
+            here.chartEdges,
+            here.chartCurves,
+          ).at(rtl ? range.right : range.left, (line(here) + 0.5) / here.rows)
           const pos = page.current.getBoundingClientRect().x + turnPoint(cell, turn)[0] * p.width - v.x
           if (pos < 55 || pos > v.width - 18) view.scrollLeft += pos - v.width * (rtl ? 0.8 : 0.2)
         }
@@ -1019,7 +1020,10 @@ export function Reader(props: Props) {
         const col = across.x + across.cell / 2
         const centerX = fitted(here)
           ? turnPoint(
-              gridMap(here.chartCorners, here.chartEdges).at(col, (line(here) + 0.5) / here.rows),
+              gridMap(here.chartCorners, here.chartEdges, here.chartCurves).at(
+                col,
+                (line(here) + 0.5) / here.rows,
+              ),
               turn,
             )[0]
           : x + w * col
@@ -1379,6 +1383,7 @@ export function Reader(props: Props) {
             sourceBands: undefined,
             chartCorners: undefined,
             chartEdges: undefined,
+            chartCurves: undefined,
             chartTurn: undefined,
             path: undefined,
           }
@@ -1417,7 +1422,8 @@ export function Reader(props: Props) {
       } else createNote(p)
     } else if (d.action === 'column' && guide) {
       edit((v) => {
-        if (projectedPin && here?.chartTurn) v.pin!.chartU = clamp(projectedPin.map.inverse(p)[0], 0, 1)
+        if (projectedPin && (here?.chartTurn || here?.chartCurves))
+          v.pin!.chartU = clamp(projectedPin.map.inverse(p)[0], 0, 1)
         v.pin!.x = projectedPin
           ? projectedPin.map.at(clamp(projectedPin.map.inverse(p)[0], 0, 1), projectedPin.mid)[0]
           : p[0]
@@ -1430,7 +1436,11 @@ export function Reader(props: Props) {
           return
         }
         if (here?.path && gridContains(here, p)) {
-          const [x, y] = gridMap(here.chartCorners ?? cornersOf(here.rect), here.chartEdges).inverse(p)
+          const [x, y] = gridMap(
+            here.chartCorners ?? cornersOf(here.rect),
+            here.chartEdges,
+            here.chartCurves,
+          ).inverse(p)
           const row = line(here)
           if (Math.floor(y * here.rows) === row && cellAt(here.path.runs[row], x)) {
             props.open({ name: 'path', x })
@@ -1470,9 +1480,11 @@ export function Reader(props: Props) {
             ? [0, pair[0], 1, pair[1] - pair[0]]
             : [0, clamp(p[1] - 0.008, 0, 0.984), 1, 0.016]
     edit((v) => {
-      const map = inGrid && fitted(here) ? gridMap(here.chartCorners, here.chartEdges) : null
+      const map =
+        inGrid && fitted(here) ? gridMap(here.chartCorners, here.chartEdges, here.chartCurves) : null
       const x = map && here ? map.at(clamp(map.inverse(p)[0], 0, 1), (i + 0.5) / here.rows)[0] : p[0]
-      const chartU = map && here?.chartTurn ? clamp(map.inverse(p)[0], 0, 1) : undefined
+      const chartU =
+        map && (here?.chartTurn || here?.chartCurves) ? clamp(map.inverse(p)[0], 0, 1) : undefined
       placeBookmark(v, { page: v.page, x, rect: target, chartU }, add)
       if (inGrid && here.mode === 4) v.regions[v.index].cursor = i
       v.stitch = stitch
@@ -1526,13 +1538,7 @@ export function Reader(props: Props) {
     const p = anchor.point
     const index = checkAt(p)
     const mark = inks[index]
-    const onPin =
-      guide &&
-      (projectedPin
-        ? gridMap(projectedPin.row)
-            .inverse(p)
-            .every((n) => n >= 0 && n <= 1)
-        : inside(p, guide.rect))
+    const onPin = guide && (projectedPin ? projectedPin.contains(p) : inside(p, guide.rect))
     type Choice = 'pin' | 'removePin' | 'note' | 'box' | 'check' | 'removeCheck' | 'portal'
     const actions: MenuAction<Choice>[] = [
       onPin ? ['removePin', '책갈피 지우기', BookmarkMinus] : ['pin', '책갈피 추가', BookmarkPlus],

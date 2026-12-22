@@ -1143,6 +1143,8 @@ export const messages: Record<string, readonly [string, string, string, string]>
   ],
   '사진 편집': ['Edit photo', '写真を編集', '编辑照片', 'Editar foto'],
   '격자 자동 맞춤': ['Snap to grid', 'マス目に自動調整', '自动对齐网格', 'Ajustar a la cuadrícula'],
+  '곡선 맞춤': ['Follow curved rows', '曲線に合わせる', '贴合弯曲行', 'Seguir filas curvas'],
+  '곡선을 따라 맞췄어요. 첫 단과 중간 단, 마지막 단을 확인하세요.': ['Curves fitted. Check the first, middle and last rows.', '曲線に合わせました。最初と中間、最後の段を確認してください。', '已贴合曲线。请检查首行、中间行和末行。', 'Curvas ajustadas. Comprueba la primera fila, la central y la última.'],
   '중간 보정점': ['Adjust a row', '途中の段を調整', '调整中间行', 'Ajustar una fila'],
   '보정할 경계': ['Boundary to adjust', '調整する境界線', '要调整的边界', 'Límite que ajustar'],
   '{0}단 위 경계': ['Above row {0}', '{0}段目の上の線', '第{0}行上边界', 'Encima de la fila {0}'],

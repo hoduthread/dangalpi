@@ -56,6 +56,7 @@ export type Region = {
   chartCorners?: Point[]
   chartTurn?: number // Clockwise quarter turns in focus. Corners are in reading order.
   chartEdges?: number[] // Top to bottom, normalized in the rectified chart.
+  chartCurves?: number[][] // One list of row boundaries per horizontal sample.
   path?: ChartPath
   across?: Across
   bands: Point[]
@@ -311,7 +312,7 @@ export function readingBand(r: Region, i = line(r)): Box {
 }
 export function locate(r: Region, y: number, x?: number) {
   if (fitted(r)) {
-    const v = gridMap(r.chartCorners, r.chartEdges).inverse([x ?? r.rect[0] + r.rect[2] / 2, y])[1]
+    const v = gridMap(r.chartCorners, r.chartEdges, r.chartCurves).inverse([x ?? r.rect[0] + r.rect[2] / 2, y])[1]
     return clamp(Math.floor(v * r.rows), 0, r.rows - 1)
   }
   if (r.links) {
@@ -346,7 +347,7 @@ export function markedRow(b: Book, p: Point): Point | undefined {
   const index = locate(r, p[1], p[0])
   if ((r.chartTurn ?? 0) % 2) return
   if (fitted(r)) {
-    const map = gridMap(r.chartCorners, r.chartEdges)
+    const map = gridMap(r.chartCorners, r.chartEdges, r.chartCurves)
     const u = map.inverse(p)[0]
     return [map.at(u, index / r.rows)[1], map.at(u, (index + 1) / r.rows)[1]]
   }

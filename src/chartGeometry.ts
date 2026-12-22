@@ -1,6 +1,13 @@
 import type { Bookmark, Box, Point, Region } from './model.ts'
 import { projection, validCorners } from './photoScan.ts'
-import { rowPosition, rowFraction, validEdges } from './rowEdges.ts'
+import {
+  rowPosition,
+  rowFraction,
+  validEdges,
+  validCurves,
+  curvedPosition,
+  curvedFraction,
+} from './rowEdges.ts'
 
 // Keep the original drag rectangle so reset, switching modes and cancelling a draft are lossless.
 // Saved corners are page coordinates. A small margin lets handles reach beyond the initial drag.
@@ -47,6 +54,8 @@ export function validChartCorners(r: Region) {
   const p = r.chartCorners
   if (r.chartTurn !== undefined && (!p || ![0, 1, 2, 3].includes(r.chartTurn))) return false
   if (r.chartEdges !== undefined && (!p || !validEdges(r.chartEdges, r.rows))) return false
+  if (r.chartCurves !== undefined && (!p || r.chartEdges || !validCurves(r.chartCurves, r.rows)))
+    return false
   if (p === undefined) return true
   if (
     r.mode !== 5 ||
@@ -64,11 +73,18 @@ export function validChartCorners(r: Region) {
   // Allow roundoff when a handle is exactly on the crop boundary.
   return (
     local.every((pair) => pair.every((v) => v >= -1e-8 && v <= 1 + 1e-8)) &&
-    validGrid(local.map(([x, y]) => [unit(x), unit(y)]))
+    validGrid(local.map(([x, y]) => [unit(x), unit(y)])) &&
+    (!r.chartCurves || curvesInView(local, r.chartCurves))
   )
 }
 export const fitted = (r?: Region): r is Region & { chartCorners: Point[] } =>
   r?.mode === 5 && !!r.chartCorners
+// The top and bottom can bow beyond the corners, but must stay on the source.
+export function curvesInView(points: Point[], curves: number[][]) {
+  return gridMap(points, undefined, curves)
+    .area(0, 1)
+    .every((pair) => pair.every((v) => v >= -1e-8 && v <= 1 + 1e-8))
+}
 const unit = (v: number) => Math.max(0, Math.min(v, 1))
 export function bounds(points: Point[]): Box {
   const xs = points.map((p) => p[0]),
@@ -77,10 +93,10 @@ export function bounds(points: Point[]): Box {
     y = Math.min(...ys)
   return [x, y, Math.max(...xs) - x, Math.max(...ys) - y]
 }
-export function gridMap(points: Point[], edges?: number[]) {
+export function gridMap(points: Point[], edges?: number[], curves?: number[][]) {
   const { ax, ay, bx, by, dx, dy, g, k } = projection(points, 1, 1)
   function at(u: number, v: number): Point {
-    v = rowPosition(v, edges)
+    v = curves ? curvedPosition(u, v, curves) : rowPosition(v, edges)
     const z = 1 + g * u + k * v
     return [(ax + bx * u + dx * v) / z, (ay + by * u + dy * v) / z]
   }
@@ -91,16 +107,27 @@ export function gridMap(points: Point[], edges?: number[]) {
       d = dy - k * y
     const det = a * d - b * c
     if (Math.abs(det) < 1e-14) return [-1, -1]
-    return [((x - ax) * d - (y - ay) * b) / det, rowFraction(((y - ay) * a - (x - ax) * c) / det, edges)]
+    const u = ((x - ax) * d - (y - ay) * b) / det,
+      v = ((y - ay) * a - (x - ax) * c) / det
+    return [u, curves ? curvedFraction(u, v, curves) : rowFraction(v, edges)]
+  }
+  function rule(v: number, left = 0, right = 1) {
+    const line = [at(left, v)]
+    if (curves) {
+      const n = curves.length - 1
+      for (let j = Math.floor(left * n) + 1; j < right * n; j++) line.push(at(j / n, v))
+    }
+    line.push(at(right, v))
+    return line
   }
   function area(start: number, end: number, left = 0, right = 1) {
-    return [at(left, start), at(right, start), at(right, end), at(left, end)]
+    return rule(start, left, right).concat(rule(end, left, right).reverse())
   }
-  return { at, inverse, area }
+  return { at, inverse, area, rule }
 }
 export function gridContains(r: Region, p: Point) {
   if (fitted(r))
-    return gridMap(r.chartCorners, r.chartEdges)
+    return gridMap(r.chartCorners, r.chartEdges, r.chartCurves)
       .inverse(p)
       .every((v) => v >= -1e-9 && v <= 1 + 1e-9)
   const [x, y, w, h] = r.rect
@@ -108,16 +135,23 @@ export function gridContains(r: Region, p: Point) {
 }
 export function gridBounds(r: Region, first = 0, last = r.rows): Box {
   return fitted(r)
-    ? bounds(gridMap(r.chartCorners, r.chartEdges).area(first / r.rows, last / r.rows))
+    ? bounds(gridMap(r.chartCorners, r.chartEdges, r.chartCurves).area(first / r.rows, last / r.rows))
     : r.rect
 }
 // Pin rectangles stay compatible with older backups. Recover the column from its
 // x position on the midline only if the saved bounds match an actual chart row.
 export function gridPin(r: Region | undefined, pin: Bookmark | undefined) {
   if (!pin || !fitted(r)) return
-  const map = gridMap(r.chartCorners, r.chartEdges)
+  const map = gridMap(r.chartCorners, r.chartEdges, r.chartCurves)
   const [x, y, w, h] = pin.rect
-  const i = Math.floor(map.inverse([x + w / 2, y + h / 2])[1] * r.rows)
+  let i = Math.floor(map.inverse([x + w / 2, y + h / 2])[1] * r.rows)
+  if (r.chartCurves) {
+    // A bowed row's bounding-box centre can fall on a different row.
+    i =
+      Array.from({ length: r.rows }, (_, k) => k).find((k) =>
+        bounds(map.area(k / r.rows, (k + 1) / r.rows)).every((v, j) => Math.abs(v - pin.rect[j]) < 1e-8),
+      ) ?? -1
+  }
   if (i < 0 || i >= r.rows) return
   const top = i / r.rows,
     bottom = (i + 1) / r.rows,
@@ -128,5 +162,9 @@ export function gridPin(r: Region | undefined, pin: Bookmark | undefined) {
     b = map.at(1, mid)
   const f = unit((pin.x - a[0]) / (b[0] - a[0]))
   const u = pin.chartU ?? map.inverse([a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1])])[0]
-  return { row, mid, map, u, column: [map.at(u, 0), map.at(u, 1)], dot: map.at(u, bottom) }
+  function contains(p: Point) {
+    const [x, y] = map.inverse(p)
+    return x >= 0 && x <= 1 && y >= top && y <= bottom
+  }
+  return { row, mid, map, u, contains, column: [map.at(u, 0), map.at(u, 1)], dot: map.at(u, bottom) }
 }

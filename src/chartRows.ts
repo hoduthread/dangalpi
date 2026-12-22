@@ -1,6 +1,7 @@
 import { bounds, cornersOf } from './chartGeometry.ts'
 import { projection } from './photoScan.ts'
 import type { Box, Point } from './model.ts'
+import { printedGrid } from './printedGrid.ts'
 
 // A 3 CSS pixel drag error must be smaller than half a row. Use the
 // on-screen height at selection time, never the PDF's backing resolution.
@@ -10,7 +11,7 @@ export function tooDense(rows: number, height: number) {
 
 // Find evenly spaced horizontal rules, not rows of text. A tapered chart may
 // have very short or missing rules, especially towards the cast-on edge.
-export function chartRowEstimate(canvas: HTMLCanvasElement, rect: Box, corners?: Point[]) {
+export function chartRowEstimate(canvas: HTMLCanvasElement, rect: Box, corners?: Point[], photo = false) {
   const points = corners ?? cornersOf(rect)
   const { width: w, height: h } = canvas
   const m = projection(points, w, h)
@@ -22,6 +23,19 @@ export function chartRowEstimate(canvas: HTMLCanvasElement, rect: Box, corners?:
   if (m.width < 30 || m.height < 16 || srcW <= 0 || srcH <= 0) return
   const data = canvas.getContext('2d')?.getImageData(left, top, srcW, srcH).data
   if (!data) return
+  const projectedInk = (u: number, v: number) => {
+    const z = 1 + m.g * u + m.k * v
+    const px = Math.floor((m.ax + m.bx * u + m.dx * v) / z) - left
+    const py = Math.floor((m.ay + m.by * u + m.dy * v) / z) - top
+    const k = 4 * (py * srcW + px)
+    return 255 - ((data[k] + 2 * data[k + 1] + data[k + 2]) >> 2)
+  }
+  if (photo) {
+    const grid = printedGrid(m.width, m.height, (x, y) =>
+      projectedInk((x + 0.5) / m.width, (y + 0.5) / m.height),
+    )
+    if (grid) return grid.rows
+  }
   // Sample the original, unmarked page. Rectify tilted grids using the same
   // projection as the row highlight. Limit the work on large photographs.
   const cols = Math.min(m.width, 1000)
@@ -34,11 +48,7 @@ export function chartRowEstimate(canvas: HTMLCanvasElement, rect: Box, corners?:
     const v = (i + 0.5) / m.height
     for (let j = 0; j < cols; j++) {
       const u = (j + 0.5) / cols
-      const z = 1 + m.g * u + m.k * v
-      const px = Math.floor((m.ax + m.bx * u + m.dx * v) / z) - left
-      const py = Math.floor((m.ay + m.by * u + m.dy * v) / z) - top
-      const k = 4 * (py * srcW + px)
-      const ink = 255 - ((data[k] + 2 * data[k + 1] + data[k + 2]) >> 2)
+      const ink = projectedInk(u, v)
       row[j] = ink
       vertical[j] = ink >= 24 ? vertical[j] + 1 : 0
       if (vertical[j] >= 8) longRuns[j]++

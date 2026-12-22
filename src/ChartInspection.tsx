@@ -66,12 +66,14 @@ export function RowInspector({
   canvas,
   points,
   edges,
+  curves,
   rows,
   nudge,
 }: {
   canvas: HTMLCanvasElement
   points: Point[]
   edges?: number[]
+  curves?: number[][]
   rows: number
   nudge: (index: number, offset: number) => void
 }) {
@@ -86,7 +88,7 @@ export function RowInspector({
   useLayoutEffect(() => {
     const el = target.current!,
       ctx = el.getContext('2d')!
-    const map = gridMap(points, edges)
+    const map = gridMap(points, edges, curves)
     const [cx, cy] = map.at(u, (i + 0.5) / rows)
     const pitch = Math.abs(map.at(u, i / rows)[1] - map.at(u, (i + 1) / rows)[1]) * canvas.height
     const zoom = clamp(52 / Math.max(1, pitch), 0.06, 24)
@@ -107,7 +109,7 @@ export function RowInspector({
     ctx.lineWidth = 3
     ctx.strokeStyle = '#d55226'
     ctx.stroke()
-  }, [canvas, points, edges, i, rows, u])
+  }, [canvas, points, edges, curves, i, rows, u])
   const index = row === 1 ? rows : row === rows ? 0 : i
   return (
     <div className="rowInspector">
