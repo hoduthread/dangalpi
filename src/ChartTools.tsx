@@ -4,7 +4,7 @@ import { chartRowEstimate, tooDense } from './chartRows'
 import { useCanvas } from './render'
 import { chartDirection, acrossProgress, countAcross, validAcross, type Across } from './chart'
 import { tr } from './i18n.ts'
-import { current, faces, type Region, type Book, type Point } from './model'
+import { current, type Region, type Book, type Point } from './model'
 import { NumberField, type Edit } from './ui'
 import './chart.css'
 
@@ -60,16 +60,16 @@ export function ChartOptions({ r, change }: { r: Region; change: (data: Partial<
   return (
     <div className="chartOptions">
       <div className="chartFlow">
-        <label>
-          {tr('첫 단의 면')}
-          <select value={r.face} onChange={(e) => change({ face: +e.target.value })}>
-            {faces.map((f, i) => (
-              <option key={i} value={i} disabled={(!!a || !!r.path) && i === 0}>
-                {tr(f)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <small>
+          {first ? (
+            <>
+              {tr('첫 단')} {first === 'rtl' ? '←' : '→'} ·{' '}
+              {r.face === 3 ? tr('매단 같은 방향') : tr('단마다 방향 교대')}
+            </>
+          ) : (
+            tr('표시 안 함')
+          )}
+        </small>
         <button
           type="button"
           className="soft"
@@ -81,12 +81,6 @@ export function ChartOptions({ r, change }: { r: Region; change: (data: Partial<
           {tr('방향 반전')}
         </button>
       </div>
-      {first && (
-        <small>
-          {tr('첫 단')} {first === 'rtl' ? '←' : '→'} ·{' '}
-          {r.face === 3 ? tr('매단 같은 방향') : tr('단마다 방향 교대')}
-        </small>
-      )}
       <label className="acrossToggle">
         <input
           type="checkbox"

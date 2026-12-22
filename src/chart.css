@@ -259,31 +259,16 @@ dialog.wide:has(.chartFit) {
 .chartFit .scanHandle {
   background: none;
 }
-.repeatBox > .gridFitActions {
-  flex-wrap: wrap;
-  gap: 1px;
+.chartAdjust h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
 }
-.repeatBox > .gridFitActions button {
-  flex: 1 1 151px;
-  padding-inline: 9px;
-  overflow-wrap: break-word;
+.chartAdjust .gridFitActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
 }
 .gridFitActions svg {
-  flex: none;
-}
-.repeatBox > .chartActions {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1px;
-}
-.repeatBox > .chartActions button {
-  gap: 9px;
-  font-size: 14px;
-  line-height: 1.35;
-  word-break: keep-all;
-  overflow-wrap: break-word;
-}
-.chartActions svg {
   flex: none;
 }
 @media (max-width: 480px) {
@@ -300,7 +285,7 @@ dialog.wide:has(.chartFit) {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   gap: 8px;
-  align-items: end;
+  align-items: center;
 }
 .chartOptions .chartFlow button {
   min-height: 42px;

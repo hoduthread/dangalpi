@@ -1,5 +1,4 @@
 import { ChartArrow, AcrossControls } from './ChartTools'
-import { canFitRows } from './rowEdges'
 import { RecentButton } from './RecentRows'
 import { ScreenButton, type ReaderScreen } from './ReaderScreen'
 import { LengthProgress } from './GaugeControls'
@@ -23,7 +22,6 @@ import {
   Minus,
   RotateCcw,
   Scan,
-  Spline,
   SlidersHorizontal,
   PanelsTopLeft,
   Target,
@@ -276,9 +274,36 @@ export function advanceLabel(b: Book) {
       return null
   }
 }
+function RowSummary({ b }: Pick<Base, 'b'>) {
+  const overall = rowProgress(b)
+  const latin = language() === 'en' || language() === 'es'
+  return (
+    <div className="spread rowSummary">
+      {overall.row !== null ? (
+        <span>
+          {language() === 'ko' ? tr('전체') : tr('전체 단')}{' '}
+          <b>
+            {overall.row}
+            {!latin && tr('단')}
+          </b>
+          {overall.goal !== null && ' / ' + overall.goal + (latin ? '' : tr('단'))}
+        </span>
+      ) : (
+        <span>
+          {language() === 'ko' ? tr('전체') : tr('전체 단')}{' '}
+          <b>
+            {overall.goal}
+            {tr('단')}
+          </b>
+        </span>
+      )}
+      <span>{tr('누적 {0}단 완료', overall.done)}</span>
+    </div>
+  )
+}
+
 export function Progress(props: Props) {
   const { b, edit, open, advance, select, go, locked } = props
-  const [settings, showSettings] = useState(false)
   const r = current(b),
     p = b.pieces[b.active],
     state = p ? phase(p) : ''
@@ -286,7 +311,6 @@ export function Progress(props: Props) {
   const done = p ? p.completed_rows : (r?.done ?? b.freeRows ?? 0)
   const max = p ? total(p) : r && !openEnd(r) ? limit(r) : 0
   const n = p ? (state === 'row' ? done + 1 : done) : r ? r.first + r.done : 0
-  const overall = rowProgress(b)
   const latin = language() === 'en' || language() === 'es'
   const section = state === 'row' ? p.sections.find((s) => s.from <= n && n <= s.to) : null
   const offset = r && r.first !== 1
@@ -318,13 +342,13 @@ export function Progress(props: Props) {
           : after && after > 0
             ? tr('{0}코 → {1}코', before, after)
             : before + tr('코 →') + ' ' + tr('확인 필요')
-  const editable = !locked && !props.practiceStep && !r?.parts && (free || !!r)
+  const editable = !locked && !props.practiceStep && (free || !!r)
   const stitchCount = editable ? (
     <button
       className="liveStitches"
       data-empty={!est || undefined}
       title={tr('코 수 설정')}
-      onClick={() => open({ name: 'stitchCount' })}
+      onClick={() => open({ name: r?.parts ? 'tasks' : 'stitchCount' })}
     >
       {est || tr('코 수 입력')}
       <SlidersHorizontal size={14} aria-hidden />
@@ -333,6 +357,7 @@ export function Progress(props: Props) {
     <span className="liveStitches">{est}</span>
   ) : null
   const readingSection = !!r && !props.practiceStep && !props.full
+  const editSection = () => r && open({ name: 'region', index: b.index, draft: r })
   const prevDisabled = p ? !step(p) : !b.index && !done
   const hasSections = !p && b.regions.length > 0
   const manageButton = !locked && (
@@ -509,83 +534,6 @@ export function Progress(props: Props) {
       aria-label={tr('현재 작업')}
       inert={!!props.practiceStep && props.practiceStep !== 2}
     >
-      {settings && r && !locked && (
-        <Modal title={tr('구간 설정')} close={() => showSettings(false)}>
-          <div
-            className="sectionSettings"
-            onClick={(e) => {
-              if ((e.target as Element).closest('button')) showSettings(false)
-            }}
-          >
-            <h3>
-              {r.title} · {tr('{0}쪽', r.page + 1)}
-            </h3>
-            <button className="menuItem" onClick={() => open({ name: 'region', index: b.index, draft: r })}>
-              <SlidersHorizontal />
-              {tr('단수와 반복 설정')}
-              <ChevronRight />
-            </button>
-            {[0, 2, 5].includes(r.mode) && (r.rows > 1 || part) && (
-              <button
-                className="menuItem"
-                onClick={() => open({ name: 'region', index: b.index, draft: r, showRepeats: true })}
-              >
-                <Repeat2 />
-                {tr('부분 반복')}
-                <ChevronRight />
-              </button>
-            )}
-            <button className="menuItem" onClick={() => open({ name: r.parts ? 'tasks' : 'stitchCount' })}>
-              <Layers />
-              {tr('코 수 설정')}
-              <ChevronRight />
-            </button>
-            {r.mode === 5 && !!r.rows && (
-              <>
-                <h3>{tr('차트 조정')}</h3>
-                <button
-                  className="menuItem"
-                  onClick={() =>
-                    open({ name: 'region', index: b.index, draft: r, showAlignment: 'manual' })
-                  }
-                >
-                  <Scan />
-                  <span>
-                    {tr('차트 회전')} · {tr('네 모서리 맞춤')}
-                  </span>
-                  <ChevronRight />
-                </button>
-                {canFitRows(r.rows) && (
-                  <button
-                    className="menuItem"
-                    onClick={() =>
-                      open({ name: 'region', index: b.index, draft: r, showAlignment: 'curve' })
-                    }
-                  >
-                    <Spline />
-                    {tr('곡선 맞춤')}
-                    <ChevronRight />
-                  </button>
-                )}
-              </>
-            )}
-            <h3>
-              {tr('전체 단')} {overall.row}
-              {overall.goal != null && ' / ' + overall.goal} · {tr('누적 {0}단 완료', overall.done)}
-            </h3>
-            <button className="menuItem" onClick={() => open({ name: 'manage' })}>
-              <PanelsTopLeft />
-              {tr('작업 관리')}
-              <ChevronRight />
-            </button>
-            <button className="menuItem" onClick={select}>
-              <Plus />
-              {tr('구간 추가')}
-              <ChevronRight />
-            </button>
-          </div>
-        </Modal>
-      )}
       {props.intro}
       <div className={free ? 'meter freeMeter' : 'meter'}>
         {hasSections && !locked && (
@@ -624,7 +572,7 @@ export function Progress(props: Props) {
                   className="mode"
                   data-simple={(r.mode === 5 && !part) || undefined}
                   title={tr('구간 목표와 진행 방식 수정')}
-                  onClick={() => open({ name: 'region', index: b.index, draft: r })}
+                  onClick={editSection}
                 >
                   {part ? (
                     part.phase === 'before' ? (
@@ -653,11 +601,22 @@ export function Progress(props: Props) {
                   <SlidersHorizontal size={14} />
                 </button>
               )}
-              {readingSection && (
-                <button className="sectionGear" aria-haspopup="dialog" onClick={() => showSettings(true)}>
-                  <SlidersHorizontal size={15} />
-                  {tr('구간 설정')}
-                </button>
+              {readingSection && !locked && (
+                <div className="sectionControls">
+                  <button className="sectionGear" onClick={editSection}>
+                    <SlidersHorizontal size={15} />
+                    {tr('구간 설정')}
+                  </button>
+                  <button
+                    className="sectionMore"
+                    aria-label={tr('작업 관리')}
+                    title={tr('작업 관리')}
+                    aria-haspopup="dialog"
+                    onClick={() => open({ name: 'manage' })}
+                  >
+                    <Ellipsis size={20} />
+                  </button>
+                </div>
               )}
             </div>
             <div className="countWrap">
@@ -751,27 +710,7 @@ export function Progress(props: Props) {
                   )}
                 </div>
               )}
-              <div className="spread rowSummary">
-                {overall.row !== null ? (
-                  <span>
-                    {language() === 'ko' ? tr('전체') : tr('전체 단')}{' '}
-                    <b>
-                      {overall.row}
-                      {!latin && tr('단')}
-                    </b>
-                    {overall.goal !== null && ' / ' + overall.goal + (latin ? '' : tr('단'))}
-                  </span>
-                ) : (
-                  <span>
-                    {language() === 'ko' ? tr('전체') : tr('전체 단')}{' '}
-                    <b>
-                      {overall.goal}
-                      {tr('단')}
-                    </b>
-                  </span>
-                )}
-                <span>{tr('누적 {0}단 완료', overall.done)}</span>
-              </div>
+              <RowSummary b={b} />
             </div>
             {r?.across && <AcrossControls r={r} edit={edit} locked={locked} />}
             {rowActions}
@@ -955,6 +894,7 @@ export function WorkManager({
               }}
             />
           )}
+          {r && <RowSummary b={b} />}
           <div className="manageShortcuts">
             <button className="soft" onClick={() => open({ name: 'note' })}>
               <NotebookPen size={17} />

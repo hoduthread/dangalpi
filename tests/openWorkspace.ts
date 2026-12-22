@@ -8,9 +8,15 @@ export async function selectSection(p: Page, x: number, y: number, endX: number,
   await p.mouse.click(r.x + r.width * endX, r.y + r.height * endY)
 }
 
+export async function openSettings(page: Page) {
+  const menu = page.getByRole('button', { name: '상단 메뉴', exact: true })
+  if (await menu.isVisible()) await menu.click()
+  await page.getByRole('button', { name: '설정 및 백업', exact: true }).click()
+}
+
 // For scripted runs that intentionally complete many rows back-to-back.
 export async function allowRapidRows(page: Page) {
-  await page.getByRole('button', { name: '설정 및 백업', exact: true }).click()
+  await openSettings(page)
   await page.getByRole('combobox', { name: '단 완료 확인' }).selectOption('off')
   await page.getByRole('dialog').getByRole('button', { name: '닫기', exact: true }).click()
 }

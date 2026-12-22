@@ -329,10 +329,12 @@ export function OrderPreview({
   spec,
   at,
   select,
+  side,
 }: {
   spec: RepeatSpec
   at?: number
   select: (n?: number) => void
+  side: string
 }) {
   if (!validRepeat(spec) || (!hasPartial(spec) && spec.times <= 1)) return null
   const { total } = repeatPlan(spec)
@@ -350,6 +352,7 @@ export function OrderPreview({
       <div className="spread">
         <b aria-live="polite">
           {tr('구간')} {current + 1} / {total} · {tr('원문 {0}단', step.source)}
+          {side && ' · ' + side}
         </b>
         <Icon label={tr('미리보기 닫기')} icon={X} onClick={() => select()} />
       </div>

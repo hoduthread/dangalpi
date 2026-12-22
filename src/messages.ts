@@ -480,7 +480,6 @@ export const messages: Record<string, readonly [string, string, string, string]>
   '표시': ['Mark','印','标记','Marcar'],
   '구간 설정': ['Section settings','区間設定','区段设置','Ajustes de sección'],
   '차트 조정': ['Adjust chart','編み図の調整','调整图解','Ajustar gráfico'],
-  '단수와 반복 설정': ['Rows and repeats','段数と繰り返し','行数与重复','Vueltas y repeticiones'],
   '다른 쪽 참고하기': ['Page references','別のページを参照','参考其他页面','Consultar otra página'],
   '더보기': ['More','その他','更多','Más'],
   '회전': ['Rotate','回転','旋转','Girar'],
@@ -2512,12 +2511,12 @@ export const messages: Record<string, readonly [string, string, string, string]>
       'Ajusta la letra, la confirmación y, en pantallas amplias, la posición del panel. Se aplica a todos los patrones sin modificar fotos ni PDF.',
     ],
   '작업 관리': ['Manage work', '作業管理', '管理编织', 'Gestionar'],
-  '구간이나 부위 목록, 메모, 단별 작업, 카운터는 작업 관리에서 열 수 있어요. 첫 구간은 구간 지정으로 만들고, 다음부터는 작업 패널의 ＋ 구간 추가를 누르세요. 완료 구간을 펼치고 이름을 누르면 진행 위치를 바꾸지 않고 원문을 볼 수 있어요.':
+  '구간이나 부위 목록, 메모, 단별 작업, 카운터는 작업 관리에서 열 수 있어요. 휴대폰에서는 구간 설정 옆 ⋯을 누르세요. 구간 목록 옆 ＋로 다음 구간을 추가할 수 있어요. 완료 구간을 펼치고 이름을 누르면 진행 위치를 바꾸지 않고 원문을 볼 수 있어요.':
     [
-      'Manage sections, pieces, notes, tasks and counters here. Select the first section on the pattern, then use Add section. Preview finished sections without losing your place.',
-      '区間、パーツ、メモ、作業、カウンターを管理します。最初の区間を指定し、次からは区間追加を使います。完了区間は進捗を変えずに参照できます。',
-      '管理区段、部件、笔记、任务和计数器。先选定首段，再添加区段。查看已完成区段不会改变进度。',
-      'Gestiona secciones, piezas, notas, tareas y contadores. Marca la primera sección y añade las demás. Consulta las terminadas sin perder tu lugar.',
+      'Manage sections, pieces, notes, tasks and counters here. On phones, tap ⋯ beside Section settings. Tap ＋ by the section list to add another section. Preview finished sections without losing your place.',
+      '区間、パーツ、メモ、作業、カウンターを管理します。スマートフォンでは区間設定の横の⋯を押します。区間一覧の横の＋で次の区間を追加できます。完了区間は進捗を変えずに参照できます。',
+      '管理区段、部件、笔记、任务和计数器。在手机上点按区段设置旁的⋯。点按区段列表旁的＋即可添加下一区段。查看已完成区段不会改变进度。',
+      'Gestiona secciones, piezas, notas, tareas y contadores. En el móvil, toca ⋯ junto a Ajustes de sección. Toca ＋ junto a la lista para añadir otra sección. Consulta las terminadas sin perder tu lugar.',
     ],
   '구간과 집중 모드': ['Sections and focus', '区間と集中モード', '区段与专注模式', 'Secciones y enfoque'],
   '구간을 편집하면서 도안을 확대하거나 다른 쪽을 볼 수 있어요. 대상 모양의 구간 위치 버튼을 누르면 편집 중인 구간으로 돌아옵니다. 좁은 화면에서는 편집 패널을 접어도 입력한 내용이 유지돼요.':
@@ -3345,6 +3344,8 @@ export const messages: Record<string, readonly [string, string, string, string]>
   '선택한 구간 미리보기': ['Section preview', '選択範囲のプレビュー', '区段预览', 'Vista de sección'],
   줄이기: ['Decrease', '減らす', '减少', 'Reducir'],
   늘리기: ['Increase', '増やす', '增加', 'Aumentar'],
+  '겉면 시작이나 안면 시작을 고르면 지금 뜰 면이 표시돼요. 반복이 다시 시작돼도 실제로 뜬 단수에 따라 면이 바뀌어요.': ['Choose a right or wrong side start to see which side to work. The side alternates with each row, even across repeats.', '表か裏からの開始を選ぶと、今編む面を表示します。繰り返しの境目でも、編んだ段数に合わせて表裏が切り替わります。', '选择从正面或反面开始后，会显示当前要织的面。进入下一次重复时，正反面仍按实际编织行数交替。', 'Elige empezar por el derecho o por el revés para ver qué cara toca. La cara se alterna con cada vuelta, incluso al pasar de una repetición a otra.'],
+  '겉면 / 안면': ['RS / WS', '表 / 裏', '正面 / 反面', 'LD / LR'],
   '첫 단의 면': ['First row side', '最初の段の面', '起始面', 'Cara inicial'],
   '구간 시작 코 수': ['Starting stitches', '区間の開始目数', '区段起始针数', 'Puntos iniciales'],
   '코 증감은 양쪽을 합한 값입니다. 줄임은 음수로 입력하고, 횟수를 비우면 구간 끝까지 반복합니다.': [

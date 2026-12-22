@@ -42,6 +42,7 @@ import {
   finalStitches,
   fixedBand,
   setRepeats,
+  face,
   faces,
   limit,
   line,
@@ -90,16 +91,24 @@ function Preview({ src, r }: { src: string; r: Region }) {
 type EditRegion = (data: Partial<Region>) => void
 
 function FirstFace({ r, change }: { r: Region; change: EditRegion }) {
+  const side = face(r)
   return (
-    <label>
-      {tr('첫 단의 면')}
-      <select value={r.face} onChange={(e) => change({ face: +e.target.value })}>
+    <label className="firstFace">
+      <span>{tr('첫 단의 면')}</span>
+      <select
+        aria-label={tr('첫 단의 면')}
+        value={r.face}
+        onChange={(e) => change({ face: +e.target.value })}
+      >
         {faces.map((m, i) => (
-          <option key={i} value={i}>
+          <option key={i} value={i} disabled={r.mode === 5 && i === 0 && !!(r.across || r.path)}>
             {tr(m)}
           </option>
         ))}
       </select>
+      <span className="sidePreview" data-active={!!side} aria-live="polite">
+        {side ? tr('{0}단', r.first + r.done) + ' · ' + side : tr('겉면 / 안면')}
+      </span>
     </label>
   )
 }
@@ -337,6 +346,7 @@ function RegionModes({
             aria-pressed={active}
             aria-label={tr(label)}
             aria-description={tr(hint)}
+            title={tr(hint)}
             onClick={() => choose(value)}
           >
             <ModeIcon value={value} />
@@ -357,7 +367,6 @@ function RepeatSetup({
   showGroups,
   book,
   selectionSize,
-  showAlignment,
   showRepeats,
   r,
   change,
@@ -372,7 +381,6 @@ function RepeatSetup({
   estimate?: 'check' | 'ok'
   showGroups?: boolean
   selectionSize?: Point
-  showAlignment?: 'manual' | 'curve'
   showRepeats?: boolean
   connect: () => void
   at?: number
@@ -382,7 +390,7 @@ function RepeatSetup({
   perRow: boolean
 }) {
   const chart = r.mode === 5
-  const [align, aligning] = useState<'auto' | 'manual' | 'curve' | false>(chart && (showAlignment ?? false))
+  const [align, aligning] = useState<'auto' | 'manual' | 'curve' | false>(false)
   const canFit = canFitRows(r.rows)
   const [expanded, expand] = useState(!!showRepeats)
   const plan = repeatPlan(r)
@@ -400,11 +408,110 @@ function RepeatSetup({
       ...(perRow ? { counters: [{ ...r.counters[0], times: 0 }] } : {}),
     })
   }
-  const ranges = (
-    <RepeatToggle open={expanded} count={plan.blocks.length} toggle={() => expand(!expanded)} />
-  )
   return (
     <>
+      <div className="repeatBox">
+        {chart && estimate && (
+          <div className="spread chartGuess">
+            <span role="status">
+              {tr('{0}단으로 추정', r.rows)} · {tr(r.chartCurves ? '곡선 맞춤' : '격자 자동 맞춤')}
+              <small>
+                {estimate === 'check'
+                  ? tr('단수가 다를 수 있어요. 경계선을 확인하세요.')
+                  : tr('첫 단과 마지막 단을 확인하세요.')}
+              </small>
+            </span>
+            <button className="link" aria-haspopup="dialog" onClick={() => aligning('manual')}>
+              {tr('확대 확인')}
+            </button>
+          </div>
+        )}
+        <div className="repeatCounts">
+          {!r.links && !r.sourceBands && (
+            <div className="countControl">
+              <span>
+                {chart ? tr('차트 단수') : tr('선택한 줄 수')}
+                {chart && <small>{tr('숫자 칸 제외')}</small>}
+              </span>
+              <Stepper label={rowsLabel} value={r.rows} change={setRows} />
+            </div>
+          )}
+          {!partial && (!expanded || r.rows < 2) && (
+            <div className="countControl">
+              <span>
+                {tr('반복 횟수')}
+                <small>{tr('첫 번째 포함')}</small>
+              </span>
+              <Stepper
+                label={tr('반복 횟수')}
+                value={r.times}
+                change={(times) => change(setRepeats(r, times, perRow))}
+              />
+            </div>
+          )}
+        </div>
+        {chart && !r.links && !r.sourceBands && (
+          <RowSuggestion book={book} r={r} apply={setRows} selectionSize={selectionSize} />
+        )}
+        {!expanded && !partial && r.links && r.times > 1 && (
+          <div className="spread">
+            <span>{tr('마지막 반복은 몇 단까지?')}</span>
+            <Stepper
+              label={tr('마지막 반복 단수')}
+              value={r.links.last ?? r.rows}
+              max={r.rows}
+              change={(n) => change({ links: { ...r.links!, last: n === r.rows ? undefined : n } })}
+            />
+          </div>
+        )}
+        <div className="repeatSummary">
+          <div className="repeatTools">
+            <RepeatToggle open={expanded} count={plan.blocks.length} toggle={() => expand(!expanded)} />
+          </div>
+          <div className="spread repeatTotal" aria-live="polite">
+            {partial ? (
+              <span>
+                {plan.blocks
+                  .map((b) => tr('{0}단', b.from === b.to ? b.from : b.from + '~' + b.to) + ' × ' + b.times)
+                  .join(' · ')}
+              </span>
+            ) : r.times === 1 ? (
+              <span>{tr('한 번만 떠요')}</span>
+            ) : (
+              <span>
+                {r.rows || '–'}
+                {chart || r.links || r.sourceBands ? tr('단') : tr('줄')} ×{' '}
+                {(r.links?.last !== undefined ? r.times - 1 : r.times) || '–'}
+                {tr('회')}
+                {r.links?.last !== undefined && ' + ' + tr('{0}단', r.links.last)}
+              </span>
+            )}
+            <strong>{validRepeat(r) ? tr('총') + ' ' + plan.total + tr('단') : tr('단수 확인')}</strong>
+          </div>
+        </div>
+        {expanded && (
+          <RepeatPicker
+            key={r.rows}
+            spec={r}
+            pending={pending}
+            linked={!!r.links}
+            change={(blocks) =>
+              change({
+                ...setRepeats(r, 1, perRow),
+                mode: chart ? 5 : blocks.length ? 2 : 0,
+                repeatRange: undefined,
+                repeatRanges: blocks.length ? blocks : undefined,
+              })
+            }
+          />
+        )}
+        <OrderPreview
+          spec={r}
+          at={at}
+          select={seek}
+          side={at === undefined ? '' : face({ ...r, done: at })}
+        />
+      </div>
       {!chart && (
         <div className="repeatTools">
           <button
@@ -420,7 +527,6 @@ function RepeatSetup({
             {r.links ? tr('단별 원문 수정') : tr('단별 원문 지정')}
             <ArrowRight size={16} />
           </button>
-          {ranges}
         </div>
       )}
       {!chart && r.links && (
@@ -443,38 +549,12 @@ function RepeatSetup({
           }}
         />
       )}
-      <div className="repeatBox">
-        {chart && estimate && (
-          <div className="spread chartGuess">
-            <span role="status">
-              {tr('{0}단으로 추정', r.rows)} · {tr(r.chartCurves ? '곡선 맞춤' : '격자 자동 맞춤')}
-              <small>
-                {estimate === 'check'
-                  ? tr('단수가 다를 수 있어요. 경계선을 확인하세요.')
-                  : tr('첫 단과 마지막 단을 확인하세요.')}
-              </small>
-            </span>
-            <button className="link" aria-haspopup="dialog" onClick={() => aligning('manual')}>
-              {tr('확대 확인')}
-            </button>
-          </div>
-        )}
-        {!r.links && !r.sourceBands && (
-          <div className="spread">
-            <span>
-              {chart ? tr('차트 단수') : tr('선택한 줄 수')}
-              {chart && <small>{tr('숫자 칸 제외')}</small>}
-            </span>
-            <Stepper label={rowsLabel} value={r.rows} change={setRows} />
-          </div>
-        )}
-        {chart && !r.links && !r.sourceBands && (
-          <RowSuggestion book={book} r={r} apply={setRows} selectionSize={selectionSize} />
-        )}
-        {chart && !canFit && (
-          <small className="repeatMinimum">{tr('자동·곡선 맞춤은 4~500단에서 사용할 수 있어요.')}</small>
-        )}
-        {chart && (
+      {chart && (
+        <section className="chartAdjust" aria-label={tr('차트 조정')}>
+          <h3>{tr('차트 조정')}</h3>
+          {!canFit && (
+            <small className="repeatMinimum">{tr('자동·곡선 맞춤은 4~500단에서 사용할 수 있어요.')}</small>
+          )}
           <div className="repeatTools gridFitActions">
             <button
               type="button"
@@ -494,23 +574,6 @@ function RepeatSetup({
               <Spline size={16} /> {tr('곡선 맞춤')}
               {r.chartCurves ? <Check size={16} /> : <ArrowRight size={16} />}
             </button>
-          </div>
-        )}
-        {!partial && (!expanded || r.rows < 2) && (
-          <div className="spread">
-            <span>
-              {tr('반복 횟수')}
-              <small>{tr('첫 번째 포함')}</small>
-            </span>
-            <Stepper
-              label={tr('반복 횟수')}
-              value={r.times}
-              change={(times) => change(setRepeats(r, times, perRow))}
-            />
-          </div>
-        )}
-        {chart && (
-          <div className="repeatTools chartActions">
             <button
               type="button"
               aria-haspopup="dialog"
@@ -532,80 +595,31 @@ function RepeatSetup({
               {tr('네 모서리 맞춤')}
               {r.chartCorners ? <Check size={16} /> : <ArrowRight size={16} />}
             </button>
-            {ranges}
           </div>
-        )}
-        {align && chart && (
-          <ChartCorners
-            initialFit={align}
-            book={book}
-            r={at === undefined ? r : { ...r, done: at }}
-            close={() => aligning(false)}
-            apply={(chartCorners, chartEdges, chartTurn, chartCurves) => {
-              const unchanged =
-                chartCorners === r.chartCorners &&
-                chartEdges === r.chartEdges &&
-                chartCurves === r.chartCurves
-              change({
-                chartCorners,
-                chartEdges,
-                chartTurn,
-                chartCurves,
-                path: unchanged ? r.path : undefined,
-              })
-              aligning(false)
-            }}
-          />
-        )}
-        {expanded && (
-          <RepeatPicker
-            key={r.rows}
-            spec={r}
-            pending={pending}
-            linked={!!r.links}
-            change={(blocks) =>
-              change({
-                ...setRepeats(r, 1, perRow),
-                mode: chart ? 5 : blocks.length ? 2 : 0,
-                repeatRange: undefined,
-                repeatRanges: blocks.length ? blocks : undefined,
-              })
-            }
-          />
-        )}
-        {!expanded && !partial && r.links && r.times > 1 && (
-          <div className="spread">
-            <span>{tr('마지막 반복은 몇 단까지?')}</span>
-            <Stepper
-              label={tr('마지막 반복 단수')}
-              value={r.links.last ?? r.rows}
-              max={r.rows}
-              change={(n) => change({ links: { ...r.links!, last: n === r.rows ? undefined : n } })}
-            />
-          </div>
-        )}
-        <div className="spread repeatTotal" aria-live="polite">
-          {partial ? (
-            <span>
-              {plan.blocks
-                .map((b) => tr('{0}단', b.from === b.to ? b.from : b.from + '~' + b.to) + ' × ' + b.times)
-                .join(' · ')}
-            </span>
-          ) : r.times === 1 ? (
-            <span>{tr('한 번만 떠요')}</span>
-          ) : (
-            <span>
-              {r.rows || '–'}
-              {chart || r.links || r.sourceBands ? tr('단') : tr('줄')} ×{' '}
-              {(r.links?.last !== undefined ? r.times - 1 : r.times) || '–'}
-              {tr('회')}
-              {r.links?.last !== undefined && ' + ' + tr('{0}단', r.links.last)}
-            </span>
-          )}
-          <strong>{validRepeat(r) ? tr('총') + ' ' + plan.total + tr('단') : tr('단수 확인')}</strong>
-        </div>
-        <OrderPreview spec={r} at={at} select={seek} />
-      </div>
+        </section>
+      )}
+      {align && chart && (
+        <ChartCorners
+          initialFit={align}
+          book={book}
+          r={at === undefined ? r : { ...r, done: at }}
+          close={() => aligning(false)}
+          apply={(chartCorners, chartEdges, chartTurn, chartCurves) => {
+            const unchanged =
+              chartCorners === r.chartCorners &&
+              chartEdges === r.chartEdges &&
+              chartCurves === r.chartCurves
+            change({
+              chartCorners,
+              chartEdges,
+              chartTurn,
+              chartCurves,
+              path: unchanged ? r.path : undefined,
+            })
+            aligning(false)
+          }}
+        />
+      )}
     </>
   )
 }
@@ -839,7 +853,6 @@ function StitchSetup({
 
 export function RegionEditor({
   guide,
-  showAlignment,
   showRepeats,
   book,
   initial,
@@ -860,7 +873,6 @@ export function RegionEditor({
 }: {
   book: Book
   showChart: (chart?: Region) => void
-  showAlignment?: 'manual' | 'curve'
   showRepeats?: boolean
   guide?: import('./features').Feature
   initial: Region
@@ -1022,6 +1034,7 @@ export function RegionEditor({
     at !== undefined && repeatable && (hasPartial(r) || r.times > 1) && validRepeat(r)
       ? Math.min(at, limit(r) - 1)
       : undefined
+  const displayedDone = previewDone ?? (completed ? Math.max(0, r.done - 1) : r.done)
   // Only preview the draft on the reader. Saving and cancelling stay independent.
   useEffect(() => {
     if (validRepeat(r) && !tasks && (!completed || previewDone !== undefined)) {
@@ -1199,18 +1212,7 @@ export function RegionEditor({
               </button>
             </div>
             <RegionModes selected={goal} choose={mode} advanced={advanced} />
-            {estimate === null && (goal === 0 || goal === 5) && (
-              <small className="info" role="status">
-                {tr('격자를 찾지 못했어요. 차트라면 차트 ↑에서 단수를 입력하세요.')}
-              </small>
-            )}
-            {preview &&
-              initial.rect === r.rect &&
-              !r.path &&
-              !r.links &&
-              (goal !== 0 || (!r.sourceBands && r.bands.length < 2)) && (
-                <Preview src={preview} r={previewDone === undefined ? r : { ...r, done: previewDone }} />
-              )}
+            <FirstFace r={{ ...r, done: displayedDone }} change={change} />
             {goal === 1 && (
               <div className="repeatBox">
                 <div className="spread">
@@ -1224,7 +1226,7 @@ export function RegionEditor({
             )}
             {goal === 3 && (
               <>
-                <div className="fields">
+                <div className="lengthGoal">
                   <label>
                     {tr('목표 길이 (cm)')}
                     <input
@@ -1235,7 +1237,6 @@ export function RegionEditor({
                       onChange={(e) => setLength(e.target.value)}
                     />
                   </label>
-                  <FirstFace r={r} change={change} />
                 </div>
                 <div className="repeatBox">
                   <div className="spread">
@@ -1273,7 +1274,6 @@ export function RegionEditor({
                 </p>
               </>
             )}
-            {goal === 1 && <FirstFace r={r} change={change} />}
             {repeatable && (
               <RepeatSetup
                 estimate={
@@ -1290,7 +1290,6 @@ export function RegionEditor({
                 key={goal}
                 selectionSize={selectionSize}
                 book={book}
-                showAlignment={showAlignment}
                 showRepeats={showRepeats}
                 pending={setPendingRepeat}
                 r={r}
@@ -1304,6 +1303,18 @@ export function RegionEditor({
                 seek={seek}
               />
             )}
+            {estimate === null && (goal === 0 || goal === 5) && (
+              <small className="info" role="status">
+                {tr('격자를 찾지 못했어요. 차트라면 차트 ↑에서 단수를 입력하세요.')}
+              </small>
+            )}
+            {preview &&
+              initial.rect === r.rect &&
+              !r.path &&
+              !r.links &&
+              (goal !== 0 || (!r.sourceBands && r.bands.length < 2)) && (
+                <Preview src={preview} r={previewDone === undefined ? r : { ...r, done: previewDone }} />
+              )}
             {r.mode === 5 && (
               <>
                 {!completed && <PathSetup r={r} book={book} change={change} fresh={index < 0} />}
@@ -1331,12 +1342,7 @@ export function RegionEditor({
             )}
           </>
         )}
-        <MotifSetup
-          book={book}
-          r={r}
-          change={change}
-          done={previewDone ?? (completed ? Math.max(0, r.done - 1) : r.done)}
-        />
+        <MotifSetup book={book} r={r} change={change} done={displayedDone} />
         {!tasks && initial.done > 0 && initial.mode !== r.mode && (
           <small>
             {tr('완료한')} {initial.done}
@@ -1372,9 +1378,7 @@ export function RegionEditor({
                 {goal === 4 && (
                   <p className="info">{tr('단수와 읽는 줄을 따로 옮깁니다. 종료는 직접 해주세요.')}</p>
                 )}
-                {goal === 4 && <FirstFace r={r} change={change} />}
                 <div className="fields">
-                  {goal === 0 && <FirstFace r={r} change={change} />}
                   {r.mode === 4 && (
                     <NumberField
                       label={tr('줄 수')}

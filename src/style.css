@@ -256,7 +256,7 @@ button[aria-pressed='true'] {
 }
 .bookName b,
 .sectionRow button span:not(.radio),
-.counterHead button:first-child,
+.counterHead > button:first-child,
 .libraryItem b {
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -796,7 +796,7 @@ dialog.wide:has(.pageGrid) {
   padding: 23px 24px;
   position: relative;
 }
-.counterHead button:first-child {
+.counterHead > button:first-child {
   min-width: 0;
   overflow-wrap: anywhere;
   text-align: left;
@@ -2044,7 +2044,7 @@ footer .primary {
   .meter:has(> .sectionBar) .actions {
     grid-row: 3/6;
   }
-  .counterHead button:first-child {
+  .counterHead > button:first-child {
     font-size: 15px;
   }
   .numeric button {
@@ -2229,7 +2229,7 @@ footer .primary {
     justify-content: flex-start;
     min-height: 25px;
   }
-  .counterHead button:first-child {
+  .counterHead > button:first-child {
     font-size: 14px;
   }
   .counterHead .mode {
@@ -2399,7 +2399,7 @@ main.editing {
 }
 @media (max-width: 885px) {
   .editing .regionEditor {
-    flex: 0 0 min(52%, 490px);
+    flex: 0 0 min(55%, 490px);
     border-radius: 0;
     border-width: 1px 0 0;
   }
