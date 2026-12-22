@@ -3,11 +3,10 @@ import { ArrowLeft, ArrowRight, Check, Minus, Plus, Target } from 'lucide-react'
 import { type Book, type Region, line } from './model'
 import { chartDirection } from './chart'
 import { cellAt, pathRange, pickPath } from './chartPath'
-import { bounds, gridMap, inView } from './chartGeometry'
+import { bounds, gridMap } from './chartGeometry'
 import { hasPartial } from './repeats'
-import { rectify } from './photoScan'
 import { detectRuns } from './gridRuns'
-import { useChartSource } from './chartSource'
+import { flatChart, useChartSource } from './chartSource'
 import { tr } from './i18n'
 import { Icon, Modal } from './ui'
 import './pathPicker.css'
@@ -59,10 +58,11 @@ export function PathPicker({
   book,
   r,
   x,
+  startRow,
   close,
   apply,
   fresh,
-}: Props & { x?: number; close: () => void; apply: Change }) {
+}: Props & { x?: number; startRow?: number; close: () => void; apply: Change }) {
   const { canvas, view, error } = useChartSource(book, r, !!r.chartCorners)
   const target = useRef<HTMLCanvasElement>(null)
   const [runs, setRuns] = useState(r.path?.runs)
@@ -72,11 +72,11 @@ export function PathPicker({
   const [manual, draw] = useState(false)
   const [edge, setEdge] = useState<number>()
   const current = line(r)
-  const [row, setRow] = useState(current)
+  const crop = !!fresh && !r.done && !hasPartial(r) && !r.counters.length && !Object.keys(r.notes).length
+  const [row, setRow] = useState(crop && startRow !== undefined ? startRow : current)
   const [pos, setPos] = useState(x ?? r.path?.picks[r.done]?.x)
   const [rtl, direction] = useState(chartDirection({ ...r, face: r.face || 1 }) === 'rtl')
   const [hint, tell] = useState('')
-  const crop = !!fresh && !r.done && !hasPartial(r) && !r.counters.length && !Object.keys(r.notes).length
   const cell = runs && pos !== undefined ? cellAt(runs[row], pos) : undefined
   const prev = r.path && pathRange(r, rtl)
   const center = cell ? (cell.left + cell.right) / 2 : undefined
@@ -84,16 +84,14 @@ export function PathPicker({
     if (!canvas) return
     const controller = new AbortController()
     async function prepare(source: HTMLCanvasElement) {
-      const ctx = source.getContext('2d')!
-      const image = r.chartCorners
-        ? await rectify(
-            ctx.getImageData(0, 0, source.width, source.height),
-            inView(view, r.chartCorners),
-            controller.signal,
-            r.chartEdges,
-            r.chartCurves,
-          )
-        : ctx.getImageData(0, 0, source.width, source.height)
+      const image = await flatChart(
+        source,
+        view,
+        controller.signal,
+        r.chartCorners,
+        r.chartEdges,
+        r.chartCurves,
+      )
       if (controller.signal.aborted) return
       const el = target.current!
       el.width = image.width

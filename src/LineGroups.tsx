@@ -12,9 +12,8 @@ import {
 import { tr } from './i18n'
 import { canJoin, lineRows, sourceLines, splitLine, toggleBoundary } from './groupBands'
 import { finalStitches, type Book, type Point, type Region } from './model'
-import { useCanvas } from './render'
 import { editRowTask, occurrences, rowTasks } from './patternTasks'
-import { partialRanges, validRepeat } from './repeats'
+import { partialRanges, validRepeat, type RepeatBlock } from './repeats'
 import { PatternChart } from './PatternChart'
 import { PdfRowTools } from './PdfRowTools'
 import './lineGroups.css'
@@ -24,6 +23,8 @@ type Props = {
   book: Book
   r: Region
   change: (patch: Partial<Region>) => void
+  range?: (blocks: RepeatBlock[]) => void
+  chartPath?: 'fresh' | 'edit'
   beginRepeat?: (n: number) => void
   pick?: RowPick
   showGroups?: boolean
@@ -40,12 +41,13 @@ export function LineGroups({
   change,
   pick,
   beginRepeat,
+  range,
+  chartPath,
   showGroups,
   current,
   setCurrent,
   sourceRowPicker,
 }: Props) {
-  const { canvas, error } = useCanvas(book, r.mode === 5 ? r.page : -1, 'crop')
   const [piece, setPiece] = useState(0)
   const [detail, expand] = useState(false)
   const scopePanel = useRef<HTMLDivElement>(null)
@@ -165,6 +167,8 @@ export function LineGroups({
     : groups
       ? numbers.map((n, i) => ({ n, i })).filter(({ n }) => n >= start && n <= end)
       : Array.from({ length: end - start + 1 }, (_, j) => ({ n: start + j, i: start + j - 1 }))
+  const extraTasks = r.counters.some((t) => !t.pattern && t.delta !== 0)
+  const flatOnly = chart && !pick && !r.parts && final === null && !extraTasks
   const extra = detail && !pick && valid && row > 0 && (
     <div className="sourceScope" ref={scopePanel}>
       <b>
@@ -189,7 +193,7 @@ export function LineGroups({
     </div>
   )
   return (
-    <section className="lineGroups" aria-label={tr('도안에서 편집')}>
+    <section className={flatOnly ? 'lineGroups flatOnly' : 'lineGroups'} aria-label={tr('도안에서 편집')}>
       <div className="sourceHeader">
         {pick ? (
           <strong role="status">
@@ -220,9 +224,7 @@ export function LineGroups({
           </>
         )}
       </div>
-      {!pick && r.counters.some((t) => !t.pattern && t.delta !== 0) && (
-        <small>{tr('아래 값은 기존 단별 작업에 더해져요.')}</small>
-      )}
+      {!pick && extraTasks && <small>{tr('아래 값은 기존 단별 작업에 더해져요.')}</small>}
       {!chart && !pick && (
         <button className="lineHeading" type="button" aria-expanded={open} onClick={() => toggle(!open)}>
           <Scissors size={15} />
@@ -234,62 +236,70 @@ export function LineGroups({
         </button>
       )}
       {chart && (
-        <div className="chartRowEdit">
-          <button
-            type="button"
-            aria-label={tr('미리보기 이전 단')}
-            disabled={row <= 1}
-            onClick={() => move(row - 1)}
-          >
-            <ChevronLeft size={16} />
-          </button>
-          <input
-            type="number"
-            inputMode="numeric"
-            min="1"
-            max={r.rows}
-            aria-label={tr('원문 단 번호')}
-            value={current === 0 ? '' : row}
-            onChange={(e) => move(Math.min(r.rows, Math.max(0, Math.floor(+e.target.value))))}
-            onBlur={() => {
-              if (!current) move(1)
-            }}
-          />
-          <button
-            type="button"
-            aria-label={tr('미리보기 다음 단')}
-            disabled={row >= r.rows}
-            onClick={() => move(row + 1)}
-          >
-            <ChevronRight size={16} />
-          </button>
-          {pick ? (
+        <PatternChart
+          book={book}
+          r={r}
+          row={row || 1}
+          select={select}
+          pick={pick}
+          change={change}
+          range={range}
+          pathMode={chartPath}
+          enabled={!!sourceRowPicker}
+        >
+          <div className="chartRowEdit">
             <button
               type="button"
-              className="chartPick"
-              disabled={!row || pick.blocked?.(row)}
-              onClick={() => select(row)}
+              aria-label={tr('미리보기 이전 단')}
+              disabled={row <= 1}
+              onClick={() => move(row - 1)}
             >
-              {tr('선택')}
+              <ChevronLeft size={16} />
             </button>
-          ) : (
-            row > 0 && adjust(row)
-          )}
-        </div>
+            <span className="pcNumber">
+              <input
+                type="number"
+                inputMode="numeric"
+                min="1"
+                max={r.rows}
+                aria-label={tr('원문 단 번호')}
+                value={current === 0 ? '' : row}
+                onChange={(e) => move(Math.min(r.rows, Math.max(0, Math.floor(+e.target.value))))}
+                onBlur={() => {
+                  if (!current) move(1)
+                }}
+              />
+              <span>{tr('단')}</span>
+            </span>
+            <button
+              type="button"
+              aria-label={tr('미리보기 다음 단')}
+              disabled={row >= r.rows}
+              onClick={() => move(row + 1)}
+            >
+              <ChevronRight size={16} />
+            </button>
+            {pick ? (
+              <button
+                type="button"
+                className="chartPick"
+                disabled={!row || pick.blocked?.(row)}
+                onClick={() => select(row)}
+              >
+                {tr('선택')}
+              </button>
+            ) : (
+              row > 0 && (
+                <>
+                  <span className="pcDelta">{tr('코 증감')}</span>
+                  {adjust(row)}
+                </>
+              )
+            )}
+          </div>
+          {extra}
+        </PatternChart>
       )}
-      {chart &&
-        (!canvas ? (
-          <small>{error || tr('불러오는 중…')}</small>
-        ) : (
-          <PatternChart
-            r={r}
-            canvas={canvas}
-            row={row || 1}
-            select={select}
-            first={pick?.first}
-            picking={!!pick}
-          />
-        ))}
       {!chart && sourceRowPicker && (
         <PdfRowTools
           r={r}
@@ -475,7 +485,6 @@ export function LineGroups({
             ))}
         </div>
       )}
-      {chart && extra}
     </section>
   )
 }

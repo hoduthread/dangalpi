@@ -1,0 +1,321 @@
+.workspace:has(> :is(.flatEditor, .openFlat)) {
+  position: relative;
+}
+.openFlat {
+  position: absolute;
+  top: 64px;
+  right: 14px;
+  z-index: 8;
+  background: #fff;
+  box-shadow: 0 2px 10px #34281726;
+  padding: 8px 12px;
+  color: var(--green);
+  border: 1px solid var(--edge);
+}
+.pcSlot:empty {
+  display: none;
+}
+.flatEditor {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+  isolation: isolate;
+}
+.flatHead,
+.flatZoom,
+.flatFoot,
+.flatTools {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+}
+.flatHead {
+  border-bottom: 1px solid var(--edge);
+  justify-content: space-between;
+  padding: 5px 12px;
+  min-height: 48px;
+  color: var(--green);
+  font-size: 14px;
+}
+.flatHead small {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--ink);
+  min-width: 78px;
+  text-align: right;
+}
+.flatHead button,
+.flatTools button,
+.flatDirection {
+  padding: 6px 10px;
+  min-height: 36px;
+  font-weight: 600;
+  gap: 5px;
+}
+.flatZoom button {
+  min-width: 36px;
+  font-variant-numeric: tabular-nums;
+  padding: 5px;
+  color: var(--ink);
+}
+.flatHead > button,
+.flatDirection,
+.flatTools button[aria-pressed='true'] {
+  color: var(--green);
+  background: var(--mint);
+}
+.flatTools button:disabled {
+  opacity: 0.38;
+}
+.flatTools button:not([aria-pressed='true']):not(:disabled):hover,
+.flatZoom button:hover {
+  background: var(--tint);
+}
+.flatEditor .pcScroll {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  overscroll-behavior: contain;
+  background-color: #eeede7;
+  background-image: radial-gradient(#d7d6ce 0.85px, transparent 0.85px);
+  background-size: 15px 15px;
+  padding: 14px 18px;
+  align-content: safe center;
+}
+.flatEditor .pcSheet {
+  min-width: 0;
+  margin-inline: auto;
+  box-shadow: 0 1px 7px #43382026;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.flatEditor .pcSheet svg {
+  touch-action: pinch-zoom;
+}
+.flatEditor .pcSheet svg[data-tool='row'],
+.flatEditor .pcSheet svg[data-tool='pan'] {
+  touch-action: pan-x pan-y pinch-zoom;
+}
+.flatEditor .pcSheet svg[data-tool='pan'] {
+  cursor: grab;
+}
+.flatEditor .pcSheet svg[data-tool='edge'] {
+  cursor: ns-resize;
+}
+.pcSheet line {
+  stroke: #0c695d;
+  stroke-dasharray: 5 4;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.pcSheet .pcRule {
+  stroke: var(--accent);
+  stroke-dasharray: none;
+  stroke-width: 2;
+}
+.pcSheet .pcMotif {
+  stroke: #2864ab;
+  fill: #3379e22e;
+}
+.flatHint {
+  color: var(--green);
+  background: var(--mint);
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: center;
+  padding: 5px 10px;
+  word-break: keep-all;
+}
+.flatTools {
+  justify-content: center;
+  padding: 3px 6px;
+  overflow: auto;
+  scrollbar-width: thin;
+  font-size: 13px;
+}
+.flatTools button {
+  flex: none;
+}
+.flatTools button small {
+  display: none;
+}
+.flatHead button,
+.flatDirection,
+.flatTools button {
+  border-radius: 8px;
+}
+.flatOnly:has(.pcSlot:empty) {
+  display: none;
+}
+.pcNumber {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 600;
+}
+.pcNumber input {
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: #fff;
+}
+.pcDelta {
+  display: none;
+}
+.flatFoot .pcDelta {
+  display: block;
+  font-weight: 600;
+  color: var(--green);
+  font-size: 13px;
+  margin-left: auto;
+}
+.flatFoot .chartRowEdit .sourceStep {
+  margin-left: 6px;
+}
+.flatFoot {
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  border-top: 1px solid var(--edge);
+  padding: 3px 8px;
+}
+.flatFoot .sourceScope {
+  flex-basis: 100%;
+}
+.flatFoot .chartRowEdit {
+  border: 0;
+  padding: 0;
+  flex: 0 1 370px;
+  flex-wrap: nowrap;
+}
+.flatFoot .chartRowEdit .sourceStep {
+  gap: 3px;
+}
+.flatFoot .sourceStep button,
+.flatFoot .chartRowEdit > button {
+  min-width: 38px;
+  padding: 3px;
+}
+.flatDirection {
+  width: 38px;
+}
+.flatChoice {
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+}
+.flatChoice .spread {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.flatChoice .primary {
+  min-height: 44px;
+}
+@container (max-width:660px) {
+  .flatTools {
+    gap: 2px;
+    justify-content: safe center;
+  }
+  .flatTools button {
+    min-width: 36px;
+    flex: 1 0 auto;
+    max-width: 84px;
+    padding: 4px 3px;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .flatTools button small {
+    display: block;
+    font-size: 11px;
+    max-width: 62px;
+    line-height: 1.1;
+    white-space: normal;
+  }
+  .flatFoot .pcDelta {
+    display: none;
+  }
+  @container (min-width:360px) {
+    .flatFoot .pcDelta {
+      display: block;
+    }
+    .flatFoot .chartRowEdit .pcDelta + .sourceStep {
+      margin-left: 4px;
+    }
+  }
+  .flatFoot .chartRowEdit .sourceStep {
+    margin-left: auto;
+  }
+  .flatFoot .pcNumber input {
+    width: 44px;
+  }
+  .flatTools button span {
+    display: none;
+  }
+
+  .flatHead {
+    padding: 2px 6px;
+    font-size: 13px;
+    min-height: 40px;
+  }
+  .flatHead small {
+    min-width: auto;
+  }
+  .flatHead button {
+    padding: 4px;
+    min-height: 36px;
+  }
+  .flatEditor .pcScroll {
+    padding: 8px;
+  }
+  .flatFoot {
+    padding: 2px;
+    gap: 3px;
+  }
+  .flatFoot .chartRowEdit {
+    flex: 1;
+    max-width: 345px;
+  }
+  .flatFoot .chartRowEdit input {
+    min-width: 38px;
+    max-width: 64px;
+  }
+  .flatFoot .chartRowEdit .sourceStep {
+    gap: 0;
+  }
+  .flatFoot .sourceStep button,
+  .flatFoot .chartRowEdit > button {
+    min-width: 33px;
+  }
+  .flatHint {
+    font-size: 12px;
+    padding: 4px;
+  }
+}
+@media (max-height: 560px) and (max-width: 885px) {
+  main.editing:has(.flatEditor) .regionEditor:not(.compact) {
+    flex-basis: 43%;
+  }
+  .flatEditor .flatHint,
+  .flatEditor .flatTools button small {
+    display: none;
+  }
+  .flatEditor .flatHead,
+  .flatEditor .flatTools,
+  .flatEditor .flatFoot {
+    min-height: 32px;
+    padding: 0;
+  }
+  .flatEditor .flatHead button,
+  .flatEditor .flatTools button,
+  .flatEditor .flatFoot button {
+    min-height: 30px;
+  }
+}

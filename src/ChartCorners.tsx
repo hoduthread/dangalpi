@@ -36,8 +36,10 @@ export function ChartGrid({ points, r, guides = true }: { points: Point[]; r: Re
             vectorEffect="non-scaling-stroke"
           />
         )
-      const [x1, y1] = horizontal ? map.at(0, i / n) : map.at(i / n, 0)
-      const [x2, y2] = horizontal ? map.at(1, i / n) : map.at(i / n, 1)
+      const span = r.across?.span
+      const u = span ? span[0] + (i / n) * (span[1] - span[0]) : i / n
+      const [x1, y1] = horizontal ? map.at(0, i / n) : map.at(u, 0)
+      const [x2, y2] = horizontal ? map.at(1, i / n) : map.at(u, 1)
       return (
         <line
           key={i}

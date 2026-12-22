@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { openWorkspace } from './openWorkspace'
+import { openSettings, openWorkspace } from './openWorkspace'
 
 test('two motifs follow progress and undo, a linked chart can be enlarged without affecting the reader', async ({
   page: p,
@@ -67,6 +67,7 @@ test('two motifs follow progress and undo, a linked chart can be enlarged withou
   await linked.click()
   await expect(guide).toBeVisible()
   await p.screenshot({ path: info.outputPath('mobile.png') })
+  await click('페이지 보기 방식')
   await click('전체화면')
   await expect(p.locator('.fullDock .motifChip')).toHaveCount(2)
   await linked.click()
@@ -74,7 +75,7 @@ test('two motifs follow progress and undo, a linked chart can be enlarged withou
   await click('17단 완료')
   await expect(rows).toHaveText(['6단', '4단'])
   await click('전체화면 종료')
-  await click('설정 및 백업')
+  await openSettings(p)
   await click('백업 및 복원')
   const download = p.waitForEvent('download')
   await click('현재 도안 백업')

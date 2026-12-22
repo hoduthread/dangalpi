@@ -6,12 +6,22 @@ export type Across = {
   repeats: number
   // Some patterns print just one copy of a motif, regardless of the number to knit.
   single: boolean
+  // A motif selected inside a wider chart, in normalized, rectified coordinates.
+  span?: [number, number]
 }
 
 export function validAcross(a: Across) {
   return (
     !!a &&
     typeof a.single === 'boolean' &&
+    (a.span === undefined ||
+      (a.single &&
+        Array.isArray(a.span) &&
+        a.span.length === 2 &&
+        a.span.every(Number.isFinite) &&
+        a.span[0] >= 0 &&
+        a.span[1] <= 1 &&
+        a.span[0] < a.span[1])) &&
     [a.stitches, a.repeats].every((n) => Number.isInteger(n) && n >= 1 && n <= 99999) &&
     a.stitches * a.repeats <= 99999
   )
@@ -33,9 +43,9 @@ export function acrossProgress(r: Region) {
   const done = r.cursor
   const finished = done === total
   const repeat = Math.min(a.repeats - 1, Math.floor(done / a.stitches))
-  const width = a.single ? 1 : 1 / a.repeats
+  const width = a.span ? a.span[1] - a.span[0] : a.single ? 1 : 1 / a.repeats
   const rtl = chartDirection(r) === 'rtl'
-  const left = a.single ? 0 : (rtl ? a.repeats - repeat - 1 : repeat) * width
+  const left = a.single ? (a.span?.[0] ?? 0) : (rtl ? a.repeats - repeat - 1 : repeat) * width
   const cell = width / a.stitches
   const next = finished ? a.stitches - 1 : done - repeat * a.stitches
   const x = left + (rtl ? a.stitches - 1 - next : next) * cell

@@ -115,11 +115,16 @@ export function ChartOptions({ r, change }: { r: Region; change: (data: Partial<
               {tr('{0}코 × {1}회 = 한 단 {2}코', a.stitches, a.repeats, a.stitches * a.repeats)}
             </strong>
           )}
+          {a.span && (
+            <button type="button" className="soft" onClick={() => update({ span: undefined })}>
+              {tr('차트 전체 너비로 재설정')}
+            </button>
+          )}
           <label>
             {tr('선택한 차트에 보이는 범위')}
             <select
               value={a.single ? 'one' : 'all'}
-              onChange={(e) => update({ single: e.target.value === 'one' })}
+              onChange={(e) => update({ single: e.target.value === 'one', span: undefined })}
             >
               <option value="all">{tr('한 단의 모든 무늬')}</option>
               <option value="one">{tr('반복할 한 무늬만')}</option>
@@ -199,11 +204,15 @@ export function AcrossControls({ r, edit, locked }: { r: Region; edit: Edit; loc
 
 export function AcrossBand({ r }: { r: Region }) {
   const p = acrossProgress(r)
+  const aSpan = r.across?.span
   if (!p) return null
   return (
     <div className="acrossBand" aria-hidden="true">
       {p.finished ? (
-        <i className="acrossFinished" />
+        <i
+          className="acrossFinished"
+          style={aSpan ? { left: p.left * 100 + '%', width: p.width * 100 + '%' } : undefined}
+        />
       ) : (
         <>
           <i className="acrossMotif" style={{ left: p.left * 100 + '%', width: p.width * 100 + '%' }} />

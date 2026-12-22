@@ -72,7 +72,12 @@ export function ChartOverlay({
             className="gridMotif"
             style={{ strokeWidth: Math.min(2, pitch * 0.22) }}
             points={map
-              .area(start, end, pos.finished ? 0 : pos.left, pos.finished ? 1 : pos.left + pos.width)
+              .area(
+                start,
+                end,
+                pos.finished ? (r.across?.span?.[0] ?? 0) : pos.left,
+                pos.finished ? (r.across?.span?.[1] ?? 1) : pos.left + pos.width,
+              )
               .join(' ')}
           />
           {!pos.finished && (

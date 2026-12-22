@@ -1424,6 +1424,8 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
                   )
                     sectionChanged(v, index)
                   else if (
+                    prev.across?.span?.join() !== value.across?.span?.join() ||
+                    prev.across?.single !== value.across?.single ||
                     prev.across?.stitches !== value.across?.stitches ||
                     prev.across?.repeats !== value.across?.repeats
                   )

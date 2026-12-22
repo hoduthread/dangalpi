@@ -13,6 +13,7 @@ test('tap the reader page to select chart rows and adjust stitches without advan
   await p.getByLabel('단수', { exact: true }).fill('10')
   await p.getByLabel('시작 코 수', { exact: true }).fill('40')
   await btn('부분 반복').click()
+  await btn('원본 보기').click()
   const paper = p.locator('.page .image canvas').first()
   const tap = async (n: number) => {
     const rect = (await paper.boundingBox())!

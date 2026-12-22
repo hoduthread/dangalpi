@@ -20,13 +20,11 @@ async function select(p: Page, kind: 'straight' | 'bow' | 'ruled') {
     }
     return c.toDataURL()
   }, kind)
-  await p
-    .getByLabel('도안 사진')
-    .setInputFiles({
-      name: 'test.png',
-      mimeType: 'image/png',
-      buffer: Buffer.from(url.split(',')[1], 'base64'),
-    })
+  await p.getByLabel('도안 사진').setInputFiles({
+    name: 'test.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(url.split(',')[1], 'base64'),
+  })
   const canvas = p.locator('.page .image canvas')
   await expect(canvas).toHaveAttribute('width', '1200')
   await click('구간 지정')
@@ -66,4 +64,72 @@ test('horizontal rules alone leave the text layout and manual chart controls ava
   await p.getByLabel('단수', { exact: true }).fill('16')
   await click('편집 취소')
   await expect(p.locator('.regionEditor')).toHaveCount(0)
+})
+
+test('edit a straightened chart, repeat rows and count a single motif after reload', async ({
+  page: p,
+}) => {
+  const click = await select(p, 'bow')
+  const sheet = p.locator('.pcSheet svg')
+  await expect(sheet).toBeVisible()
+  await click('차트 축소')
+  const rect = (await sheet.boundingBox())!
+  const point = (x: number, y: number) =>
+    [rect.x + (rect.width * x) / 24, rect.y + (rect.height * y) / 18] as const
+  const drag = async (x: number, y: number, a: number, b: number) => {
+    await p.mouse.move(...point(x, y))
+    await p.mouse.down()
+    await p.mouse.move(...point(a, b), { steps: 5 })
+    await p.mouse.up()
+  }
+  await drag(10, 8.5, 10, 11.5)
+  const modal = p.getByRole('dialog')
+  await expect(modal).toContainText('7–10단')
+  await click('적용')
+  await expect(p.getByLabel('반복 시작 단', { exact: true })).toHaveValue('7')
+  await expect(p.getByLabel('반복 끝 단', { exact: true })).toHaveValue('10')
+  await click('7단 1코 늘림')
+  await expect(p.locator('.flatFoot .sourceValue')).toHaveText('+1')
+  await click('단 경계 조정')
+  await drag(10, 9, 10, 9.5)
+  await click('되돌리기')
+  await expect(sheet).toBeVisible()
+  await click('가로 반복')
+  await drag(10.5, 12.5, 5.5, 12.5)
+  await expect(modal.getByLabel('한 무늬 코 수', { exact: true })).toHaveValue('6')
+  await click('적용')
+  await expect(sheet.locator('.pcMotif')).toHaveCount(1)
+  await click('뜨기 시작')
+  await expect(p.locator('.saveStatus')).toHaveText('기기에 저장됨')
+  await p.reload()
+  await expect(p.locator('.page .gridCell')).toHaveCount(1)
+  await click('구간 설정')
+  await expect(sheet.locator('.pcMotif')).toHaveCount(1)
+  await p.getByLabel('원문 단 번호').fill('7')
+  await expect(p.locator('.flatFoot .sourceValue')).toHaveText('+1')
+})
+
+test.describe('phone chart', () => {
+  test.use({ hasTouch: true })
+  test('phone can choose two endpoints and set a start on the rectified grid', async ({ page: p }) => {
+    const click = await select(p, 'straight')
+    await p.setViewportSize({ width: 375, height: 812 })
+    const sheet = p.locator('.pcSheet svg')
+    await expect(sheet).toBeVisible()
+    await click('차트 축소')
+    await click('부분 반복 설정')
+    const tap = async (row: number) => {
+      const rect = (await sheet.boundingBox())!
+      await p.touchscreen.tap(rect.x + rect.width * 0.54, rect.y + rect.height * (1 - (row - 0.5) / 18))
+    }
+    await tap(2)
+    await tap(5)
+    await expect(p.getByRole('dialog')).toContainText('2–5단')
+    await p.keyboard.press('Escape')
+    await click('시작 칸 선택')
+    await tap(3)
+    await expect(p.getByRole('dialog')).toBeVisible()
+    await click('적용')
+    await expect(p.getByLabel('단수', { exact: true })).toHaveValue('16')
+  })
 })

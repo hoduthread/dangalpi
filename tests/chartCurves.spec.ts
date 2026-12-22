@@ -37,14 +37,23 @@ test('a bowed photo follows its printed rows after save and reload', async ({ pa
   const chart = p.locator('.pcSheet svg')
   await expect(chart).toBeVisible()
   const box = (await chart.boundingBox())!
-  // The center of the photographed row is higher than either end.
-  for (const [x, y] of [
-    [0.5, 255],
-    [0.98, 294],
-  ]) {
-    await chart.click({ position: { x: x * box.width, y: (y * box.height) / 580 } })
+  // The picture itself and the pointer coordinates now follow straight rules.
+  const ink = await p.locator('.pcSheet canvas').evaluate((el: HTMLCanvasElement) => {
+    const y = Math.round((el.height * 8) / 18)
+    return [0.02, 0.52, 0.98].map((x) => {
+      const pixels = el.getContext('2d')!.getImageData(Math.floor(x * el.width), y - 5, 1, 11).data
+      return Math.min(...pixels)
+    })
+  })
+  expect(Math.max(...ink)).toBeLessThan(170)
+  for (const x of [0.5, 0.98]) {
+    await chart.click({ position: { x: x * box.width, y: (8.5 * box.height) / 18 } })
     await expect(p.getByLabel('원문 단 번호')).toHaveValue('10')
   }
+  await click('원본 보기')
+  await expect(chart).toHaveCount(0)
+  await click('차트 펼치기')
+  await expect(chart).toBeVisible()
   await click('차트 조정')
   await rows.fill('3')
   await expect(p.locator('.chartGuess')).toHaveCount(0)

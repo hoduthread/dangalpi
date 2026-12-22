@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { PDFPageProxy } from 'pdfjs-dist'
-import { chartView } from './chartGeometry'
-import type { Book, Box, Region } from './model'
+import { chartView, inView } from './chartGeometry'
+import { rectify } from './photoScan'
+import type { Book, Box, Region, Point } from './model'
 import { useCanvas } from './render'
 import { acquire } from './PdfDetail'
 import { tr } from './i18n'
@@ -111,4 +112,16 @@ export function useChartSource(book: Book, r: Region, margin = true) {
     view,
     error: error ?? (state?.id === id ? state.error : undefined),
   }
+}
+
+export async function flatChart(
+  source: HTMLCanvasElement,
+  view: Box,
+  signal: AbortSignal,
+  corners?: Point[],
+  edges?: number[],
+  curves?: number[][],
+) {
+  const image = source.getContext('2d')!.getImageData(0, 0, source.width, source.height)
+  return corners ? rectify(image, inView(view, corners), signal, edges, curves) : image
 }

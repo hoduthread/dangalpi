@@ -385,6 +385,7 @@ function RegionModes({
 }
 
 function RepeatSetup({
+  chartPath,
   sourceRowPicker,
   startCount,
   selected,
@@ -406,6 +407,7 @@ function RepeatSetup({
   book: Book
   pending: (v: boolean) => void
   startCount: React.ReactNode
+  chartPath?: 'fresh' | 'edit'
   sourceRowPicker?: SourceRowPicker
   selected: number
   selectRow: (n: number) => void
@@ -485,13 +487,15 @@ function RepeatSetup({
           <RowSuggestion book={book} r={r} apply={setRows} selectionSize={selectionSize} />
         )}
         <RepeatSettings
-          renderRows={(pick, beginRepeat) => (
+          renderRows={(pick, beginRepeat, range) => (
             <>
               {startCount}
               <LineGroups
                 sourceRowPicker={sourceRowPicker}
                 current={selected}
                 setCurrent={selectRow}
+                chartPath={chartPath}
+                range={range}
                 pick={pick}
                 beginRepeat={beginRepeat}
                 showGroups={showGroups}
@@ -1044,7 +1048,10 @@ export function RegionEditor({
   const otherTasks = r.counters.filter((t) => !t.pattern).length - Number(!!shaping)
   const across = r.mode === 5 ? r.across : undefined
   const gridChanged =
-    across?.stitches !== initial.across?.stitches || across?.repeats !== initial.across?.repeats
+    across?.span?.join() !== initial.across?.span?.join() ||
+    across?.single !== initial.across?.single ||
+    across?.stitches !== initial.across?.stitches ||
+    across?.repeats !== initial.across?.repeats
   const draft = {
     ...r,
     // Outside row-based reading, retain the actual scheduled changes.
@@ -1346,6 +1353,7 @@ export function RegionEditor({
                   seek(undefined)
                   selectRow(n)
                 }}
+                chartPath={completed ? undefined : index < 0 ? 'fresh' : 'edit'}
                 sourceRowPicker={redrawing ? undefined : sourceRowPicker}
                 estimate={
                   estimate &&

@@ -28,7 +28,11 @@ import {
 } from './repeats'
 import { Icon, Stepper } from './ui'
 import type { RowPick } from './LineGroups'
-type RenderRows = (pick?: RowPick, begin?: (row: number) => void) => React.ReactNode
+type RenderRows = (
+  pick?: RowPick,
+  begin?: (row: number) => void,
+  range?: (blocks: RepeatBlock[]) => void,
+) => React.ReactNode
 import './repeats.css'
 
 const rowLabel = (from: number, to: number) => tr('{0}단', from === to ? from : from + '~' + to)
@@ -246,6 +250,17 @@ export function RepeatSettings({
       panel.current?.querySelector('.cycleToggle')?.scrollIntoView({ block: 'nearest' }),
     )
   }
+  function chartRange(next: RepeatBlock[]) {
+    resetChoice()
+    fold(false)
+    const all = outerTimes(r)
+    setWholeOn(all > 1)
+    select('part')
+    showGrid(next.length > 1)
+    ranges.current = next
+    setDraft(next[0])
+    apply(next, all)
+  }
   const short = block.last !== undefined && block.last < block.to
   return (
     <div className="repeatSettings" ref={panel}>
@@ -439,10 +454,13 @@ export function RepeatSettings({
         renderRows(
           !folded && onPage ? { first, choose: pickRow } : undefined,
           written && r.rows > 1 ? begin : undefined,
+          r.mode === 5 && r.rows > 1 ? chartRange : undefined,
         )}
       {picker && !folded && (
         <RepeatPicker
-          renderRows={renderRows}
+          renderRows={(pick, begin) =>
+            renderRows(pick, begin, r.mode === 5 && !busy ? chartRange : undefined)
+          }
           key={r.rows}
           spec={r}
           pending={setBusy}
