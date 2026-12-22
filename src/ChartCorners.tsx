@@ -9,7 +9,7 @@ import { line, type Book, type Point, type Region } from './model'
 import { useChartSource } from './chartSource'
 import { fitGrid } from './chartFit'
 import { fitCurves } from './chartCurves'
-import { adjustEdge, validCurves } from './rowEdges'
+import { adjustEdge, canFitRows, validCurves } from './rowEdges'
 import { Modal } from './ui'
 
 export function ChartGrid({ points, r, guides = true }: { points: Point[]; r: Region; guides?: boolean }) {
@@ -83,12 +83,12 @@ export function ChartCorners({
   r,
   close,
   apply,
-  auto,
+  initialFit,
 }: {
   book: Book
   r: Region
   close: () => void
-  auto?: boolean
+  initialFit: 'auto' | 'manual' | 'curve'
   apply: (points?: Point[], edges?: number[], turn?: number, curves?: number[][]) => void
 }) {
   const { canvas: original, view, error } = useChartSource(book, r)
@@ -112,7 +112,7 @@ export function ChartCorners({
   const [middle, showMiddle] = useState(false)
   const [index, select] = useState(Math.floor(r.rows / 2))
   const [status, tell] = useState('')
-  const pending = useRef(auto)
+  const pending = useRef(initialFit)
   const [edited, move] = useState(r.chartCorners)
   const points = inView(view, edited ?? cornersOf(r.rect))
     .map((p) => turnPoint(p, turn))
@@ -139,10 +139,11 @@ export function ChartCorners({
     canvas.width = source.width
     canvas.height = source.height
     canvas.getContext('2d')!.drawImage(source, 0, 0)
-    if (pending.current) {
-      pending.current = false
-      snap()
-    }
+    const action = pending.current
+    pending.current = 'manual'
+    if (action === 'auto') snap()
+    // Reopen a saved fit without discarding hand-adjusted boundaries.
+    if (action === 'curve' && !r.chartCurves) follow()
   }, [source])
   const map = gridMap(points, edges, curves)
   const position = index / r.rows
@@ -235,7 +236,7 @@ export function ChartCorners({
     }
   }
   return (
-    <Modal title={tr('차트 모서리 맞춤')} close={close} wide>
+    <Modal title={initialFit === 'curve' ? tr('곡선 맞춤') : tr('차트 모서리 맞춤')} close={close} wide>
       <div className="chartFit">
         <div className="chartFitHead">
           <small>{tr('숫자 칸을 빼고 네 점을 격자 모서리에 맞추세요. 이 구간에만 적용돼요.')}</small>
@@ -317,12 +318,12 @@ export function ChartCorners({
         )}
         {eligible && r.rows >= 2 && (
           <div className="fitActions">
-            {r.rows >= 4 && (
+            {canFitRows(r.rows) && (
               <button className="soft" type="button" disabled={!source} onClick={snap}>
                 {tr('격자 자동 맞춤')}
               </button>
             )}
-            {r.rows >= 4 && (
+            {canFitRows(r.rows) && (
               <button
                 className="soft"
                 type="button"

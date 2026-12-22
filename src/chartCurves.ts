@@ -1,6 +1,6 @@
 import { gridMap } from './chartGeometry.ts'
 import type { Point } from './model.ts'
-import { validCurves } from './rowEdges.ts'
+import { canFitRows, validCurves } from './rowEdges.ts'
 
 const median = (a: number[]) => a.sort((a, b) => a - b)[a.length >> 1]
 type Seed = { seed: number[]; xAt: (y: number) => number; score: number; xt: number; xb: number }
@@ -72,7 +72,7 @@ export function fitCurves(
   rows: number,
 ) {
   const { width: w, height: h, data } = image
-  if (!Number.isInteger(rows) || rows < 4 || rows > 500 || w * h > 18000000) return
+  if (!canFitRows(rows) || w * h > 18000000) return
   const corners = points.map(([x, y]): Point => [x * w, y * h])
   const [tl, tr, br, bl] = corners
   const left = Math.min(tl[0], bl[0]),

@@ -1,3 +1,7 @@
+export function canFitRows(rows: number) {
+  return Number.isInteger(rows) && rows >= 4 && rows <= 500
+}
+
 // Uniform horizontal samples of the vertical positions of all rules,
 // in the coordinate system of the four-corner projection.
 export function validCurves(curves: number[][], rows: number) {

@@ -48,7 +48,7 @@ export type Dialog =
       bands?: Point[]
       preview?: string
       showRepeats?: boolean
-      showAlignment?: boolean
+      showAlignment?: 'manual' | 'curve'
       guide?: import('./features').Feature
     }
   | { name: 'completed'; index: number }

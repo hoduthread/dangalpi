@@ -1,4 +1,5 @@
 import { ChartArrow, AcrossControls } from './ChartTools'
+import { canFitRows } from './rowEdges'
 import { RecentButton } from './RecentRows'
 import { ScreenButton, type ReaderScreen } from './ReaderScreen'
 import { LengthProgress } from './GaugeControls'
@@ -22,6 +23,7 @@ import {
   Minus,
   RotateCcw,
   Scan,
+  Spline,
   SlidersHorizontal,
   PanelsTopLeft,
   Target,
@@ -543,7 +545,9 @@ export function Progress(props: Props) {
                 <h3>{tr('차트 조정')}</h3>
                 <button
                   className="menuItem"
-                  onClick={() => open({ name: 'region', index: b.index, draft: r, showAlignment: true })}
+                  onClick={() =>
+                    open({ name: 'region', index: b.index, draft: r, showAlignment: 'manual' })
+                  }
                 >
                   <Scan />
                   <span>
@@ -551,6 +555,18 @@ export function Progress(props: Props) {
                   </span>
                   <ChevronRight />
                 </button>
+                {canFitRows(r.rows) && (
+                  <button
+                    className="menuItem"
+                    onClick={() =>
+                      open({ name: 'region', index: b.index, draft: r, showAlignment: 'curve' })
+                    }
+                  >
+                    <Spline />
+                    {tr('곡선 맞춤')}
+                    <ChevronRight />
+                  </button>
+                )}
               </>
             )}
             <h3>

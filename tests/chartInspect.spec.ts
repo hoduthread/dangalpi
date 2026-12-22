@@ -14,6 +14,7 @@ test('the selection lens leaves all four corners clear when dragging in either d
   await p.mouse.move(x, y)
   await p.mouse.down()
   const lens = p.locator('.selectionLens')
+  await expect(lens.locator('circle')).toBeVisible()
   for (const [dx, dy] of [
     [200, 104],
     [-200, 104],
@@ -21,6 +22,10 @@ test('the selection lens leaves all four corners clear when dragging in either d
     [180, -104],
   ]) {
     await p.mouse.move(x + dx, y + dy, { steps: 4 })
+    await expect(lens.locator('polyline').last()).toHaveAttribute(
+      'points',
+      `${-Math.sign(dx) * 50},0 0,0 0,${-Math.sign(dy) * 50}`,
+    )
     const rect = (await lens.boundingBox())!
     for (const cx of [x, x + dx]) {
       for (const cy of [y, y + dy]) {

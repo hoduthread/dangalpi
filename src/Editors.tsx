@@ -1,4 +1,5 @@
 import { ChartOptions, RowSuggestion } from './ChartTools'
+import { canFitRows } from './rowEdges'
 import { ChartCorners, ChartGrid } from './ChartCorners'
 import { PathSetup } from './PathPicker'
 import { cornersOf, fitted, inView } from './chartGeometry'
@@ -20,6 +21,7 @@ import {
   Plus,
   Ruler,
   Scan,
+  Spline,
   Trash2,
   X,
 } from 'lucide-react'
@@ -366,7 +368,7 @@ function RepeatSetup({
   pending: (v: boolean) => void
   showGroups?: boolean
   selectionSize?: Point
-  showAlignment?: boolean
+  showAlignment?: 'manual' | 'curve'
   showRepeats?: boolean
   connect: () => void
   at?: number
@@ -376,7 +378,8 @@ function RepeatSetup({
   perRow: boolean
 }) {
   const chart = r.mode === 5
-  const [align, aligning] = useState<'auto' | 'manual' | false>(showAlignment && chart ? 'manual' : false)
+  const [align, aligning] = useState<'auto' | 'manual' | 'curve' | false>(chart && (showAlignment ?? false))
+  const canFit = canFitRows(r.rows)
   const [expanded, expand] = useState(!!showRepeats)
   const plan = repeatPlan(r)
   const partial = hasPartial(r)
@@ -449,11 +452,28 @@ function RepeatSetup({
         {chart && !r.links && !r.sourceBands && (
           <RowSuggestion book={book} r={r} apply={setRows} selectionSize={selectionSize} />
         )}
-        {chart && r.rows >= 4 && r.rows <= 500 && Number.isInteger(r.rows) && (
-          <div className="repeatTools">
-            <button type="button" aria-haspopup="dialog" onClick={() => aligning('auto')}>
+        {chart && !canFit && (
+          <small className="repeatMinimum">{tr('자동·곡선 맞춤은 4~500단에서 사용할 수 있어요.')}</small>
+        )}
+        {chart && (
+          <div className="repeatTools gridFitActions">
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              disabled={!canFit}
+              onClick={() => aligning('auto')}
+            >
               <Scan size={16} /> {tr('격자 자동 맞춤')}
-              {r.chartEdges || r.chartCurves ? <Check size={16} /> : <ArrowRight size={16} />}
+              {r.chartEdges ? <Check size={16} /> : <ArrowRight size={16} />}
+            </button>
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              disabled={!canFit}
+              onClick={() => aligning('curve')}
+            >
+              <Spline size={16} /> {tr('곡선 맞춤')}
+              {r.chartCurves ? <Check size={16} /> : <ArrowRight size={16} />}
             </button>
           </div>
         )}
@@ -498,7 +518,7 @@ function RepeatSetup({
         )}
         {align && chart && (
           <ChartCorners
-            auto={align === 'auto'}
+            initialFit={align}
             book={book}
             r={at === undefined ? r : { ...r, done: at }}
             close={() => aligning(false)}
@@ -820,7 +840,7 @@ export function RegionEditor({
 }: {
   book: Book
   showChart: (chart?: Region) => void
-  showAlignment?: boolean
+  showAlignment?: 'manual' | 'curve'
   showRepeats?: boolean
   guide?: import('./features').Feature
   initial: Region

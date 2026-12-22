@@ -1,6 +1,7 @@
 import { bounds, chartView, gridMap, inView, validGrid } from './chartGeometry.ts'
 import type { Point } from './model.ts'
 import { printedGrid } from './printedGrid.ts'
+import { canFitRows } from './rowEdges.ts'
 
 type Peak = { p: number; strength: number }
 export type GridFit = { corners: Point[]; edges: number[]; matched: number }
@@ -126,7 +127,7 @@ function trace(list: Peak[], top: number, bottom: number, n: number) {
 }
 
 export function fitGrid(canvas: HTMLCanvasElement, points: Point[], rows: number, photo = false) {
-  if (!Number.isInteger(rows) || rows < 4 || rows > 500) return
+  if (!canFitRows(rows)) return
   const [x, y, w, h] = bounds(points)
   const width = Math.round(w * canvas.width),
     height = Math.round(h * canvas.height)

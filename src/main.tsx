@@ -1396,7 +1396,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             startNow={index < 0 && b.index === b.regions.length}
             initial={draft}
             selectionSize={d.name === 'region' ? d.selectionSize : undefined}
-            showAlignment={d.name === 'region' && d.showAlignment}
+            showAlignment={d.name === 'region' ? d.showAlignment : undefined}
             showRepeats={d.name === 'region' && d.showRepeats}
             guide={d.name === 'region' ? d.guide : undefined}
             preview={d.name === 'region' ? d.preview : undefined}

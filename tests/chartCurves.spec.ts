@@ -19,13 +19,11 @@ test('a bowed photo follows its printed rows after save and reload', async ({ pa
     }
     return c.toDataURL()
   })
-  await p
-    .getByLabel('도안 사진')
-    .setInputFiles({
-      name: 'curved.png',
-      mimeType: 'image/png',
-      buffer: Buffer.from(url.split(',')[1], 'base64'),
-    })
+  await p.getByLabel('도안 사진').setInputFiles({
+    name: 'curved.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(url.split(',')[1], 'base64'),
+  })
   const canvas = p.locator('.page .image canvas')
   await expect(canvas).toHaveAttribute('width', '1200')
   await click('구간 지정')
@@ -35,9 +33,15 @@ test('a bowed photo follows its printed rows after save and reload', async ({ pa
   await p.mouse.move(b.x + 0.8 * b.width, b.y + 0.8 * b.height, { steps: 8 })
   await p.mouse.up()
   await click('차트 ↑')
-  await p.getByLabel('단수', { exact: true }).fill('18')
-  await click('네 모서리 맞춤')
+  const rows = p.getByLabel('단수', { exact: true })
+  await rows.fill('3')
+  await expect(p.getByRole('button', { name: '곡선 맞춤', exact: true })).toBeDisabled()
+  await rows.fill('18')
   await click('곡선 맞춤')
+  await expect(p.locator('dialog [role=status]')).toContainText('곡선을 따라')
+  await p.locator('dialog').getByRole('button', { name: '취소' }).click()
+  await click('네 모서리 맞춤')
+  await p.locator('dialog').getByRole('button', { name: '곡선 맞춤' }).click()
   await expect(p.locator('dialog [role=status]')).toContainText('곡선을 따라')
   await expect(p.locator('.chartFit .chartGrid polyline')).toHaveCount(17)
   await p.setViewportSize({ width: 375, height: 812 })
@@ -53,4 +57,8 @@ test('a bowed photo follows its printed rows after save and reload', async ({ pa
   await expect(p.locator('.saveStatus')).toHaveText('기기에 저장됨')
   await p.reload()
   await expect(stripe).toHaveAttribute('points', shape!)
+  await click('구간 설정')
+  await click('곡선 맞춤')
+  await expect(p.locator('.chartFit .chartGrid polyline')).toHaveCount(17)
+  await expect(p.locator('.chartFit [role=status]')).toHaveCount(0)
 })

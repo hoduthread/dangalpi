@@ -39,6 +39,10 @@ export function SelectionLens({
       ctx.canvas.height,
     )
   }, [canvas, point, width])
+  // The canvas rotates with the page. The selection is already in screen coordinates.
+  const dx = Math.sign(origin[0] - at[0]) * 50
+  const dy = Math.sign(origin[1] - at[1]) * 50
+  const guide = `${dx},0 0,0 0,${dy}`
   return createPortal(
     <div
       className="selectionLens"
@@ -55,6 +59,11 @@ export function SelectionLens({
         width={lensSize * 2}
         height={lensSize * 2}
       />
+      <svg viewBox="-50 -50 100 100" fill="none" strokeLinejoin="round">
+        <polyline points={guide} stroke="white" strokeOpacity=".85" strokeWidth="3.5" />
+        <polyline points={guide} stroke="#dc5024" strokeWidth="1.75" />
+        <circle r="2.5" fill="#dc5024" stroke="white" />
+      </svg>
     </div>,
     document.body,
   )
