@@ -1,6 +1,17 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ChevronDown, ChevronLeft, ChevronRight, Eye, Pencil, Repeat2, X } from 'lucide-react'
+import {
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  Grid2X2,
+  Pencil,
+  Repeat2,
+  X,
+} from 'lucide-react'
 import { tr } from './i18n'
+import { setRepeats, type Region } from './model'
 import {
   blockLength,
   hasPartial,
@@ -18,6 +29,240 @@ import './repeats.css'
 const rowLabel = (from: number, to: number) => tr('{0}단', from === to ? from : from + '~' + to)
 const presets = [2, 3, 5]
 const gridSize = 20
+
+type RepeatMode = 'once' | 'all' | 'part'
+
+export function RepeatTotal({ spec, pending }: { spec: RepeatSpec; pending: boolean }) {
+  const { blocks, total } = repeatPlan(spec)
+  const valid = validRepeat(spec)
+  const first = blocks[0]
+  let detail = ''
+  if (blocks.length > 1) detail = tr('반복 {0}개', blocks.length)
+  else if (first && first.last === undefined)
+    detail = rowLabel(first.from, first.to) + ' × ' + first.times + tr('회')
+  else if (!first && spec.times > 1 && spec.links?.last === undefined)
+    detail = tr('{0}단', spec.rows) + ' × ' + spec.times + tr('회')
+  return (
+    <div className="repeatTotal" aria-live="polite">
+      {valid && !pending && detail && <small>{detail}</small>}
+      <strong>
+        {pending ? tr('설정 중') : valid ? tr('총') + ' ' + total + tr('단') : tr('단수 확인')}
+      </strong>
+    </div>
+  )
+}
+
+function RowEndpoint({
+  label,
+  rows,
+  value,
+  change,
+}: {
+  label: string
+  rows: number
+  value: number
+  change: (n: number) => void
+}) {
+  // Avoid creating thousands of options for long patterns.
+  if (rows > 300)
+    return (
+      <input
+        type="number"
+        min={1}
+        max={rows}
+        inputMode="numeric"
+        aria-label={label}
+        placeholder={tr('선택')}
+        value={value || ''}
+        onChange={(e) => change(+e.target.value)}
+      />
+    )
+  return (
+    <select aria-label={label} value={value} onChange={(e) => change(+e.target.value)}>
+      <option value={0} disabled>
+        {tr('선택')}
+      </option>
+      {Array.from({ length: rows }, (_, i) => (
+        <option key={i} value={i + 1}>
+          {tr('{0}단', i + 1)}
+        </option>
+      ))}
+      {value > rows && (
+        <option value={value} disabled>
+          {tr('{0}단', value)}
+        </option>
+      )}
+    </select>
+  )
+}
+
+export function RepeatSettings({
+  r,
+  change,
+  perRow,
+  showRepeats,
+  pending,
+  seek,
+}: {
+  r: Region
+  change: (patch: Partial<Region>) => void
+  perRow: boolean
+  showRepeats?: boolean
+  pending: (value: boolean) => void
+  seek: (n?: number) => void
+}) {
+  const blocks = partialRanges(r)
+  const [mode, select] = useState<RepeatMode>(() =>
+    blocks.length || showRepeats ? 'part' : r.times > 1 ? 'all' : 'once',
+  )
+  const [grid, showGrid] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [draft, setDraft] = useState<RepeatBlock>({ from: 0, to: 0, times: 2 })
+  // Remember both alternatives only for this edit. Commit just the active plan.
+  const whole = useRef<{ times: number; last?: number }>({ times: 2 })
+  const ranges = useRef<RepeatBlock[]>([])
+  const partial = mode === 'part'
+  const multiple = blocks.length > 1
+  const picker = partial && (grid || multiple)
+  const block = blocks[0] ?? draft
+  const needsCount = mode === 'all' && r.times < 2
+  const waiting = partial ? !blocks.length || (picker && busy) : needsCount
+  const panel = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    pending(waiting)
+    return () => pending(false)
+  }, [waiting, pending])
+
+  function apply(next: RepeatBlock[], times = 1, last?: number) {
+    const base = setRepeats(r, times, perRow)
+    seek(undefined)
+    change({
+      ...base,
+      mode: next.length && r.mode !== 5 ? 2 : base.mode,
+      links: base.links && { ...base.links, last },
+      repeatRange: undefined,
+      repeatRanges: next.length ? next : undefined,
+    })
+  }
+  function choose(next: RepeatMode) {
+    if (next === mode) return
+    if (!blocks.length && r.times >= 2) whole.current = { times: r.times, last: r.links?.last }
+    if (partial) ranges.current = blocks
+    select(next)
+    showGrid(false)
+    if (next === 'all') apply([], whole.current.times, whole.current.last)
+    else apply(next === 'part' ? ranges.current : [])
+    if (next !== 'once') requestAnimationFrame(() => panel.current?.scrollIntoView({ block: 'nearest' }))
+  }
+  function update(patch: Partial<RepeatBlock>) {
+    const next = { ...block, ...patch }
+    if (next.last !== undefined && (next.last < next.from || next.last > next.to)) next.last = undefined
+    setDraft(next)
+    apply(next.from && next.to ? [next] : [])
+  }
+  const short = block.last !== undefined && block.last < block.to
+  return (
+    <div className="repeatSettings" ref={panel}>
+      <div className="repeatModes" role="group" aria-label={tr('반복 방식')}>
+        {(['once', 'all', 'part'] as const).map((v, i) => (
+          <button
+            type="button"
+            key={v}
+            aria-pressed={v === mode}
+            disabled={v === 'part' && r.rows < 2 && !partial}
+            onClick={() => choose(v)}
+          >
+            {v === mode && <Check size={14} aria-hidden />}
+            {tr(['한 번만', '전체 반복', '부분 반복'][i])}
+          </button>
+        ))}
+      </div>
+      {partial && !picker && (
+        <div className="spread repeatRangeFields">
+          <span>{tr('반복할 구간')}</span>
+          <div>
+            <RowEndpoint
+              label={tr('반복 시작 단')}
+              rows={r.rows}
+              value={block.from}
+              change={(from) => update({ from })}
+            />
+            <span>~</span>
+            <RowEndpoint
+              label={tr('반복 끝 단')}
+              rows={r.rows}
+              value={block.to}
+              change={(to) => update({ to })}
+            />
+          </div>
+        </div>
+      )}
+      {mode !== 'once' && !picker && (
+        <div className="spread repeatPasses">
+          <span>
+            {tr('반복 횟수')}
+            <small>{tr('첫 번째 포함')}</small>
+          </span>
+          <Stepper
+            label={tr('반복 횟수')}
+            value={partial ? block.times : r.times}
+            min={2}
+            change={(times) => (partial ? update({ times }) : apply([], times, r.links?.last))}
+          />
+        </div>
+      )}
+      {needsCount && (
+        <small role="alert" className="danger">
+          {tr('전체 반복은 2회부터예요.')}
+        </small>
+      )}
+      {mode === 'all' && r.links && (
+        <div className="spread repeatPasses">
+          <span>{tr('마지막 반복은 몇 단까지?')}</span>
+          <Stepper
+            label={tr('마지막 반복 단수')}
+            value={r.links.last ?? r.rows}
+            max={r.rows}
+            change={(n) => change({ links: { ...r.links!, last: n === r.rows ? undefined : n } })}
+          />
+        </div>
+      )}
+      {partial && !picker && short && (
+        <small>
+          {tr('마지막 반복 단수')} · {rowLabel(block.from, block.last!)}
+        </small>
+      )}
+      {partial && !multiple && (
+        <button
+          type="button"
+          className="repeatGridSwitch"
+          aria-expanded={picker}
+          onClick={() => showGrid(!grid)}
+        >
+          <Grid2X2 size={15} />
+          {tr(picker ? '간단히 설정' : '여러 구간 설정')}
+        </button>
+      )}
+      {picker && (
+        <RepeatPicker
+          key={r.rows}
+          spec={r}
+          pending={setBusy}
+          linked={!!r.links}
+          change={(next) => {
+            if (!next.length) {
+              select('once')
+              ranges.current = []
+              setDraft({ from: 0, to: 0, times: 2 })
+            }
+            showGrid(!!next.length)
+            apply(next)
+          }}
+        />
+      )}
+    </div>
+  )
+}
 
 function Pages({ page, pages, go }: { page: number; pages: number; go: (n: number) => void }) {
   if (pages <= 1) return null
@@ -132,7 +377,7 @@ export function RepeatPicker({
   useLayoutEffect(() => {
     if (selection) choices.current?.scrollIntoView({ block: 'nearest' })
     else if (grid.current) {
-      const tools = grid.current.closest('.editorFields')?.querySelector('.repeatTools, .linkRepeats')
+      const tools = grid.current.closest('.editorFields')?.querySelector('.repeatGridSwitch, .linkRepeats')
       tools?.scrollIntoView({ block: 'start' })
       grid.current.scrollIntoView({ block: 'nearest' })
     }

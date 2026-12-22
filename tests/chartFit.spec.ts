@@ -8,6 +8,7 @@ test('grid fitting previews changes, saves a middle boundary and resets it on a 
   const click = (name: string) => p.getByRole('button', { name, exact: true }).click()
   const band = p.getByTestId('active-row')
   await click('차트')
+  await click('차트 조정')
   await click('격자 자동 맞춤')
   const dialog = p.locator('dialog')
   await expect(dialog.getByRole('status')).toContainText('24단에 맞췄어요')

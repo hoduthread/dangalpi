@@ -259,9 +259,15 @@ dialog.wide:has(.chartFit) {
 .chartFit .scanHandle {
   background: none;
 }
-.chartAdjust h3 {
-  margin: 0 0 8px;
-  font-size: 14px;
+.chartAdjust .advancedToggle {
+  width: 100%;
+  padding-block: 12px;
+  gap: 6px;
+  color: var(--green);
+  font-weight: 650;
+}
+.chartAdjust .advancedToggle small {
+  font-weight: 500;
 }
 .chartAdjust .gridFitActions {
   display: grid;

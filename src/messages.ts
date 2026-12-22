@@ -802,12 +802,12 @@ export const messages: Record<string, readonly [string, string, string, string]>
     '确认两点框选的区段，选择阅读方式后开始编织。',
     'Comprueba la sección, elige el modo de lectura y empieza a tejer.',
   ],
-  '반복할 첫 단과 끝 단을 차례로 누르고 첫 번째를 포함한 총 횟수를 정해 적용하세요. 다른 구간도 같은 방법으로 추가할 수 있어요.':
+  '반복할 첫 단과 끝 단을 선택하고 첫 번째를 포함한 횟수를 정하세요. 반복할 범위가 여러 곳이면 ‘여러 구간 설정’을 누르세요.':
     [
-      'Tap the first and last rows of a repeat. Set the total including the first pass and apply. Repeat these steps to add another range.',
-      '最初と最後の段を順に押し、初回を含む回数を指定して適用します。同じ手順で別の範囲を追加できます。',
-      '依次点起始行和结束行，设置含第一次在内的总次数并应用。可重复操作添加其他范围。',
-      'Toca la primera y la última vuelta. Aplica el total de repeticiones contando la primera. Repite los pasos para añadir otro tramo.',
+      'Choose the first and last rows and set the count including the first pass. Tap Set multiple ranges to repeat more than one range.',
+      '最初と最後の段を選び、初回を含む回数を指定します。範囲が複数ある場合は「複数の範囲を設定」を押します。',
+      '选择起始行和结束行，设置包含第一次的总次数。如需重复多个范围，请点按“设置多个范围”。',
+      'Elige la primera y la última vuelta y cuenta también la primera pasada. Para repetir varios tramos, toca Configurar varios tramos.',
     ],
   '한 단을 다 뜨면 완료를 누르세요. 실수로 넘겼다면 왼쪽의 굽은 화살표로 한 단 되돌리고, 현재 단 숫자를 누르면 직접 수정할 수 있어요.':
     [
@@ -3012,6 +3012,16 @@ export const messages: Record<string, readonly [string, string, string, string]>
     '选择至少两行即可设置局部重复。',
     'Selecciona al menos dos vueltas para repetir una parte.',
   ],
+  '한 번만': ['Once','1回だけ','仅一次','Una vez'],
+  '전체 반복': ['Repeat all','全体リピート','全部重复','Repetir todo'],
+  '반복 방식': ['Repeat mode','繰り返し方法','重复方式','Tipo de repetición'],
+  '반복할 구간': ['Rows to repeat','繰り返す範囲','重复范围','Vueltas a repetir'],
+  '반복 시작 단': ['First repeated row','リピート開始段','起始行','Primera vuelta a repetir'],
+  '반복 끝 단': ['Last repeated row','リピート終了段','结束行','Última vuelta a repetir'],
+  '여러 구간 설정': ['Set multiple ranges','複数の範囲を設定','设置多个范围','Configurar varios tramos'],
+  '간단히 설정': ['Single range','単一の範囲','单个范围','Un solo tramo'],
+  '설정 중': ['Editing','設定中','设置中','Editando'],
+  '전체 반복은 2회부터예요.': ['Repeat all requires at least 2 passes.', '全体リピートは2回以上です。', '全部重复至少需要 2 次。', 'Repetir todo requiere al menos 2 pasadas.'],
   '부분 반복': ['Row repeats', '部分リピート', '局部重复', 'Repetir vueltas'],
   '부분 반복 설정': ['Repeat selected rows', '部分リピート設定', '设置局部重复', 'Repetir algunas vueltas'],
   '반복할 첫 단을 선택하세요': [

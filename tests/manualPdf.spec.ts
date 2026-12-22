@@ -489,7 +489,8 @@ test('a PDF with explicit sizes and row numbers only uses manual links and repea
   }
   await btn(p, '선택 적용').click()
   const times = p.getByLabel('반복 횟수', { exact: true })
-  await expect(times).toHaveValue('1')
+  await expect(times).toHaveCount(0)
+  await btn(p, '전체 반복').click()
   await times.fill('9')
   await btn(p, '뜨기 시작').click()
   await p.reload()
@@ -572,6 +573,7 @@ test('a wrapped row stays together after switching modes, reloading and repeatin
   await selectWrappedText(p)
   await btn(p, '2번째 줄과 다음 줄 합치기').click()
   await expect(p.locator('.lineHeading b')).toHaveText('4줄 → 3단')
+  await btn(p, '전체 반복').click()
   await p.getByLabel('반복 횟수', { exact: true }).fill('2')
   await btn(p, '차트 ↑').click()
   await btn(p, '한 줄씩 ↓').click()

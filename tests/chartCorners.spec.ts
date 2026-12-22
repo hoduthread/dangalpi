@@ -2,7 +2,10 @@ import { test, expect, type Page } from '@playwright/test'
 import { openWorkspace } from './openWorkspace'
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const click = (p: Page, name: string) => button(p, name).click()
-const fit = (p: Page) => click(p, '네 모서리 맞춤')
+async function fit(p: Page) {
+  if ((await button(p, '차트 조정').getAttribute('aria-expanded')) === 'false') await click(p, '차트 조정')
+  await click(p, '네 모서리 맞춤')
+}
 async function adjust(p: Page) {
   await fit(p)
   const control = p.locator('dialog .scanHandle')

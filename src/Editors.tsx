@@ -10,8 +10,8 @@ import { decimal } from './gauge'
 import { RowLinks } from './RowLinks'
 import { LineGroups } from './LineGroups'
 import { MotifSetup } from './MotifPanel'
-import { OrderPreview, RepeatPicker, RepeatToggle } from './RepeatControls'
-import { hasPartial, repeatPlan, validRepeat } from './repeats'
+import { OrderPreview, RepeatSettings, RepeatTotal } from './RepeatControls'
+import { hasPartial, validRepeat } from './repeats'
 import { tr } from './i18n.ts'
 import {
   ArrowRight,
@@ -106,9 +106,11 @@ function FirstFace({ r, change }: { r: Region; change: EditRegion }) {
           </option>
         ))}
       </select>
-      <span className="sidePreview" data-active={!!side} aria-live="polite">
-        {side ? tr('{0}단', r.first + r.done) + ' · ' + side : tr('겉면 / 안면')}
-      </span>
+      {side && (
+        <span className="sidePreview" aria-live="polite">
+          {tr('{0}단', r.first + r.done) + ' · ' + side}
+        </span>
+      )}
     </label>
   )
 }
@@ -365,6 +367,7 @@ function RegionModes({
 function RepeatSetup({
   estimate,
   showGroups,
+  showGrid,
   book,
   selectionSize,
   showRepeats,
@@ -380,6 +383,7 @@ function RepeatSetup({
   pending: (v: boolean) => void
   estimate?: 'check' | 'ok'
   showGroups?: boolean
+  showGrid?: boolean
   selectionSize?: Point
   showRepeats?: boolean
   connect: () => void
@@ -392,9 +396,7 @@ function RepeatSetup({
   const chart = r.mode === 5
   const [align, aligning] = useState<'auto' | 'manual' | 'curve' | false>(false)
   const canFit = canFitRows(r.rows)
-  const [expanded, expand] = useState(!!showRepeats)
-  const plan = repeatPlan(r)
-  const partial = hasPartial(r)
+  const [adjust, setAdjust] = useState(!!showGrid)
   const rowsLabel = chart ? tr('단수') : tr('줄 수')
   const setRows = (rows: number) => {
     seek(undefined)
@@ -436,75 +438,18 @@ function RepeatSetup({
               <Stepper label={rowsLabel} value={r.rows} change={setRows} />
             </div>
           )}
-          {!partial && (!expanded || r.rows < 2) && (
-            <div className="countControl">
-              <span>
-                {tr('반복 횟수')}
-                <small>{tr('첫 번째 포함')}</small>
-              </span>
-              <Stepper
-                label={tr('반복 횟수')}
-                value={r.times}
-                change={(times) => change(setRepeats(r, times, perRow))}
-              />
-            </div>
-          )}
         </div>
         {chart && !r.links && !r.sourceBands && (
           <RowSuggestion book={book} r={r} apply={setRows} selectionSize={selectionSize} />
         )}
-        {!expanded && !partial && r.links && r.times > 1 && (
-          <div className="spread">
-            <span>{tr('마지막 반복은 몇 단까지?')}</span>
-            <Stepper
-              label={tr('마지막 반복 단수')}
-              value={r.links.last ?? r.rows}
-              max={r.rows}
-              change={(n) => change({ links: { ...r.links!, last: n === r.rows ? undefined : n } })}
-            />
-          </div>
-        )}
-        <div className="repeatSummary">
-          <div className="repeatTools">
-            <RepeatToggle open={expanded} count={plan.blocks.length} toggle={() => expand(!expanded)} />
-          </div>
-          <div className="spread repeatTotal" aria-live="polite">
-            {partial ? (
-              <span>
-                {plan.blocks
-                  .map((b) => tr('{0}단', b.from === b.to ? b.from : b.from + '~' + b.to) + ' × ' + b.times)
-                  .join(' · ')}
-              </span>
-            ) : r.times === 1 ? (
-              <span>{tr('한 번만 떠요')}</span>
-            ) : (
-              <span>
-                {r.rows || '–'}
-                {chart || r.links || r.sourceBands ? tr('단') : tr('줄')} ×{' '}
-                {(r.links?.last !== undefined ? r.times - 1 : r.times) || '–'}
-                {tr('회')}
-                {r.links?.last !== undefined && ' + ' + tr('{0}단', r.links.last)}
-              </span>
-            )}
-            <strong>{validRepeat(r) ? tr('총') + ' ' + plan.total + tr('단') : tr('단수 확인')}</strong>
-          </div>
-        </div>
-        {expanded && (
-          <RepeatPicker
-            key={r.rows}
-            spec={r}
-            pending={pending}
-            linked={!!r.links}
-            change={(blocks) =>
-              change({
-                ...setRepeats(r, 1, perRow),
-                mode: chart ? 5 : blocks.length ? 2 : 0,
-                repeatRange: undefined,
-                repeatRanges: blocks.length ? blocks : undefined,
-              })
-            }
-          />
-        )}
+        <RepeatSettings
+          r={r}
+          change={change}
+          perRow={perRow}
+          showRepeats={showRepeats}
+          pending={pending}
+          seek={seek}
+        />
         <OrderPreview
           spec={r}
           at={at}
@@ -537,7 +482,7 @@ function RepeatSetup({
           </button>
         </div>
       )}
-      {!chart && !r.links && !expanded && (
+      {!chart && !r.links && (
         <LineGroups
           showGroups={showGroups}
           fresh={!!selectionSize}
@@ -551,51 +496,73 @@ function RepeatSetup({
       )}
       {chart && (
         <section className="chartAdjust" aria-label={tr('차트 조정')}>
-          <h3>{tr('차트 조정')}</h3>
-          {!canFit && (
-            <small className="repeatMinimum">{tr('자동·곡선 맞춤은 4~500단에서 사용할 수 있어요.')}</small>
+          <button
+            type="button"
+            className="advancedToggle"
+            aria-label={tr('차트 조정')}
+            aria-expanded={adjust}
+            onClick={(event) => {
+              const panel = event.currentTarget.parentElement
+              setAdjust(!adjust)
+              if (!adjust) requestAnimationFrame(() => panel?.scrollIntoView({ block: 'nearest' }))
+            }}
+          >
+            <span>{tr('차트 조정')}</span>
+            <small>
+              {tr('곡선 맞춤')} · {tr('차트 회전')}
+            </small>
+            <ChevronDown size={16} />
+          </button>
+          {adjust && (
+            <>
+              {!canFit && (
+                <small className="repeatMinimum">
+                  {tr('자동·곡선 맞춤은 4~500단에서 사용할 수 있어요.')}
+                </small>
+              )}
+              <div className="repeatTools gridFitActions">
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  disabled={!canFit}
+                  onClick={() => aligning('auto')}
+                >
+                  <Scan size={16} /> {tr('격자 자동 맞춤')}
+                  {r.chartEdges ? <Check size={16} /> : <ArrowRight size={16} />}
+                </button>
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  disabled={!canFit}
+                  onClick={() => aligning('curve')}
+                >
+                  <Spline size={16} /> {tr('곡선 맞춤')}
+                  {r.chartCurves ? <Check size={16} /> : <ArrowRight size={16} />}
+                </button>
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  disabled={!r.rows}
+                  onClick={() => aligning('manual')}
+                >
+                  <RotateCw size={16} /> {tr('차트 회전')}
+                  {!!r.chartTurn && <span aria-hidden="true">{r.chartTurn * 90}°</span>}
+                  <ArrowRight size={16} />
+                </button>
+                <button
+                  type="button"
+                  className="fitEntry"
+                  aria-haspopup="dialog"
+                  disabled={!r.rows}
+                  onClick={() => aligning('manual')}
+                >
+                  <Scan size={16} />
+                  {tr('네 모서리 맞춤')}
+                  {r.chartCorners ? <Check size={16} /> : <ArrowRight size={16} />}
+                </button>
+              </div>
+            </>
           )}
-          <div className="repeatTools gridFitActions">
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              disabled={!canFit}
-              onClick={() => aligning('auto')}
-            >
-              <Scan size={16} /> {tr('격자 자동 맞춤')}
-              {r.chartEdges ? <Check size={16} /> : <ArrowRight size={16} />}
-            </button>
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              disabled={!canFit}
-              onClick={() => aligning('curve')}
-            >
-              <Spline size={16} /> {tr('곡선 맞춤')}
-              {r.chartCurves ? <Check size={16} /> : <ArrowRight size={16} />}
-            </button>
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              disabled={!r.rows}
-              onClick={() => aligning('manual')}
-            >
-              <RotateCw size={16} /> {tr('차트 회전')}
-              {!!r.chartTurn && <span aria-hidden="true">{r.chartTurn * 90}°</span>}
-              <ArrowRight size={16} />
-            </button>
-            <button
-              type="button"
-              className="fitEntry"
-              aria-haspopup="dialog"
-              disabled={!r.rows}
-              onClick={() => aligning('manual')}
-            >
-              <Scan size={16} />
-              {tr('네 모서리 맞춤')}
-              {r.chartCorners ? <Check size={16} /> : <ArrowRight size={16} />}
-            </button>
-          </div>
         </section>
       )}
       {align && chart && (
@@ -917,7 +884,7 @@ export function RegionEditor({
     const root = titleRef.current?.closest('.regionEditor')
     const target =
       guide === 'repeat'
-        ? root?.querySelector('[aria-label="' + tr('반복 횟수') + '"]')
+        ? root?.querySelector('.repeatModes')
         : guide === 'group'
           ? root?.querySelector('.lineHeading')
           : guide === 'length'
@@ -1287,6 +1254,7 @@ export function RegionEditor({
                     : undefined
                 }
                 showGroups={guide === 'group'}
+                showGrid={guide === 'grid'}
                 key={goal}
                 selectionSize={selectionSize}
                 book={book}
@@ -1439,6 +1407,7 @@ export function RegionEditor({
         </p>
       )}
       <footer className="regionFooter">
+        {!tasks && repeatable && <RepeatTotal spec={r} pending={pendingRepeat} />}
         <button onClick={close}>{tr('취소')}</button>
         <button
           className="primary"

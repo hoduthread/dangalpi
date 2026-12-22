@@ -55,6 +55,8 @@ test('phone surfaces page rotation and section controls without covering the act
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.locator('.sidePreview')).toHaveText('12단 · 안면 WS')
   await expect(page.getByRole('combobox', { name: '첫 단의 면' })).toBeInViewport()
+  await expect(button('네 모서리 맞춤')).toHaveCount(0)
+  await button('차트 조정').click()
   await button('네 모서리 맞춤').click()
   await expect(page.locator('.chartFit')).toBeVisible()
   await page.keyboard.press('Escape')

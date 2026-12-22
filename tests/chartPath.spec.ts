@@ -34,6 +34,7 @@ async function setup(p: Page, align = false) {
   await expect(p.locator('.chartGuess')).toContainText('8단으로 추정')
   await expect(p.getByLabel('단수', { exact: true })).toHaveValue('8')
   if (align) {
+    await click('차트 조정')
     await click('격자 자동 맞춤')
     await expect(p.locator('dialog [role="status"]')).toContainText('8단에 맞췄어요')
     await click('적용')

@@ -105,11 +105,8 @@
   justify-self: end;
   text-align: center;
   font-size: 13px;
-  color: var(--muted);
   line-height: 1.4;
   overflow-wrap: anywhere;
-}
-.sidePreview[data-active='true'] {
   padding: 5px 8px;
   background: var(--mint);
   color: var(--green);
@@ -160,29 +157,101 @@
   min-height: 38px;
   font-size: 18px;
 }
-.repeatSummary {
-  display: flex;
-  flex-wrap: wrap;
-  background: var(--pale);
+.repeatSettings {
+  padding: 0 10px 9px;
+  scroll-margin-block: 8px;
+  font-size: 14px;
 }
-.repeatSummary .repeatTools {
-  flex: 1 0 auto;
-  max-width: 100%;
+.repeatCounts:empty ~ .repeatSettings {
+  padding-top: 10px;
 }
-.repeatSummary .repeatTools .repeatToggle {
-  border-radius: 0;
-  padding-inline: 10px;
+.repeatModes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: var(--tint);
+  border-radius: 11px;
+  padding: 4px;
+  gap: 2px;
 }
-.repeatSummary .repeatTotal {
-  flex: 2 1 auto;
-  justify-content: flex-end;
-  padding: 7px 12px;
+.repeatModes button {
   font-size: 13px;
+  font-weight: 650;
+  color: var(--muted);
+  padding: 5px 2px;
+  min-height: 38px;
+  border-radius: 8px;
+  gap: 3px;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+  word-break: keep-all;
+}
+.repeatModes button[aria-pressed='true'] {
+  background: white;
+  box-shadow: inset 0 0 0 1px var(--green);
+  color: var(--green);
+}
+.repeatModes svg {
+  flex: none;
+}
+.repeatSettings .spread:is(.repeatRangeFields, .repeatPasses) {
+  margin: 9px 2px 0;
+  gap: 5px;
   flex-wrap: wrap;
 }
-.repeatSummary .repeatTotal strong {
-  font-size: 18px;
+.repeatPasses small {
+  font-weight: 500;
 }
+.repeatRangeFields > div {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.regionEditor .repeatRangeFields :is(select, input) {
+  width: 77px;
+  min-height: 40px;
+  padding: 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.repeatGridSwitch {
+  color: var(--green);
+  margin: 4px auto -5px;
+  min-height: 38px;
+  font-size: 13px;
+  gap: 6px;
+}
+.repeatSettings:has(.repeatPanel) {
+  padding-bottom: 2px;
+}
+.repeatSettings .repeatPanel {
+  margin: 8px -10px 0;
+}
+.regionFooter .repeatTotal {
+  background: none;
+  margin-right: auto;
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.regionFooter .repeatTotal small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.regionFooter .repeatTotal strong {
+  font-size: 17px;
+  white-space: normal;
+  word-break: keep-all;
+}
+.regionFooter:has(.repeatTotal) button {
+  flex: 0 0 auto;
+  font-size: 14px;
+}
+.regionFooter:has(.repeatTotal) .primary {
+  flex: 0 1 42%;
+  min-width: 0;
+  padding-inline: 6px;
+}
+
 .repeatTools {
   display: flex;
   gap: 8px;
@@ -208,15 +277,6 @@
 .repeatTools button svg:last-child {
   margin-left: auto;
 }
-.repeatTools button[aria-expanded='true'] {
-  background: #315d48;
-  color: white;
-}
-.repeatTools .repeatToggle span {
-  padding: 2px 6px;
-  color: #315d48;
-  background: white;
-}
 .repeatTools,
 .linkRepeats {
   scroll-margin-top: 6px;
@@ -235,7 +295,7 @@
     padding-block: 9px;
   }
   .editorFields .repeatCounts {
-    padding: 8px 0;
+    padding: 5px 0;
   }
   .editorFields .countControl {
     gap: 3px;
@@ -375,12 +435,6 @@
   padding: 0;
   background: transparent;
 }
-.repeatBox:has(.repeatPanel) .repeatTotal {
-  display: none;
-}
-.repeatTotal span {
-  overflow-wrap: anywhere;
-}
 .repeatGrid button[data-long] {
   font-size: 12px;
 }
@@ -518,9 +572,6 @@ div.repeatPiece::after {
   .repeatPresets button {
     font-size: 13px;
   }
-}
-.repeatTotal strong {
-  white-space: nowrap;
 }
 .repeatBox .openOrder {
   width: 100%;
