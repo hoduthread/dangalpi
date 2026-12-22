@@ -11,9 +11,12 @@ import {
   X,
 } from 'lucide-react'
 import { tr } from './i18n'
-import { setRepeats, type Region } from './model'
+import { repeatLabel, setRepeats, type Region } from './model'
 import {
   blockLength,
+  outerTimes,
+  orderBlocks,
+  fitsRange,
   hasPartial,
   partialRanges,
   repeatPlan,
@@ -24,6 +27,8 @@ import {
   type RepeatSpec,
 } from './repeats'
 import { Icon, Stepper } from './ui'
+import type { RowPick } from './LineGroups'
+type RenderRows = (pick?: RowPick, begin?: (row: number) => void) => React.ReactNode
 import './repeats.css'
 
 const rowLabel = (from: number, to: number) => tr('{0}단', from === to ? from : from + '~' + to)
@@ -33,11 +38,12 @@ const gridSize = 20
 type RepeatMode = 'once' | 'all' | 'part'
 
 export function RepeatTotal({ spec, pending }: { spec: RepeatSpec; pending: boolean }) {
-  const { blocks, total } = repeatPlan(spec)
-  const valid = validRepeat(spec)
+  const { blocks, total, root, valid } = repeatPlan(spec)
   const first = blocks[0]
   let detail = ''
-  if (blocks.length > 1) detail = tr('반복 {0}개', blocks.length)
+  if (blocks.length && root.times > 1 && root.last === undefined)
+    detail = tr('한 바퀴 {0}단', root.width) + ' × ' + root.times + tr('회')
+  else if (blocks.length > 1) detail = tr('반복 {0}개', blocks.length)
   else if (first && first.last === undefined)
     detail = rowLabel(first.from, first.to) + ' × ' + first.times + tr('회')
   else if (!first && spec.times > 1 && spec.links?.last === undefined)
@@ -46,7 +52,13 @@ export function RepeatTotal({ spec, pending }: { spec: RepeatSpec; pending: bool
     <div className="repeatTotal" aria-live="polite">
       {valid && !pending && detail && <small>{detail}</small>}
       <strong>
-        {pending ? tr('설정 중') : valid ? tr('총') + ' ' + total + tr('단') : tr('단수 확인')}
+        {pending
+          ? tr('설정 중')
+          : valid
+            ? spec.mode === 3
+              ? tr('한 바퀴 {0}단', total)
+              : tr('총') + ' ' + total + tr('단')
+            : tr('단수 확인')}
       </strong>
     </div>
   )
@@ -97,6 +109,7 @@ function RowEndpoint({
 }
 
 export function RepeatSettings({
+  renderRows,
   r,
   change,
   perRow,
@@ -110,105 +123,210 @@ export function RepeatSettings({
   showRepeats?: boolean
   pending: (value: boolean) => void
   seek: (n?: number) => void
+  renderRows: RenderRows
 }) {
   const blocks = partialRanges(r)
   const [mode, select] = useState<RepeatMode>(() =>
-    blocks.length || showRepeats ? 'part' : r.times > 1 ? 'all' : 'once',
+    blocks.length || showRepeats ? 'part' : r.mode === 5 && r.times > 1 ? 'all' : 'once',
   )
   const [grid, showGrid] = useState(false)
+  const [seed, seedRow] = useState<number>()
   const [busy, setBusy] = useState(false)
+  const [choosing, setChoosing] = useState(false)
+  const [first, setFirst] = useState<number>()
   const [draft, setDraft] = useState<RepeatBlock>({ from: 0, to: 0, times: 2 })
   // Remember both alternatives only for this edit. Commit just the active plan.
   const whole = useRef<{ times: number; last?: number }>({ times: 2 })
   const ranges = useRef<RepeatBlock[]>([])
+  const length = r.mode === 3
+  const written = r.mode !== 5 || !!(r.repeatRanges && r.times > 1)
+  const passes = outerTimes(r)
+  const [folded, fold] = useState(false)
+  const [wholeOn, setWholeOn] = useState(() => passes > 1)
   const partial = mode === 'part'
   const multiple = blocks.length > 1
   const picker = partial && (grid || multiple)
   const block = blocks[0] ?? draft
-  const needsCount = mode === 'all' && r.times < 2
-  const waiting = partial ? !blocks.length || (picker && busy) : needsCount
+  const needsCount = (written ? wholeOn : mode === 'all') && passes < 2
+  const onPage = partial && !picker && (choosing || !blocks.length)
+  const waiting = needsCount || (partial && (!blocks.length || (picker ? busy : choosing)))
   const panel = useRef<HTMLDivElement>(null)
+  function resetChoice() {
+    setChoosing(false)
+    setFirst(undefined)
+    seedRow(undefined)
+  }
+  function pickRow(n: number) {
+    if (!first || first > r.rows) {
+      setFirst(n)
+      return
+    }
+    update({ from: Math.min(first, n), to: Math.max(first, n) })
+  }
+  useLayoutEffect(() => {
+    resetChoice()
+    setDraft({ from: 0, to: 0, times: 2 })
+    ranges.current = []
+    whole.current = { times: 2 }
+  }, [r.rows])
   useLayoutEffect(() => {
     pending(waiting)
     return () => pending(false)
   }, [waiting, pending])
 
-  function apply(next: RepeatBlock[], times = 1, last?: number) {
+  function apply(
+    next: RepeatBlock[],
+    times = written ? passes : 1,
+    last = written && !r.repeatRange ? r.links?.last : undefined,
+  ) {
     const base = setRepeats(r, times, perRow)
     seek(undefined)
     change({
       ...base,
-      mode: next.length && r.mode !== 5 ? 2 : base.mode,
-      links: base.links && { ...base.links, last },
+      mode: length ? 3 : next.length && r.mode !== 5 ? 2 : base.mode,
+      links: base.links && { ...base.links, last: times > 1 ? last : undefined },
       repeatRange: undefined,
       repeatRanges: next.length ? next : undefined,
     })
   }
   function choose(next: RepeatMode) {
+    if (written) {
+      if (next !== 'part') {
+        const on = next === 'all'
+        if (wholeOn === on) return
+        if (passes >= 2) whole.current = { times: passes, last: r.repeatRange ? undefined : r.links?.last }
+        setWholeOn(on)
+        apply(blocks, on ? whole.current.times : 1, on ? whole.current.last : undefined)
+        return
+      }
+      if (partial && blocks.length) {
+        if (choosing || busy) return
+        fold(!folded)
+        return
+      }
+      resetChoice()
+      fold(false)
+      showGrid(false)
+      select(partial ? 'once' : 'part')
+      if (partial && !blocks.length) setDraft({ from: 0, to: 0, times: 2 })
+      return
+    }
     if (next === mode) return
+    resetChoice()
     if (!blocks.length && r.times >= 2) whole.current = { times: r.times, last: r.links?.last }
     if (partial) ranges.current = blocks
     select(next)
     showGrid(false)
     if (next === 'all') apply([], whole.current.times, whole.current.last)
     else apply(next === 'part' ? ranges.current : [])
-    if (next !== 'once') requestAnimationFrame(() => panel.current?.scrollIntoView({ block: 'nearest' }))
+    if (next !== 'once')
+      requestAnimationFrame(() =>
+        panel.current?.querySelector('.repeatModes')?.scrollIntoView({ block: 'start' }),
+      )
   }
   function update(patch: Partial<RepeatBlock>) {
+    if (patch.from || patch.to) resetChoice()
     const next = { ...block, ...patch }
     if (next.last !== undefined && (next.last < next.from || next.last > next.to)) next.last = undefined
     setDraft(next)
     apply(next.from && next.to ? [next] : [])
   }
+  function begin(n: number) {
+    seek(undefined)
+    select('part')
+    fold(false)
+    if (blocks.length) {
+      seedRow(n)
+      showGrid(true)
+    } else {
+      setChoosing(true)
+      setFirst(n)
+    }
+    requestAnimationFrame(() =>
+      panel.current?.querySelector('.cycleToggle')?.scrollIntoView({ block: 'nearest' }),
+    )
+  }
   const short = block.last !== undefined && block.last < block.to
   return (
     <div className="repeatSettings" ref={panel}>
-      <div className="repeatModes" role="group" aria-label={tr('반복 방식')}>
-        {(['once', 'all', 'part'] as const).map((v, i) => (
-          <button
-            type="button"
-            key={v}
-            aria-pressed={v === mode}
-            disabled={v === 'part' && r.rows < 2 && !partial}
-            onClick={() => choose(v)}
-          >
-            {v === mode && <Check size={14} aria-hidden />}
-            {tr(['한 번만', '전체 반복', '부분 반복'][i])}
-          </button>
-        ))}
-      </div>
-      {partial && !picker && (
-        <div className="spread repeatRangeFields">
-          <span>{tr('반복할 구간')}</span>
-          <div>
-            <RowEndpoint
-              label={tr('반복 시작 단')}
-              rows={r.rows}
-              value={block.from}
-              change={(from) => update({ from })}
-            />
-            <span>~</span>
-            <RowEndpoint
-              label={tr('반복 끝 단')}
-              rows={r.rows}
-              value={block.to}
-              change={(to) => update({ to })}
-            />
+      {written ? (
+        <>
+          <div className="cycleHeader">
+            {!length && (
+              <div className="repeatModes outerModes" role="group" aria-label={tr('반복 방식')}>
+                {(['once', 'all'] as const).map((v, i) => (
+                  <button type="button" key={v} aria-pressed={wholeOn === !!i} onClick={() => choose(v)}>
+                    {wholeOn === !!i && <Check size={14} aria-hidden />}
+                    {tr(i ? '전체 반복' : partial ? '한 바퀴만' : '한 번만')}
+                  </button>
+                ))}
+              </div>
+            )}
+            {(!length || r.rows > 1 || partial) && (
+              <button
+                type="button"
+                disabled={r.rows < 2 && !partial}
+                className="cycleToggle"
+                aria-label={tr('부분 반복')}
+                aria-expanded={partial && !folded}
+                aria-pressed={partial}
+                onClick={() => choose('part')}
+              >
+                <Repeat2 size={16} />
+                {tr('부분 반복')}
+                <small>
+                  {blocks.length
+                    ? blocks.length === 1
+                      ? rowLabel(block.from, block.to) + ' × ' + block.times
+                      : tr('반복 {0}개', blocks.length)
+                    : tr('도안에서 선택')}
+                </small>
+                <ChevronDown size={15} />
+              </button>
+            )}
           </div>
-        </div>
-      )}
-      {mode !== 'once' && !picker && (
-        <div className="spread repeatPasses">
-          <span>
-            {tr('반복 횟수')}
-            <small>{tr('첫 번째 포함')}</small>
-          </span>
-          <Stepper
-            label={tr('반복 횟수')}
-            value={partial ? block.times : r.times}
-            min={2}
-            change={(times) => (partial ? update({ times }) : apply([], times, r.links?.last))}
-          />
+          {!length && wholeOn && (
+            <>
+              <div className="spread repeatPasses">
+                <span>
+                  {tr('전체 반복')}
+                  <small>{tr('첫 번째 포함')}</small>
+                </span>
+                <Stepper
+                  label={tr(partial ? '전체 반복 횟수' : '반복 횟수')}
+                  value={passes}
+                  min={2}
+                  change={(n) => apply(blocks, n)}
+                />
+              </div>
+              {r.links && (
+                <div className="spread repeatPasses">
+                  <span>{tr('마지막 반복은 몇 단까지?')}</span>
+                  <Stepper
+                    label={tr('마지막 반복 단수')}
+                    value={r.links.last ?? r.rows}
+                    max={r.rows}
+                    change={(n) => change({ links: { ...r.links!, last: n === r.rows ? undefined : n } })}
+                  />
+                </div>
+              )}
+            </>
+          )}
+        </>
+      ) : (
+        <div className="repeatModes" role="group" aria-label={tr('반복 방식')}>
+          {(['once', 'all', 'part'] as const).map((v, i) => (
+            <button
+              type="button"
+              key={v}
+              aria-pressed={v === mode}
+              disabled={v === 'part' && r.rows < 2 && !partial}
+              onClick={() => choose(v)}
+            >
+              {v === mode && <Check size={14} aria-hidden />}
+              {tr(['한 번만', '전체 반복', '부분 반복'][i])}
+            </button>
+          ))}
         </div>
       )}
       {needsCount && (
@@ -216,39 +334,121 @@ export function RepeatSettings({
           {tr('전체 반복은 2회부터예요.')}
         </small>
       )}
-      {mode === 'all' && r.links && (
-        <div className="spread repeatPasses">
-          <span>{tr('마지막 반복은 몇 단까지?')}</span>
-          <Stepper
-            label={tr('마지막 반복 단수')}
-            value={r.links.last ?? r.rows}
-            max={r.rows}
-            change={(n) => change({ links: { ...r.links!, last: n === r.rows ? undefined : n } })}
-          />
-        </div>
-      )}
-      {partial && !picker && short && (
-        <small>
-          {tr('마지막 반복 단수')} · {rowLabel(block.from, block.last!)}
+      {folded && blocks.length > 0 && (
+        <small className="cycleNote">
+          {blocks.map((b) => rowLabel(b.from, b.to) + ' × ' + b.times).join(' · ')}
         </small>
       )}
-      {partial && !multiple && (
-        <button
-          type="button"
-          className="repeatGridSwitch"
-          aria-expanded={picker}
-          onClick={() => showGrid(!grid)}
-        >
-          <Grid2X2 size={15} />
-          {tr(picker ? '간단히 설정' : '여러 구간 설정')}
-        </button>
+      {!folded && (
+        <>
+          {partial && !picker && (
+            <div className="spread repeatRangeFields">
+              <button
+                type="button"
+                className="pickSource"
+                aria-pressed={onPage}
+                onClick={() => {
+                  if (onPage && (first || blocks.length)) {
+                    resetChoice()
+                    return
+                  }
+                  setChoosing(true)
+                  panel.current?.querySelector('.lineGroups')?.scrollIntoView({ block: 'start' })
+                }}
+              >
+                {tr(onPage && (first || blocks.length) ? '선택 취소' : '도안에서 선택')}
+              </button>
+              <div>
+                <RowEndpoint
+                  label={tr('반복 시작 단')}
+                  rows={r.rows}
+                  value={first ?? block.from}
+                  change={(from) => update({ from })}
+                />
+                <span>~</span>
+                <RowEndpoint
+                  label={tr('반복 끝 단')}
+                  rows={r.rows}
+                  value={first ? 0 : block.to}
+                  change={(to) => (first ? pickRow(to) : update({ to }))}
+                />
+              </div>
+            </div>
+          )}
+          {(partial || (!written && mode === 'all')) && !picker && (
+            <div className="spread repeatPasses">
+              <span>
+                {tr(written && partial ? '부분 반복' : '반복 횟수')}
+                <small>{tr('첫 번째 포함')}</small>
+              </span>
+              <Stepper
+                label={tr('반복 횟수')}
+                value={partial ? block.times : r.times}
+                min={2}
+                change={(times) => (partial ? update({ times }) : apply([], times, r.links?.last))}
+              />
+            </div>
+          )}
+          {!written && mode === 'all' && r.links && (
+            <div className="spread repeatPasses">
+              <span>{tr('마지막 반복은 몇 단까지?')}</span>
+              <Stepper
+                label={tr('마지막 반복 단수')}
+                value={r.links.last ?? r.rows}
+                max={r.rows}
+                change={(n) => change({ links: { ...r.links!, last: n === r.rows ? undefined : n } })}
+              />
+            </div>
+          )}
+          {partial && !picker && short && (
+            <small>
+              {tr('마지막 반복 단수')} · {rowLabel(block.from, block.last!)}
+            </small>
+          )}
+          {partial && !multiple && (
+            <button
+              type="button"
+              className="repeatGridSwitch"
+              aria-expanded={picker}
+              onClick={() => {
+                resetChoice()
+                showGrid(!grid)
+              }}
+            >
+              <Grid2X2 size={15} />
+              {tr(picker ? '간단히 설정' : '여러 구간 설정')}
+            </button>
+          )}
+          {written && partial && !picker && blocks.length === 1 && (
+            <button
+              type="button"
+              className="removeRepeat"
+              onClick={() => {
+                apply([])
+                resetChoice()
+                select('once')
+                setDraft({ from: 0, to: 0, times: 2 })
+              }}
+            >
+              {tr('반복 해제')}
+            </button>
+          )}
+        </>
       )}
-      {picker && (
+      {(!picker || folded) &&
+        renderRows(
+          !folded && onPage ? { first, choose: pickRow } : undefined,
+          written && r.rows > 1 ? begin : undefined,
+        )}
+      {picker && !folded && (
         <RepeatPicker
+          renderRows={renderRows}
           key={r.rows}
           spec={r}
           pending={setBusy}
-          linked={!!r.links}
+          linked={!!r.links || written}
+          nested={written}
+          seed={seed}
           change={(next) => {
             if (!next.length) {
               select('once')
@@ -291,19 +491,31 @@ function ExpandedOrder({ spec }: { spec: RepeatSpec }) {
   const current = Math.min(page, pages - 1)
   const start = current * size
   const groups: { rows: number[]; tone?: number }[] = []
-  let offset = 0,
-    tone = 0
-  for (const b of repeatSegments(spec)) {
-    const width = b.to - b.from + 1
-    const end = offset + blockLength(b)
-    for (let n = Math.max(start, offset); n < Math.min(start + size, end); n++) {
-      const i = (n - offset) % width
-      if (i === 0 || n === start) groups.push({ rows: [], tone: b.times > 1 ? tone % 2 : undefined })
-      groups.at(-1)!.rows.push(b.from + i)
+  if (hasPartial(spec) && (outerTimes(spec) > 1 || repeatPlan(spec).nodes.some((n) => n.depth))) {
+    let prev = ''
+    for (let n = start; n < Math.min(start + size, total); n++) {
+      const step = repeatStep(spec, n)
+      const key = step.path.map((v) => v.pass).join('/')
+      if (n === start || key !== prev || groups.at(-1)!.rows.at(-1)! + 1 !== step.source)
+        groups.push({ rows: [], tone: step.path.length ? step.path.length % 2 : undefined })
+      groups.at(-1)!.rows.push(step.source)
+      prev = key
     }
-    if (end >= start + size) break
-    if (b.times > 1) tone++
-    offset = end
+  } else {
+    let offset = 0,
+      tone = 0
+    for (const b of repeatSegments(spec)) {
+      const width = b.to - b.from + 1
+      const end = offset + blockLength(b)
+      for (let n = Math.max(start, offset); n < Math.min(start + size, end); n++) {
+        const i = (n - offset) % width
+        if (i === 0 || n === start) groups.push({ rows: [], tone: b.times > 1 ? tone % 2 : undefined })
+        groups.at(-1)!.rows.push(b.from + i)
+      }
+      if (end >= start + size) break
+      if (b.times > 1) tone++
+      offset = end
+    }
   }
   return (
     <details className="expandedOrder">
@@ -345,30 +557,42 @@ export function RepeatToggle({
 }
 
 export function RepeatPicker({
+  renderRows,
   spec,
   change,
   pending,
   linked = false,
+  nested = false,
+  seed,
 }: {
   spec: RepeatSpec
   change: (blocks: RepeatBlock[]) => void
   pending: (value: boolean) => void
   linked?: boolean
+  nested?: boolean
+  seed?: number
+  renderRows?: RenderRows
 }) {
   const blocks = partialRanges(spec)
   const grid = useRef<HTMLDivElement>(null)
   const choices = useRef<HTMLDivElement>(null)
-  const [first, start] = useState<number>()
+  const [first, start] = useState<number | undefined>(seed)
   const [selection, pick] = useState<RepeatBlock>()
   const [custom, enter] = useState(false)
+  const [onPage, togglePage] = useState(!!seed)
   const [offset, go] = useState(0)
   const rows = Number.isInteger(spec.rows) && spec.rows > 0 && spec.rows <= 99999 ? spec.rows : 0
   const pages = Math.ceil(rows / gridSize)
   const page = Math.min(offset, Math.max(0, pages - 1))
-  const existing = selection && blocks.find((b) => b.from === selection.from)
-  const valid = validRepeat(spec)
-  const { total } = repeatPlan(spec)
-  const busy = !!first || !!selection
+  const [adding, add] = useState(!!seed)
+  const existing = selection && blocks.find((b) => b.from === selection.from && b.to === selection.to)
+  const { total, valid, nodes, root } = repeatPlan(spec)
+  const busy = !!first || !!selection || adding
+  const blockedRow = (n: number) =>
+    !!first &&
+    (adding
+      ? !fitsRange(blocks, Math.min(first, n), Math.max(first, n))
+      : blocks.some((b) => b.from <= Math.max(n, first) && b.to >= Math.min(n, first)))
   useEffect(() => {
     pending(busy)
     return () => pending(false)
@@ -389,6 +613,7 @@ export function RepeatPicker({
     start(undefined)
     pick(undefined)
     enter(false)
+    add(false)
   }
   function edit(b: RepeatBlock) {
     start(undefined)
@@ -399,20 +624,21 @@ export function RepeatPicker({
   function select(n: number, block?: RepeatBlock) {
     if (first) {
       edit({ from: Math.min(first, n), to: Math.max(first, n), times: 0 })
-    } else if (block) edit(block)
+    } else if (block && !adding) edit(block)
     else {
-      cancel()
+      if (!adding) cancel()
       start(n)
     }
   }
   function save(times: number) {
     if (!selection) return
-    const next = blocks.filter((b) => b.from !== selection.from)
+    const next = blocks.filter((b) => b !== existing)
     if (times) next.push({ ...selection, times })
-    change(next.sort((a, b) => a.from - b.from))
+    if (adding) togglePage(false)
+    change(next.sort(orderBlocks))
     cancel()
   }
-  const full = blocks.reduce((n, b) => n + b.to - b.from + 1, 0) === rows
+  const full = !adding && root.children.reduce((n, b) => n + b.to - b.from + 1, 0) === rows
   const header = selection
     ? tr('{0}을 몇 번 뜰까요?', rowLabel(selection.from, selection.to))
     : first
@@ -429,23 +655,51 @@ export function RepeatPicker({
     Number.isInteger(selection.times) &&
     selection.times >= 2 &&
     selection.times <= 99999
-  const indices = new Map(blocks.map((b, i) => [b.from, i]))
   const pieces = valid ? repeatSegments(spec) : blocks
+  const indexes = new Map(blocks.map((b, i) => [b.from + '-' + b.to, i]))
   return (
     <div className="repeatPanel repeatPicker">
       <div className="spread repeatHint">
         <b aria-live="polite">{header}</b>
-        {busy && <button onClick={cancel}>{tr('선택 취소')}</button>}
+        {busy && (
+          <button
+            onClick={() => {
+              cancel()
+              togglePage(false)
+            }}
+          >
+            {tr('선택 취소')}
+          </button>
+        )}
       </div>
-      {!blocks.length && spec.times > 1 && <small>{tr('부분 반복을 정하면 전체 반복을 대신해요.')}</small>}
+      {nested && !!blocks.length && !busy && (
+        <button
+          type="button"
+          aria-label={tr('반복 추가')}
+          className="addCycle"
+          onClick={() => {
+            cancel()
+            add(true)
+            togglePage(!!renderRows)
+          }}
+        >
+          <Repeat2 size={15} />
+          {tr('반복 추가')}
+          <small>{tr('반복 안에도 추가할 수 있어요.')}</small>
+        </button>
+      )}
+      {adding && !selection && (
+        <small className="cycleNote">
+          {tr('첫 단과 끝 단을 눌러요. 기존 반복과 일부만 겹칠 수는 없어요.')}
+        </small>
+      )}
       <div className="repeatGrid" ref={grid} role="group" aria-label={tr('부분 반복 설정')}>
         {Array.from({ length: Math.min(gridSize, rows - page * gridSize) }, (_, i) => {
           const n = page * gridSize + i + 1
-          const index = blocks.findIndex((b) => b.from <= n && n <= b.to)
+          const index = blocks.findLastIndex((b) => b.from <= n && n <= b.to)
           const b = blocks[index]
           const active = selection ? n >= selection.from && n <= selection.to : first === n
-          const blocked =
-            !!first && blocks.some((b) => b.from <= Math.max(n, first) && b.to >= Math.min(n, first))
+          const blocked = blockedRow(n)
           return (
             <button
               key={n}
@@ -524,11 +778,18 @@ export function RepeatPicker({
       )}
       <div className="spread repeatHeading">
         <b>{tr('뜨는 순서')}</b>
-        <strong aria-live="polite">{valid ? tr('총') + ' ' + total + tr('단') : tr('단수 확인')}</strong>
+        <strong aria-live="polite">
+          {valid
+            ? spec.mode === 3 || (root.times > 1 && blocks.length)
+              ? tr('한 바퀴 {0}단', root.width)
+              : tr('총') + ' ' + total + tr('단')
+            : tr('단수 확인')}
+        </strong>
       </div>
       <div className="repeatList">
         {pieces.map((b) => {
-          const idx = indices.get(b.from) ?? -1
+          const idx = indexes.get(b.from + '-' + b.to) ?? -1
+          const node = nodes[idx]
           const short = b.last !== undefined && b.last < b.to
           const label = rowLabel(b.from, b.to)
           const info = (
@@ -536,7 +797,7 @@ export function RepeatPicker({
               <b>{label}</b>
               <span>{b.times === 1 ? tr('한 번') : tr('총') + ' ' + b.times + tr('회')}</span>
               <strong>
-                {blockLength(b)}
+                {node?.total ?? blockLength(b)}
                 {tr('단')}
               </strong>
             </>
@@ -546,11 +807,18 @@ export function RepeatPicker({
               {info}
             </div>
           ) : (
-            <div key={b.from}>
+            <div
+              key={b.from + '-' + b.to}
+              className={node?.depth ? 'nestedPiece' : undefined}
+              style={{ marginInlineStart: Math.min(4, node?.depth ?? 0) * 12 }}
+            >
               <button
                 className="repeatPiece"
                 data-repeat={idx % 2}
-                onClick={() => edit(b)}
+                onClick={() => {
+                  cancel()
+                  edit(blocks[idx])
+                }}
                 aria-label={label + ' ' + tr('반복') + ' ' + tr('수정')}
               >
                 {info}
@@ -565,7 +833,46 @@ export function RepeatPicker({
           )
         })}
       </div>
+
       {valid && <ExpandedOrder spec={spec} />}
+      {renderRows && (
+        <>
+          {!adding && (
+            <button
+              type="button"
+              className="pickSource"
+              aria-pressed={onPage}
+              onClick={() => {
+                cancel()
+                togglePage(!onPage)
+              }}
+            >
+              {tr(onPage ? '선택 취소' : '도안에서 선택')}
+            </button>
+          )}
+          {renderRows(
+            onPage && !selection
+              ? {
+                  first,
+                  choose: (n) =>
+                    select(
+                      n,
+                      blocks.findLast((b) => b.from <= n && n <= b.to),
+                    ),
+                  blocked: blockedRow,
+                }
+              : undefined,
+            nested && !busy
+              ? (n) => {
+                  cancel()
+                  add(true)
+                  togglePage(true)
+                  start(n)
+                }
+              : undefined,
+          )}
+        </>
+      )}
     </div>
   )
 }
@@ -625,14 +932,7 @@ export function OrderPreview({
         />
       </div>
       <small>
-        {step.pass
-          ? tr('반복') + ' ' + step.pass + ' / ' + step.times + tr('회')
-          : step.phase === 'before'
-            ? tr('반복 전')
-            : step.phase === 'between'
-              ? tr('반복 사이')
-              : tr('반복 후')}{' '}
-        · {tr('진행 기록은 바뀌지 않아요.')}
+        {repeatLabel(step)} · {tr('진행 기록은 바뀌지 않아요.')}
       </small>
     </div>
   )

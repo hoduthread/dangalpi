@@ -40,9 +40,7 @@
   scrollbar-width: thin;
   border-top: 1px solid var(--edge);
 }
-.printedLine:first-child {
-  padding-top: 5px;
-}
+
 .printedLine:last-child {
   padding-bottom: 5px;
 }
@@ -53,30 +51,27 @@
 }
 .lineStrip {
   display: flex;
-  min-height: 24px;
+  flex: 1;
+  text-align: left;
+  justify-content: flex-start;
+  min-width: 0;
+  min-height: 43px;
+  border-radius: 0;
   padding: 1px 10px 1px 3px;
   gap: 3px;
   align-items: center;
 }
 .lineStrip b {
-  flex: 0 0 44px;
+  flex: 0 0 30px;
   text-align: center;
   color: var(--green);
   font-size: 12px;
   overflow-wrap: anywhere;
 }
-.lineStrip canvas {
-  min-width: 0;
-  width: 100%;
-  max-height: 23px;
-  object-fit: contain;
-  object-position: left;
-  mix-blend-mode: multiply;
-}
 .lineBoundary {
   width: 100%;
   padding: 0 9px;
-  height: 32px;
+  min-height: 32px;
   font-size: 12px;
   color: var(--muted);
   gap: 4px;
@@ -126,5 +121,498 @@
   }
   .lineBoundary:enabled:hover::before {
     border-color: var(--green);
+  }
+}
+.repeatSettings > .stitchCountField,
+.repeatPicker > .stitchCountField {
+  margin: 10px 0 0;
+}
+.repeatSettings .lineGroups {
+  margin-top: 10px;
+  min-width: 0;
+  container-type: inline-size;
+  font-size: 13px;
+  color: var(--ink);
+}
+.boundaryTools,
+.chartChanges {
+  display: flex;
+  align-items: center;
+}
+.boundaryTools .cutLine {
+  flex: none;
+  max-width: 47%;
+  white-space: normal;
+}
+.boundaryTools .lineBoundary {
+  flex: 1;
+  min-width: 0;
+}
+.chartChanges {
+  gap: 4px;
+  overflow: auto;
+  padding: 4px;
+  scrollbar-width: thin;
+}
+.chartChanges button {
+  font-size: 12px;
+  min-height: 34px;
+  flex: none;
+  padding: 4px 8px;
+  background: var(--mint);
+  color: var(--green);
+}
+.chartChanges button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.repeatSettings .lineHeading {
+  border-radius: 0;
+  border-top: 1px solid var(--edge);
+  font-size: 13px;
+  padding: 5px 8px;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.lineHeading[aria-expanded='true'] svg:first-child {
+  transform: none;
+}
+.sourceHeader,
+.sourceLine,
+.sourceStep,
+.chartRowEdit,
+.pcNav,
+.sourceScope {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.sourceHeader,
+.sourceScope,
+.pcNav {
+  gap: 5px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 5px 9px;
+  min-height: 36px;
+  background: var(--tint);
+}
+.sourceHeader strong,
+.chartPick,
+.sourceScope button[aria-pressed='true'] {
+  color: var(--green);
+}
+.sourceHeader select {
+  max-width: 48%;
+  padding: 3px;
+  font-size: 13px;
+  min-height: 34px;
+}
+.sourceLine {
+  border-bottom: 1px solid var(--edge);
+}
+.printedLine[data-range='0'] .lineStrip {
+  background: #e6f3e9;
+  box-shadow: inset 3px 0 var(--green);
+}
+.printedLine[data-range='1'] .lineStrip {
+  background: #f1edfa;
+  box-shadow: inset 3px 0 #8866aa;
+}
+.printedLine[data-chosen] .lineStrip {
+  outline: 1.5px solid #c75d36;
+  outline-offset: -2px;
+}
+.sourceStep {
+  flex: none;
+  border-left: 1px solid var(--edge);
+  min-height: 42px;
+}
+.sourceStep button,
+.pcNav button,
+.chartRowEdit > button {
+  padding: 0;
+  min-width: 38px;
+  min-height: 40px;
+  font-size: 13px;
+  gap: 0;
+}
+.sourceStep .sourceValue {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  position: relative;
+}
+.sourceValue i {
+  position: absolute;
+  bottom: 4px;
+  width: 12px;
+  border-bottom: 2px dotted;
+}
+.sourceValue[data-sign='1'],
+.sourceScope button[aria-pressed='true'] {
+  background: var(--mint);
+  color: var(--green);
+}
+.sourceValue[data-sign='-1'] {
+  background: #fff0e7;
+  color: #ad3a18;
+}
+.cutLine,
+.pickSource,
+.sourceScope button {
+  padding: 5px 7px;
+  font-size: 12px;
+  min-height: 36px;
+  color: var(--green);
+  gap: 4px;
+}
+.pickSource {
+  background: var(--mint);
+  font-weight: 650;
+}
+.repeatRangeFields > .pickSource {
+  max-width: calc(100% - 166px);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.sourceScope b {
+  width: 100%;
+}
+.chartRowEdit {
+  justify-content: space-between;
+  gap: 2px;
+  flex-wrap: wrap;
+  padding: 3px 2px;
+  border-bottom: 1px solid var(--edge);
+}
+.regionEditor .chartRowEdit input {
+  font-size: 15px;
+  text-align: center;
+  min-height: 38px;
+  flex: 1;
+  max-width: 82px;
+  min-width: 40px;
+  width: 48px;
+  padding: 1px;
+  appearance: textfield;
+}
+.chartRowEdit input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.chartRowEdit .sourceStep {
+  margin-left: auto;
+}
+.chartRowEdit .chartPick {
+  flex: 1;
+  background: var(--mint);
+  max-width: 110px;
+}
+.pcScroll {
+  max-height: clamp(200px, 38dvh, 398px);
+  overflow: auto;
+  scrollbar-width: thin;
+  direction: ltr;
+}
+.pcSheet {
+  position: relative;
+  min-width: 100%;
+}
+.pcSheet canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.pcSheet svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+}
+.pcSheet polygon {
+  vector-effect: non-scaling-stroke;
+  stroke: #187c52;
+  stroke-width: 2px;
+  fill: #23b17630;
+  pointer-events: none;
+}
+.pcSheet polygon[data-tone='1'] {
+  fill: #876ace30;
+  stroke: #7350ba;
+}
+.pcSheet .pcActive {
+  stroke: #d74916;
+  fill: #ffb23d55;
+  stroke-width: 2px;
+}
+.pcNav {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  padding: 0 5px;
+}
+@container (max-width:290px) {
+  .sourceStep button,
+  .chartRowEdit > button {
+    min-width: 34px;
+  }
+  .lineStrip {
+    padding-right: 4px;
+  }
+  .lineStrip b {
+    flex-basis: 24px;
+  }
+}
+@media (pointer: coarse) {
+  .sourceStep button,
+  .chartRowEdit > button,
+  .pcNav button {
+    min-height: 44px;
+  }
+  .lineBoundary {
+    min-height: 40px;
+  }
+  @container (min-width:290px) {
+    .sourceStep button,
+    .chartRowEdit > button {
+      min-width: 44px;
+    }
+  }
+}
+.pdfRowSlot:empty {
+  display: none;
+}
+.pdfRowTools {
+  z-index: 3;
+  max-width: calc(100% - 16px);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  border-radius: 15px;
+  background: white;
+  color: var(--ink);
+  border: 1px solid #d8d8cd;
+  box-shadow:
+    0 3px 16px #352c2024,
+    0 1px 3px #352c2014;
+}
+.desk > .pdfRowTools {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  bottom: auto;
+}
+.desk:has(> .pdfRowTools[data-dock='true']) {
+  display: flex;
+  flex-direction: column;
+}
+.desk:has(> .pdfRowTools[data-dock='true']) > .paperScroll {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.desk > .pdfRowTools[data-dock='true'] {
+  position: relative;
+  left: auto;
+  transform: none;
+  flex: none;
+  width: 100%;
+  max-width: none;
+  border: none;
+  border-top: 1px solid var(--edge);
+  box-shadow: 0 -3px 10px #352c2009;
+  border-radius: 0;
+}
+.pdfToolLine,
+.pdfStepRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.pdfToolLine {
+  padding: 6px;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+}
+.pdfStepRow strong {
+  padding: 6px;
+  color: #a33918;
+  background: var(--pale);
+  border-radius: 7px;
+  min-width: 44px;
+  text-align: center;
+}
+.pdfToolLine button {
+  min-height: 38px;
+  min-width: 36px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 650;
+  gap: 4px;
+}
+.pdfToolLine .sourceStep {
+  min-height: 0;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.pdfToolLine .sourceStep button {
+  border-radius: 0;
+}
+.pdfToolLine .sourceStep button:focus-visible {
+  outline-offset: -3px;
+}
+.pdfToolLine .sourceValue {
+  font-size: 15px;
+}
+.pdfJoin {
+  padding: 0 11px;
+  background: var(--mint);
+  color: #2d6347;
+}
+.pdfToolLine button:disabled {
+  opacity: 0.42;
+}
+.pdfToolLine button:enabled:hover {
+  background: #e7efe8;
+  color: #24563d;
+}
+.pdfToolLine button:enabled:active {
+  background: #cfe4d3;
+}
+.pdfPickPrompt {
+  color: var(--green);
+  font-size: 13px;
+}
+.pdfRowTools .sourceScope {
+  border-top: 1px solid var(--edge);
+  border-radius: 0 0 14px 14px;
+  justify-content: center;
+}
+.pdfRowTools .sourceScope b {
+  width: auto;
+  font-size: 12px;
+}
+.lineGroups > .pdfHint {
+  padding: 4px 10px 10px;
+}
+@media (pointer: coarse) {
+  .pdfToolLine button {
+    min-height: 42px;
+    min-width: 42px;
+  }
+}
+@media (max-width: 540px) {
+  .pdfToolLine {
+    gap: 4px 8px;
+    padding: 4px;
+  }
+}
+.desk:not([data-written]) > :is(.pdfGuides, .pdfRowTools),
+.desk[data-turned] > .pdfGuides {
+  display: none;
+}
+.pdfGuides {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 2;
+}
+.pdfGaps {
+  position: absolute;
+  top: var(--gap-top);
+  left: var(--gap-left);
+  width: var(--gap-width);
+  height: var(--gap-height);
+}
+.pdfGap {
+  position: absolute;
+  width: 100%;
+  border-top: 1px dashed #47866e80;
+  color: #326149;
+}
+.pdfGap[data-joined='true'] {
+  color: #a24627;
+  border-color: #bc774678;
+}
+.pdfGap[data-active='true'],
+.pdfGap:hover {
+  border-color: currentColor;
+}
+.pdfGap button {
+  pointer-events: auto;
+  position: absolute;
+  left: 100%;
+  transform: translateY(-50%);
+  font-weight: 680;
+  min-height: 21px;
+  width: 54px;
+  border: 1px solid #b0ccb9;
+  background: #edf8ef;
+  color: inherit;
+  font-size: 12px;
+  box-shadow: 0 1px 4px #352b2014;
+  border-radius: 7px;
+}
+.pdfGap[data-joined='true'] button {
+  background: #fff2e9;
+  border-color: #edbeac;
+}
+.pdfGap button:disabled {
+  word-break: keep-all;
+  text-wrap: balance;
+  font-size: 10px;
+  color: var(--muted);
+  background: var(--tint);
+  border-color: var(--edge);
+}
+@media (hover: hover) {
+  .pdfGap button:hover:enabled {
+    background: var(--green);
+    color: white;
+  }
+  .pdfGap[data-joined='true'] button:hover:enabled {
+    background: #af502c;
+  }
+}
+.pdfGuides[data-dense='true'] .pdfGap button {
+  min-height: 32px;
+}
+.pdfGuides[data-dense='true'] .pdfGap button::after {
+  content: '';
+  position: absolute;
+  inset: -7px 0;
+}
+.pdfGuides[data-dense='true'] .pdfGap {
+  border-color: currentColor;
+}
+.pdfRowTools .sourceValue[aria-expanded='true'] {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.pdfStepTitle {
+  font-size: 13px;
+  color: var(--muted);
+}
+.pdfChangeLabel {
+  font-size: 13px;
+  color: var(--green);
+  padding: 0 10px;
+}
+.desk[data-written]:not([data-turned]) > .paperScroll {
+  margin-right: var(--line-rail, 0);
+}
+.pdfGap button::before {
+  content: '';
+  position: absolute;
+  right: 100%;
+  border: 5px solid transparent;
+  border-right-color: currentColor;
+  top: 50%;
+  transform: translateY(-50%);
+}
+@media (max-width: 370px) {
+  .pdfStepTitle {
+    display: none;
   }
 }

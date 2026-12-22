@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
-import { allowRapidRows, openWorkspace } from './openWorkspace'
+import { allowRapidRows, openSettings, openWorkspace } from './openWorkspace'
 const btn = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const field = (p: Page, name: string) => p.getByLabel(name, { exact: true })
 async function calculator(p: Page) {
+  if (await btn(p, '상단 메뉴').isVisible()) await btn(p, '상단 메뉴').click()
   await btn(p, '뜨개 도구').click()
   await btn(p, '게이지 계산기').click()
 }
@@ -53,7 +54,7 @@ test('swatch and section gauge work on a phone, survive a backup and never finis
   await btn(p, '한 단 되돌리기').click()
   await btn(p, '한 단 되돌리기').click()
   await expect(progress).toContainText('약 1단 남음')
-  await btn(p, '설정 및 백업').click()
+  await openSettings(p)
   await btn(p, '백업 및 복원').click()
   const download = p.waitForEvent('download')
   await btn(p, '현재 도안 백업').click()

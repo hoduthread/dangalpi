@@ -11,6 +11,7 @@ import {
   repeatPlan,
   repeatStep,
   validRepeat,
+  visits,
   type RepeatRange,
   type RepeatBlock,
 } from './repeats.ts'
@@ -22,6 +23,7 @@ export type ReferenceArea = SavedPlace & { expanded: boolean; turn?: number }
 export type PortalEnd = { page: number; rect: Box }
 export type Portal = { id: string; name: string; color: number; from: PortalEnd; to: PortalEnd }
 export type Task = {
+  pattern?: { row: number; scope?: 'first' | 'last'; line?: number }
   label: string
   start: number
   interval: number
@@ -224,7 +226,7 @@ export function removeBookmark(b: Book) {
 export const openEnd = (r: Region) => [3, 4].includes(r.mode)
 // Length controls when to stop. Existing single-area goals stay fixed,
 // while multi-line goals follow the repeating source index from line().
-export const fixedBand = (r: Region) => r.mode === 1 || (r.mode === 3 && r.rows === 1)
+export const fixedBand = (r: Region) => r.mode === 1 || (r.mode === 3 && r.rows === 1 && !r.links)
 export const limit = (r: Region) => repeatPlan(r).total
 // Earlier versions could encode "every row" as a finite task covering exactly
 // the original section. Only that legacy rule should grow when we add repeats.
@@ -232,6 +234,7 @@ export function everyRow(r: Region) {
   const t = r.counters[0]
   return (
     r.counters.length === 1 &&
+    !t.pattern &&
     !r.parts &&
     !t.within &&
     t.start === r.first &&
@@ -241,7 +244,7 @@ export function everyRow(r: Region) {
   )
 }
 export function setRepeats(r: Region, times: number, followLength: boolean): Region {
-  const mode = r.mode === 5 ? 5 : times > 1 ? 2 : 0
+  const mode = r.mode === 3 ? 3 : r.mode === 5 ? 5 : times > 1 ? 2 : 0
   const counters =
     followLength && r.counters.length === 1 && r.counters[0].times
       ? [{ ...r.counters[0], times: 0 }]
@@ -252,7 +255,7 @@ export function setRepeats(r: Region, times: number, followLength: boolean): Reg
 export function finalStitches(r: Region) {
   if (!r.initial || openEnd(r)) return null
   const last = r.first + limit(r) - 1
-  return r.initial + r.counters.reduce((n, t) => n + t.delta * hits(t, last), 0)
+  return r.initial + r.counters.reduce((n, t) => n + t.delta * hits(t, last, r), 0)
 }
 // A sleeve or a new piece can start with a different count. Offer the
 // previous value for explicit reuse, never silently propagate it.
@@ -264,20 +267,59 @@ export function previousStitches(b: Book, index: number) {
   const count = at <= b.index ? status(prev).before : finalStitches(prev)
   return count && count > 0 && count <= 99999 ? count : undefined
 }
-export const hits = (rule: Pick<Task, 'start' | 'interval' | 'times'>, row: number) =>
-  Math.min(rule.times || Infinity, Math.max(0, 1 + Math.floor((row - rule.start) / rule.interval)))
+type Schedule = Pick<Task, 'start' | 'interval' | 'times' | 'pattern'>
+// For nested loops the distance between visits can change between passes.
+// Numeric interval rules continue to use absolute knitting rows.
+function printedVisits(r: Region, t: Schedule) {
+  return t.pattern && !t.pattern.scope && hasPartial(r) && validRepeat(r)
+    ? visits(r, t.pattern.row)
+    : undefined
+}
+export function hits(rule: Schedule, row: number, r?: Region) {
+  const series = r && printedVisits(r, rule)
+  if (r && series) return series.countThrough(Math.min(row - r.first + 1, openEnd(r) ? Infinity : limit(r)))
+  return Math.min(rule.times || Infinity, Math.max(0, 1 + Math.floor((row - rule.start) / rule.interval)))
+}
+export function taskRow(r: Region, t: Task, index: number) {
+  const series = printedVisits(r, t)
+  return series ? r.first - 1 + series.at(index) : t.start + index * t.interval
+}
+function addChanges(r: Region, t: Task, values: Float64Array | Int32Array, offset = 0) {
+  const series = printedVisits(r, t)
+  const count = hits(t, r.first + values.length - 1 - offset, r)
+  for (let i = 0; i < count; i++) {
+    const n = series ? series.at(i) - 1 : t.start - r.first + i * t.interval
+    values[n + offset] += t.delta
+  }
+}
 
 // Repeating the printed lines doesn't restart the shaping schedule.
 export function shapingPreview(r: Region, t: Task) {
   const end = openEnd(r) ? Infinity : r.first + limit(r) - 1
-  const count = hits(t, end)
-  const rows = Array.from({ length: Math.min(count, 4) }, (_, i) => t.start + i * t.interval)
+  const count = hits(t, end, r)
+  const rows = Array.from({ length: Math.min(count, 4) }, (_, i) => taskRow(r, t, i))
   return { rows, more: count > rows.length, total: Number.isFinite(count) ? count : null }
 }
 export function line(r: Region) {
   if (r.mode === 4) return r.cursor
   const i = hasPartial(r) ? repeatStep(r, r.done).source - 1 : r.done % r.rows
   return r.mode === 5 ? r.rows - 1 - i : i
+}
+export function repeatLabel(step: ReturnType<typeof repeatStep>) {
+  if (step.path.length > 1 || step.path[0]?.outer) {
+    return step.path
+      .map(({ from, to, outer, pass, times }) => {
+        const label = outer ? tr('전체 반복') : tr('{0}단', from === to ? from : from + '~' + to)
+        return label + ' ' + pass + '/' + times + tr('회')
+      })
+      .join(' · ')
+  }
+  if (step.pass) return tr('반복') + ' ' + step.pass + ' / ' + step.times + tr('회')
+  return step.phase === 'before'
+    ? tr('반복 전')
+    : step.phase === 'between'
+      ? tr('반복 사이')
+      : tr('반복 후')
 }
 export const rightSide = (r: Region) => (r.done + r.face) % 2 === 1
 export const face = (r: Region) =>
@@ -312,7 +354,10 @@ export function readingBand(r: Region, i = line(r)): Box {
 }
 export function locate(r: Region, y: number, x?: number) {
   if (fitted(r)) {
-    const v = gridMap(r.chartCorners, r.chartEdges, r.chartCurves).inverse([x ?? r.rect[0] + r.rect[2] / 2, y])[1]
+    const v = gridMap(r.chartCorners, r.chartEdges, r.chartCurves).inverse([
+      x ?? r.rect[0] + r.rect[2] / 2,
+      y,
+    ])[1]
     return clamp(Math.floor(v * r.rows), 0, r.rows - 1)
   }
   if (r.links) {
@@ -439,8 +484,8 @@ export function partCounts(r: Region) {
   return (
     r.parts?.map(({ name, initial }, i) => {
       const rules = r.counters.filter((t) => t.part === i)
-      const before = rules.reduce((n, t) => n + t.delta * hits(t, row - 1), initial)
-      const after = rules.reduce((n, t) => n + t.delta * hits(t, row), initial)
+      const before = rules.reduce((n, t) => n + t.delta * hits(t, row - 1, r), initial)
+      const after = rules.reduce((n, t) => n + t.delta * hits(t, row, r), initial)
       return { name, before, after }
     }) ?? []
   )
@@ -449,7 +494,7 @@ export function partCounts(r: Region) {
 export function withinRow(r: Region) {
   const row = r.first + r.done
   return r.counters.flatMap((t, i) =>
-    t.within && hits(t, row) > hits(t, row - 1)
+    t.within && hits(t, row, r) > hits(t, row - 1, r)
       ? [{ i, label: t.label, count: t.count ?? 0, goal: t.within }]
       : [],
   )
@@ -457,8 +502,8 @@ export function withinRow(r: Region) {
 
 export function status(r: Region) {
   const row = r.first + r.done
-  const before = r.initial + r.counters.reduce((n, t) => n + t.delta * hits(t, row - 1), 0)
-  const due = r.counters.filter((t) => hits(t, row) > hits(t, row - 1))
+  const before = r.initial + r.counters.reduce((n, t) => n + t.delta * hits(t, row - 1, r), 0)
+  const due = r.counters.filter((t) => hits(t, row, r) > hits(t, row - 1, r))
   const delta = due.reduce((n, t) => n + t.delta, 0)
   return { row, before, after: before + delta, due, delta }
 }
@@ -471,8 +516,7 @@ export function matchingRows(r: Region, count: number): number[] {
   const changes = new Float64Array(end + 1)
   for (const t of r.counters) {
     if (!t.delta) continue
-    const last = Math.min(end, t.start - r.first + 1 + ((t.times || Infinity) - 1) * t.interval)
-    for (let i = t.start - r.first + 1; i <= last; i += t.interval) changes[i] += t.delta
+    addChanges(r, t, changes, 1)
   }
   const matches: number[] = []
   let stitches = r.initial
@@ -488,9 +532,13 @@ export function upcoming(r: Region) {
   const last = openEnd(r) ? Infinity : r.first + limit(r) - 1
   return r.counters
     .flatMap((t) => {
-      const completed = hits(t, row)
-      const next = t.start + completed * t.interval
-      if ((t.times && completed >= t.times) || next > last || (t.interval === 1 && row >= t.start))
+      const completed = hits(t, row, r)
+      const next = taskRow(r, t, completed)
+      if (
+        (t.times && completed >= t.times) ||
+        next > last ||
+        (!t.pattern && t.interval === 1 && row >= t.start)
+      )
         return []
       return [{ label: t.label, row: next, away: next - row }]
     })
@@ -502,10 +550,10 @@ export function validateRegion(r: Region, completed = false) {
     return tr('무늬 이름과 단수를 확인하세요. 시작 위치는 무늬 단수 이내로 입력하세요.')
   if (
     (r.repeatRange !== undefined || r.repeatRanges !== undefined) &&
-    (![0, 2, 5].includes(r.mode) || !validRepeat(r))
+    (![0, 2, 3, 5].includes(r.mode) || (r.mode === 3 && r.times !== 1) || !validRepeat(r))
   )
     return tr('반복할 단의 범위를 확인하세요.')
-  if (!validLinks(r) || !validLineGroups(r)) return tr('단별 원문과 마지막 반복 단수를 확인하세요.')
+  if (!validLinks(r) || !validLineGroups(r)) return tr('연결된 설명과 마지막 반복 단수를 확인하세요.')
   if (!validChartCorners(r)) return tr('차트의 네 모서리를 확인하세요.')
   if (!validPath(r)) return tr('격자와 시작 칸을 확인하세요.')
   if (r.targetCm !== undefined && (!Number.isFinite(r.targetCm) || r.targetCm <= 0))
@@ -567,6 +615,17 @@ export function validateRegion(r: Region, completed = false) {
   for (const t of r.counters) {
     if (!t.label.trim()) return tr('작업 이름을 입력하세요.')
     if (
+      t.pattern !== undefined &&
+      (!t.pattern ||
+        !Number.isInteger(t.pattern.row) ||
+        t.pattern.row < 1 ||
+        t.pattern.row > r.rows ||
+        ![undefined, 'first', 'last'].includes(t.pattern.scope) ||
+        (t.pattern.line !== undefined &&
+          (!Number.isInteger(t.pattern.line) || t.pattern.line < 0 || t.pattern.line >= 99999)))
+    )
+      return tr('범위 밖에 코 증감이 있어요. 줄 수나 단별 작업을 확인하세요.')
+    if (
       (t.part !== undefined && (!Number.isInteger(t.part) || !r.parts?.[t.part])) ||
       (r.parts && t.delta && t.part === undefined)
     )
@@ -582,33 +641,27 @@ export function validateRegion(r: Region, completed = false) {
       t.start < r.first ||
       t.interval < 1 ||
       t.times < 0 ||
-      t.start + Math.max(0, t.times - 1) * t.interval > last
+      taskRow(r, t, Math.max(0, t.times - 1)) > last
     )
       return tr('작업의 첫 단, 간격, 횟수를 구간에 맞춰 주세요.')
   }
   for (const [index, part] of (r.parts ?? []).entries()) {
     const rules = r.counters.filter((t) => t.part === index && t.delta)
     const end = Number.isFinite(last) ? last : r.first + r.done - 1
-    if (rules.reduce((n, t) => n + Math.min(0, t.delta) * hits(t, end), part.initial) >= 0) continue
+    if (rules.reduce((n, t) => n + Math.min(0, t.delta) * hits(t, end, r), part.initial) >= 0) continue
     const changes = new Float64Array(Math.min(1000000, end - r.first + 1))
-    for (const t of rules) {
-      const count = hits(t, r.first + changes.length - 1)
-      for (let i = 0; i < count; i++) changes[t.start - r.first + i * t.interval] += t.delta
-    }
+    for (const t of rules) addChanges(r, t, changes)
     let n = part.initial
     for (const delta of changes) if ((n += delta) < 0) return tr('{0}의 코 수가 음수가 돼요.', part.name)
   }
   if (
     r.initial &&
     Number.isFinite(last) &&
-    r.counters.reduce((n, t) => n + Math.min(0, t.delta) * hits(t, last), r.initial) <= 0
+    r.counters.reduce((n, t) => n + Math.min(0, t.delta) * hits(t, last, r), r.initial) <= 0
   ) {
     let n = r.initial
     const changes = new Int32Array(limit(r))
-    for (const t of r.counters)
-      if (t.delta) {
-        for (let i = 0; i < hits(t, last); i++) changes[t.start - r.first + i * t.interval] += t.delta
-      }
+    for (const t of r.counters) if (t.delta) addChanges(r, t, changes)
     for (let i = r.first; i <= last; i++) {
       n += changes[i - r.first]
       if (n < 1) return i + tr('단 후 남은 코가 없어요.')

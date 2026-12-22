@@ -4,6 +4,7 @@ import {
   current,
   face,
   finalStitches,
+  repeatLabel,
   limit,
   openEnd,
   status,
@@ -33,7 +34,9 @@ export function nextLabel(r: Region) {
     tr('다음') + ' ' + tr('{0}단', row),
     face(r).split(' ')[0],
     hasPartial(r) && tr('원문 {0}단', step.source),
-    step.times > 1 && !openEnd(r) && step.pass > 0 && step.pass + '/' + step.times + tr('회차'),
+    step.path.length > 1
+      ? repeatLabel(step)
+      : step.times > 1 && !openEnd(r) && step.pass > 0 && step.pass + '/' + step.times + tr('회차'),
     delta !== 0 && Math.abs(delta) + tr('코') + ' ' + (delta > 0 ? tr('늘림') : tr('줄임')),
   ]
     .filter(Boolean)
@@ -47,7 +50,7 @@ export function Resume({ b }: { b: Book }) {
   const future = current(b) ? upcoming(r) : []
   const end = finalStitches(r)
   const step = repeatStep(r, r.done)
-  const lastRepeat = step.finalBlock && step.times > 1 && step.pass === step.times
+  const lastRepeat = !openEnd(r) && step.finalBlock && step.times > 1 && step.pass === step.times
   const count = r.initial && status(r).before
   return (
     <div className="resumeBox">

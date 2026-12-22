@@ -162,6 +162,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
   const [dialog, show] = useState<Dialog | undefined>(firstVisit ? { name: 'welcome' } : undefined),
     [tool, setTool] = useState<Tool>('pan')
   const [chartPreview, setChartPreview] = useState<Region>()
+  const sourceRowPicker = useRef<((row: number) => void) | null>(null)
   const readerPicker = useRef<((target: 'split' | 'pages' | 'rotate') => void) | null>(null)
   const selectionGoal = useRef<Feature | undefined>(undefined)
   useEffect(() => {
@@ -314,7 +315,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
         guide: goal,
         draft:
           goal === 'length'
-            ? { ...d.draft, mode: 3, rows: 1, bands: [] }
+            ? { ...d.draft, mode: 3 }
             : goal === 'grid'
               ? { ...d.draft, mode: 5, face: 1, bands: [] }
               : d.draft,
@@ -1393,6 +1394,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
           <RegionEditor
             book={b}
             showChart={setChartPreview}
+            sourceRowPicker={sourceRowPicker}
             startNow={index < 0 && b.index === b.regions.length}
             initial={draft}
             selectionSize={d.name === 'region' ? d.selectionSize : undefined}
@@ -1852,6 +1854,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             edit={editing ? editReader : edit}
             editing={editing}
             chartPreview={chartPreview}
+            sourceRowPicker={sourceRowPicker}
             editingIndex={dialog?.name === 'region' ? dialog.index : b.index}
             symbols={symbols}
             toggleSymbols={() => showSymbols(!symbols)}

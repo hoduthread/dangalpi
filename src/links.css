@@ -160,10 +160,44 @@
   top: 2px;
   right: 2px;
 }
-.linkRows .suggestedRow {
-  border-color: var(--green);
+.linkEditor .editorHeading h2 {
+  flex: 1;
+  text-wrap: balance;
+  word-break: keep-all;
+}
+.linkEditor .editorHeading {
+  flex: none;
+}
+.linkEditor .linkStatus {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.sequentialLink {
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 8px;
+  border: 1px solid var(--edge);
+  padding: 5px 9px;
+  font-weight: 650;
+}
+.sequentialLink[aria-pressed='true'] {
   color: var(--green);
-  background: #f6faf7;
+  border-color: currentColor;
+  background: var(--mint);
+}
+.linkEditor .linkChange {
+  font-size: 13px;
+  color: var(--accent);
+  line-height: 1.45;
+}
+.linkCanvas > small {
+  text-wrap: balance;
+  word-break: keep-all;
+}
+.linkPaper:has(.chosen) i[data-tone]:not(.chosen) {
+  opacity: 0.35;
 }
 [data-tone='0'] {
   --link-color: #35825d;
@@ -182,6 +216,12 @@
 }
 [data-tone='5'] {
   --link-color: #8f7a24;
+}
+[data-tone='6'] {
+  --link-color: #127e88;
+}
+[data-tone='7'] {
+  --link-color: #715446;
 }
 .linkPaper i[data-tone]:not(.chosen) {
   background: color-mix(in srgb, var(--link-color) 16%, transparent);
@@ -232,7 +272,7 @@
 }
 @media (max-width: 885px) {
   .editing .regionEditor.linkEditor {
-    flex-basis: min(48%, 440px);
+    flex-basis: min(55%, 440px);
   }
   .linkEditor .editorFields {
     gap: 7px;

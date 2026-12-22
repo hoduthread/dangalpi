@@ -1,4 +1,4 @@
-import { allowRapidRows, openWorkspace } from './openWorkspace'
+import { allowRapidRows, openWorkspace, selectSection } from './openWorkspace'
 import { expect, test, type Page } from '@playwright/test'
 
 // A small text PDF made in memory, with no external pattern assets.
@@ -60,6 +60,7 @@ test('mobile pattern pickers request PDFs and images separately in an embedded b
   })
   await btn(p, '도안 열기').tap()
   await expect(p.locator('.page canvas')).toBeVisible()
+  await btn(p, '상단 메뉴').tap()
   await btn(p, '도안 추가').tap()
   const photoPicker = await choose('사진 열기')
   expect(await photoPicker.element().getAttribute('accept')).toBe('image/jpeg,image/png')
@@ -307,14 +308,14 @@ test('read immediately, count independently, recover the line and carry complete
   await expect(p.locator('.todayStats b').first()).toHaveText('3단')
 })
 
-test('tap a line on mobile, move or clear it without disturbing a bookmark', async ({ browser }) => {
+test('tap a line on mobile, move or clear it without disturbing a bookmark', async ({ browser }, info) => {
   const p = await browser.newPage({
     locale: 'ko-KR',
     hasTouch: true,
     viewport: { width: 360, height: 780 },
   })
   try {
-    await openWorkspace(p, 'http://127.0.0.1:4173/')
+    await openWorkspace(p, info.project.use.baseURL!)
     await p.getByLabel('도안 파일').setInputFiles({
       name: 'mobile.pdf',
       mimeType: 'application/pdf',
@@ -478,12 +479,13 @@ test('a PDF with explicit sizes and row numbers only uses manual links and repea
   const a = (await p.locator('.page canvas').boundingBox())!
   await p.mouse.click(a.x + 0.06 * a.width, a.y + 0.16 * a.height)
   await p.mouse.click(a.x + 0.92 * a.width, a.y + 0.4 * a.height)
-  await btn(p, '단별 원문 지정').click()
+  await btn(p, '단마다 볼 설명').click()
   await p.locator('.linkPaper canvas').waitFor()
   await expect(p.locator('.linkRows .mapped, .sizeMark')).toHaveCount(0)
   await expect(btn(p, '선택 적용')).toBeDisabled()
   await p.getByLabel('한 번에 뜰 단수', { exact: true }).fill('2')
   const box = (await p.locator('.linkPaper').boundingBox())!
+  await btn(p, '순서대로 연결').click()
   for (const y of [0.3, 0.46]) {
     await p.mouse.click(box.x + box.width / 2, box.y + box.height * y)
   }
@@ -499,7 +501,7 @@ test('a PDF with explicit sizes and row numbers only uses manual links and repea
   await btn(p, '선택 해제').click()
   await expect(p.locator('.sizeBadge')).toHaveCount(0)
   await p.locator('.mode').click()
-  await expect(btn(p, '단별 원문 수정')).toBeVisible()
+  await expect(btn(p, '단마다 볼 설명 바꾸기')).toBeVisible()
   await expect(p.locator('.repeatTotal')).toContainText('총 18단')
 })
 
@@ -520,8 +522,7 @@ test('two-line ribbing follows RS and WS until the knitter measures and finishes
   await p.getByLabel('목표 길이 (cm)').fill('9')
   await p.getByLabel('첫 단의 면').selectOption('1')
   const lines = p.getByLabel('반복할 줄 수', { exact: true })
-  await expect(lines).toHaveValue('1')
-  await btn(p, '반복할 줄 수 늘리기').click()
+  await expect(lines).toHaveValue('2')
   await expect(p.locator('.repeatBox')).toContainText('1 → 2 → 1')
   await btn(p, '한 줄씩 ↓').click()
   await btn(p, '길이 도달').click()
@@ -569,8 +570,110 @@ async function selectWrappedText(p: Page) {
   await expect(p.locator('.lineHeading b')).toHaveText('4줄 → 4단')
 }
 
+async function tapPrinted(p: Page, n: number, touch = false) {
+  const page = p.locator('.page canvas').first()
+  await expect(p.locator('.pdfRowTools')).toBeVisible()
+  const box = (await page.boundingBox())!
+  const x = box.x + 0.27 * box.width
+  const y = box.y + (0.19 + 0.04 * (n - 1)) * box.height
+  if (touch) await p.touchscreen.tap(x, y)
+  else await p.mouse.click(x, y)
+}
+
+test('length goal keeps wrapped lines, follows the selected row and cycles until stopped', async ({
+  page: p,
+}) => {
+  await selectWrappedText(p)
+  const gaps = p.locator('.pdfGuides')
+  const count = p.locator('.lineHeading b')
+  await gaps.getByRole('button', { name: '1번째 줄과 다음 줄 합치기' }).click()
+  await btn(p, '길이 도달').click()
+  await expect(count).toHaveText('4줄 → 3단')
+  await p.getByLabel('목표 길이 (cm)').fill('9')
+  await p.getByLabel('첫 단의 면').selectOption('1')
+  await p.getByLabel('시작 코 수', { exact: true }).fill('40')
+  await tapPrinted(p, 3)
+  await gaps.getByRole('button', { name: '3번째 줄과 다음 줄 합치기' }).click()
+  await expect(count).toHaveText('4줄 → 2단')
+  await expect(p.locator('.repeatBox')).toContainText('1 → 2 → 1')
+  await btn(p, '한 줄씩 ↓').click()
+  await expect(count).toHaveText('4줄 → 2단')
+  await btn(p, '길이 도달').click()
+  await tapPrinted(p, 4)
+  await btn(p, '2단 1코 늘림').click()
+  await btn(p, '뜨기 시작').click()
+  const top = () => p.getByTestId('active-row').evaluate((el) => parseFloat(el.style.top))
+  await expect(p.locator('.lengthLine')).toHaveText('1 / 2단')
+  const first = await top()
+  await btn(p, '1단 완료').click()
+  await expect(p.locator('.lengthLine')).toHaveText('2 / 2단')
+  expect(await top()).toBeGreaterThan(first)
+  await expect(p.locator('.sideLabel')).toContainText('안면')
+  await btn(p, '2단 완료').click()
+  expect(await top()).toBe(first)
+  await expect(p.locator('.sideLabel')).toContainText('겉면')
+  await expect(btn(p, '현재 41코')).toBeVisible()
+  await expect(p.locator('.saveStatus')).toHaveText('기기에 저장됨')
+  await p.reload()
+  await btn(p, '3단 완료').click()
+  await btn(p, '4단 완료').click()
+  await expect(btn(p, '현재 42코')).toBeVisible()
+  await btn(p, '목표 9cm').click()
+  await expect(count).toHaveText('4줄 → 2단')
+  await gaps.getByRole('button', { name: '3번째 줄 뒤에서 나누기' }).click()
+  await expect(count).toHaveText('4줄 → 3단')
+  await btn(p, '취소').click()
+  await btn(p, '구간 종료').click()
+  await expect(btn(p, '완료됨')).toBeVisible()
+})
+
+test('edit stitches and pick repeat endpoints on printed rows, then split and reopen', async ({
+  page: p,
+}, info) => {
+  await p.setViewportSize({ width: 390, height: 844 })
+  await selectWrappedText(p)
+  const panel = p.locator('.lineGroups')
+  await p.getByLabel('시작 코 수', { exact: true }).fill('40')
+  await tapPrinted(p, 3)
+  await btn(p, '3단 1코 늘림').click()
+  await btn(p, '3단 1코 늘림').click()
+  await btn(p, '부분 반복').click()
+  await tapPrinted(p, 4)
+  await expect(btn(p, '뜨기 시작')).toBeDisabled()
+  await tapPrinted(p, 2)
+  await p.getByLabel('반복 횟수', { exact: true }).fill('3')
+  await expect(panel).toContainText('40 → 46코')
+  await btn(p, '2번째 줄과 다음 줄 합치기').click()
+  await expect(p.locator('.repeatTotal')).toContainText('총 7단')
+  await tapPrinted(p, 1)
+  await expect(btn(p, '부분 반복 경계')).toBeDisabled()
+  await tapPrinted(p, 2)
+  await btn(p, '2번째 줄 뒤에서 나누기').click()
+  await expect(p.locator('.repeatTotal')).toContainText('총 10단')
+  await tapPrinted(p, 3)
+  await btn(p, '원문 3단 · +2코').click()
+  await btn(p, '첫 회만').click()
+  await expect(panel).toContainText('40 → 42코')
+  await p.locator('.pdfRowTools').getByRole('button', { name: '닫기' }).click()
+  await btn(p, '차트 ↑').click()
+  await expect(p.locator('.repeatTotal')).toContainText('총 10단')
+  await expect(panel).toContainText('40 → 42코')
+  await btn(p, '한 줄씩 ↓').click()
+  await panel.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  await p.screenshot({ path: info.outputPath('source.png') })
+  await btn(p, '뜨기 시작').click()
+  await expect(btn(p, '1단 완료')).toBeVisible()
+  await p.reload()
+  await p.locator('.mode').click()
+  await expect(panel).toContainText('40 → 42코')
+  await tapPrinted(p, 3)
+  await expect(btn(p, '원문 3단 · +2코')).toBeVisible()
+})
+
 test('a wrapped row stays together after switching modes, reloading and repeating', async ({ page: p }) => {
   await selectWrappedText(p)
+  await expect(p.locator('.pdfGap')).toHaveCount(3)
+  await p.screenshot({ path: test.info().outputPath('gaps.png') })
   await btn(p, '2번째 줄과 다음 줄 합치기').click()
   await expect(p.locator('.lineHeading b')).toHaveText('4줄 → 3단')
   await btn(p, '전체 반복').click()
@@ -597,16 +700,197 @@ test('a wrapped row stays together after switching modes, reloading and repeatin
   await expect(btn(p, '완료됨')).toBeVisible()
 })
 
+test('the same PDF gap stays editable across zoom, grouping and phone layout', async ({ page: p }) => {
+  await selectWrappedText(p)
+  const gaps = p.locator('.pdfGuides')
+  const edge = (label: string) => gaps.getByRole('button', { name: label, exact: true })
+  const aligned = async (label: string, fraction: number) => {
+    await expect(edge(label)).toBeInViewport()
+    await expect
+      .poll(async () => {
+        const box = (await p.locator('.page canvas').first().boundingBox())!
+        const button = (await edge(label).boundingBox())!
+        return Math.abs((button.y + button.height / 2 - box.y) / box.height - fraction)
+      })
+      .toBeLessThan(0.012)
+  }
+  await aligned('1번째 줄과 다음 줄 합치기', 0.21)
+  await edge('1번째 줄과 다음 줄 합치기').click()
+  await edge('3번째 줄과 다음 줄 합치기').click()
+  await expect(p.locator('.lineHeading b')).toHaveText('4줄 → 2단')
+  await btn(p, '확대').click()
+  await aligned('3번째 줄 뒤에서 나누기', 0.29)
+  await p.setViewportSize({ width: 360, height: 800 })
+  await expect(gaps.getByRole('button')).toHaveCount(1)
+  await tapPrinted(p, 2)
+  await aligned('2번째 줄과 다음 줄 합치기', 0.25)
+  await tapPrinted(p, 3)
+  await edge('3번째 줄 뒤에서 나누기').click()
+  await expect(p.locator('.lineHeading b')).toHaveText('4줄 → 3단')
+  await p.locator('.lineHeading').click()
+  await p.locator('.printedLines').getByRole('button', { name: '1번째 줄 뒤에서 나누기' }).click()
+  await expect(p.locator('.lineHeading b')).toHaveText('4줄 → 4단')
+  await p.locator('.printedLines').getByRole('button', { name: '3번째 줄 반으로 나누기' }).click()
+  await expect(p.locator('.lineHeading b')).toHaveText('5줄 → 5단')
+})
+
 test.describe('touch PDF groups', () => {
   test.use({ hasTouch: true, viewport: { width: 820, height: 1080 } })
+  test('length goal redraw detects the new lines and keeps a single line fixed', async ({ page: p }) => {
+    await p.setViewportSize({ width: 390, height: 844 })
+    await selectWrappedText(p)
+    await btn(p, '길이 도달').tap()
+    await p.getByLabel('목표 길이 (cm)').fill('8')
+    await tapPrinted(p, 2, true)
+    const guide = p.getByTestId('active-row')
+    const height = () => guide.evaluate((el) => parseFloat(el.style.height))
+    const single = await height()
+    await btn(p, '2번째 줄과 다음 줄 합치기').tap()
+    await expect(p.locator('.lineHeading b')).toHaveText('4줄 → 3단')
+    await expect.poll(height).toBeGreaterThan(single * 1.5)
+    await p.screenshot({ path: test.info().outputPath('length-mobile.png'), animations: 'disabled' })
+    await btn(p, '범위 다시 지정').tap()
+    await selectSection(p, 0.07, 0.15, 0.85, 0.26)
+    await expect(p.locator('.lineHeading b')).toHaveText('2줄 → 2단')
+    await btn(p, '범위 다시 지정').tap()
+    await selectSection(p, 0.07, 0.15, 0.85, 0.21)
+    await expect(p.locator('.lineHeading b')).toHaveText('1줄 → 1단')
+    await expect(p.locator('.pdfGap')).toHaveCount(0)
+    await expect(p.getByLabel('목표 길이 (cm)')).toHaveValue('8')
+    await btn(p, '뜨기 시작').tap()
+    const rect = () => guide.evaluate((el) => [el.style.top, el.style.height])
+    const before = await rect()
+    await btn(p, '1단 완료').tap()
+    await expect(btn(p, '2단 완료')).toBeVisible()
+    expect(await rect()).toEqual(before)
+    await expect(p.locator('.lengthLine')).toHaveCount(0)
+  })
   test('merge and split a wrapped row on a phone', async ({ page: p }) => {
     await p.setViewportSize({ width: 390, height: 844 })
     await selectWrappedText(p)
-    await p.locator('.lineHeading').tap()
+    await expect(p.locator('.pdfGap')).toHaveCount(1)
+    await tapPrinted(p, 2, true)
+    const button = (await btn(p, '2번째 줄과 다음 줄 합치기').boundingBox())!
+    const area = (await p.locator('.editingBand').boundingBox())!
+    expect(
+      await p.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('button')?.innerText, {
+        x: button.x + 10,
+        y: button.y + button.height / 2 - 21,
+      }),
+    ).toBe('합치기')
+    expect(button.x).toBeGreaterThanOrEqual(area.x + area.width - 1)
     await btn(p, '2번째 줄과 다음 줄 합치기').tap()
     await expect(p.locator('.lineHeading b')).toHaveText('4줄 → 3단')
+    await p.screenshot({ path: test.info().outputPath('mobile.png') })
     await btn(p, '2번째 줄 뒤에서 나누기').tap()
     await expect(p.locator('.lineHeading b')).toHaveText('4줄 → 4단')
+  })
+  test('cycle shared instructions and partial repeats until measured on a phone', async ({ page: p }) => {
+    await openWorkspace(p, '/')
+    await allowRapidRows(p)
+    await p.getByLabel('도안 파일').setInputFiles({
+      name: 'repeat.pdf',
+      mimeType: 'application/pdf',
+      buffer: pdf(['Rows 1 and 5: Knit across.', 'Rows 2 to 4: Purl across.']),
+    })
+    await btn(p, '도안 열기').tap()
+    await btn(p, '구간 지정').tap()
+    const a = (await p.locator('.page canvas').boundingBox())!
+    await p.mouse.click(a.x + a.width * 0.06, a.y + a.height * 0.15)
+    await p.mouse.click(a.x + a.width * 0.56, a.y + a.height * 0.27)
+    await btn(p, '길이 도달').tap()
+    await btn(p, '단마다 볼 설명').tap()
+    await p.locator('.linkPaper canvas').waitFor()
+    await p.getByLabel('한 번에 뜰 단수', { exact: true }).fill('5')
+    const tapLine = async (y: number) => {
+      const box = (await p.locator('.linkPaper').boundingBox())!
+      await p.touchscreen.tap(box.x + box.width * 0.35, box.y + box.height * y)
+    }
+    for (const n of [1, 5]) await btn(p, n + '단').tap()
+    await expect(p.locator('.linkRows [aria-pressed=true]')).toHaveCount(2)
+    await tapLine(0.33)
+    await expect(btn(p, '선택 적용')).toBeDisabled()
+    for (const n of [2, 3, 4]) await btn(p, n + '단').tap()
+    await tapLine(0.67)
+    await expect(p.locator('.linkPaper i')).toHaveCount(2)
+    for (const n of [1, 2, 3, 4, 5])
+      await expect(btn(p, n + '단')).toHaveAttribute('data-tone', n === 1 || n === 5 ? '0' : '1')
+    await btn(p, '선택 적용').tap()
+
+    await btn(p, '부분 반복').tap()
+    await p.getByLabel('반복 시작 단', { exact: true }).selectOption('2')
+    await p.getByLabel('반복 끝 단', { exact: true }).selectOption('3')
+    await expect(p.locator('.repeatTotal')).toContainText('한 바퀴 7단')
+    await btn(p, '뜨기 시작').tap()
+    await expect(p.locator('.saveStatus')).toHaveText('기기에 저장됨')
+    await p.reload()
+    const positions = []
+    for (let n = 1; n <= 8; n++) {
+      await btn(p, n + '단 완료').waitFor()
+      positions.push(await p.getByTestId('active-row').evaluate((el) => (el as HTMLElement).style.top))
+      await btn(p, n + '단 완료').tap()
+    }
+    const [a1, a2] = positions
+    expect(a1).not.toEqual(a2)
+    expect(positions).toEqual([a1, a2, a2, a2, a2, a2, a1, a1])
+    await btn(p, '구간 종료').tap()
+    await expect(btn(p, '완료됨')).toBeVisible()
+  })
+  test('start with an instruction, edit its shared rows and undo on a phone', async ({ page: p }) => {
+    await p.setViewportSize({ width: 375, height: 812 })
+    await openWorkspace(p, '/')
+    await p.getByLabel('도안 파일').setInputFiles({
+      name: 'shared.pdf',
+      mimeType: 'application/pdf',
+      buffer: pdf(['Rows 1 and 5: Knit across.', 'Rows 2 to 4: Purl across.']),
+    })
+    await btn(p, '도안 열기').tap()
+    await btn(p, '구간 지정').tap()
+    await selectSection(p, 0.06, 0.15, 0.56, 0.27)
+    await btn(p, '단마다 볼 설명').tap()
+    await p.getByLabel('한 번에 뜰 단수', { exact: true }).fill('5')
+    await p.locator('.linkPaper canvas').waitFor()
+    const tapLine = async (y: number) => {
+      const box = (await p.locator('.linkPaper').boundingBox())!
+      await p.touchscreen.tap(box.x + box.width * 0.35, box.y + box.height * y)
+    }
+    const chosen = p.locator('.linkRows [aria-pressed=true]')
+    await tapLine(0.33)
+    await expect(p.getByText('이 설명은 몇 단에서 사용하나요?')).toBeVisible()
+    await expect(chosen).toHaveCount(0)
+    await expect(btn(p, '적용')).toBeDisabled()
+    for (const n of [1, 5]) await btn(p, n + '단').tap()
+    await btn(p, '적용').tap()
+    await expect(p.locator('.linkRows .mapped')).toHaveCount(2)
+    for (const n of [2, 3, 4]) await btn(p, n + '단').tap()
+    await expect(p.locator('.linkCanvas small')).toContainText('2, 3, 4단에서 볼 설명')
+    await tapLine(0.67)
+    await tapLine(0.33)
+    await expect(chosen).toHaveText(['1', '5'])
+    await btn(p, '홀수 단').tap()
+    await expect(chosen).toHaveText(['1', '3', '5'])
+    await btn(p, '선택 취소').tap()
+    await tapLine(0.33)
+    await expect(chosen).toHaveText(['1', '5'])
+    await btn(p, '3단').tap()
+    await btn(p, '5단').tap()
+    await expect(p.locator('.linkChange')).toContainText('연결 해제 1개')
+    await btn(p, '적용').tap()
+    await expect(btn(p, '선택 적용')).toBeDisabled()
+    await expect(btn(p, '5단')).not.toHaveClass(/mapped/)
+    await btn(p, '연결 되돌리기').tap()
+    await expect(btn(p, '선택 적용')).toBeEnabled()
+    await btn(p, '부분 반복 설정').tap()
+    await expect(p.locator('.linkRows')).toHaveCount(0)
+    await btn(p, '부분 반복 설정').tap()
+    await btn(p, '선택 적용').tap()
+    await btn(p, '뜨기 시작').tap()
+    await p.reload()
+    await p.locator('.mode').click()
+    await btn(p, '단마다 볼 설명 바꾸기').tap()
+    await p.locator('.linkPaper canvas').waitFor()
+    await tapLine(0.33)
+    await expect(chosen).toHaveText(['1', '5'])
   })
   test('tap 1 and 5, then 2 to 4, knit 5 rows nine times and reopen', async ({ page: p }) => {
     await openWorkspace(p, '/')
@@ -621,7 +905,7 @@ test.describe('touch PDF groups', () => {
     const a = (await p.locator('.page canvas').boundingBox())!
     await p.mouse.click(a.x + a.width * 0.06, a.y + a.height * 0.15)
     await p.mouse.click(a.x + a.width * 0.56, a.y + a.height * 0.27)
-    await btn(p, '단별 원문 지정').tap()
+    await btn(p, '단마다 볼 설명').tap()
     await p.locator('.linkPaper canvas').waitFor()
     const increaseTo = async (label: string, n: number) => {
       const input = p.getByLabel(label, { exact: true })
@@ -658,13 +942,13 @@ test.describe('touch PDF groups', () => {
     expect(first).not.toBe(second)
     expect(positions).toEqual([first, second, second, second, first, first])
     await p.locator('.mode').tap()
-    await btn(p, '단별 원문 수정').tap()
+    await btn(p, '단마다 볼 설명 바꾸기').tap()
     await expect(p.locator('.linkTotal')).toHaveText('총 45단')
     await btn(p, '3단').tap()
     await tapLine(0.33)
     await expect(btn(p, '3단')).toHaveAttribute('data-tone', '0')
     await expect(btn(p, '2단')).toHaveAttribute('data-tone', '1')
-    await btn(p, '지정 되돌리기').tap()
+    await btn(p, '연결 되돌리기').tap()
     await expect(btn(p, '3단')).toHaveAttribute('data-tone', '1')
   })
 })
@@ -726,4 +1010,49 @@ test('manual size and position stay readable alongside ordinary highlights, incl
   await btn(p, '저장').click()
   await expect(badge).toHaveText('XL')
   await expect(marks).toHaveCount(1)
+})
+
+test('compose a written repeat from the PDF with whole cycles, inner rows and length', async ({
+  page: p,
+}) => {
+  await selectWrappedText(p)
+  const field = (name: string) => p.getByLabel(name, { exact: true })
+  await field('시작 코 수').fill('40')
+  await btn(p, '1단 1코 늘림').click()
+  await btn(p, '1단부터 반복').click()
+  await tapPrinted(p, 2)
+  await field('반복 횟수').fill('3')
+  await btn(p, '전체 반복').click()
+  await field('전체 반복 횟수').fill('5')
+  await expect(p.locator('.repeatTotal')).toContainText('총 40단')
+  await expect(p.locator('.lineGroups')).toContainText('40 → 55코')
+  await tapPrinted(p, 1)
+  await btn(p, '1단부터 반복').click()
+  await tapPrinted(p, 1)
+  await btn(p, '2회').click()
+  await expect(p.locator('.repeatTotal')).toContainText('총 55단')
+  await expect(p.locator('.lineGroups')).toContainText('40 → 70코')
+  await expect(btn(p, '1단 반복 수정')).toBeVisible()
+  await btn(p, '길이 도달').click()
+  await field('목표 길이 (cm)').fill('12')
+  await expect(p.locator('.repeatTotal')).toContainText('한 바퀴 11단')
+  await btn(p, '한 줄씩 ↓').click()
+  await expect(p.locator('.repeatTotal')).toContainText('총 55단')
+  await btn(p, '진행 미리보기').click()
+  await field('미리보기 단수').fill('12')
+  await expect(p.locator('.orderPreview')).toContainText('원문 1단')
+  await expect(p.locator('.orderPreview')).toContainText('전체 반복 2/5회 · 1~2단 1/3회 · 1단 1/2회')
+  await btn(p, '뜨기 시작').click()
+  await expect(p.locator('.saveStatus')).toHaveText('기기에 저장됨')
+  await p.reload()
+  for (let i = 1; i <= 11; i++) await btn(p, i + '단 완료').click()
+  await expect(btn(p, '46코 → 47코')).toBeVisible()
+  await expect(p.locator('.fine')).toContainText('원문 1단')
+  await p.locator('.mode').click()
+  await expect(p.locator('.repeatTotal')).toContainText('총 55단')
+  await btn(p, '길이 도달').click()
+  await btn(p, '저장').click()
+  await expect(p.locator('.lengthLine')).toHaveText('1 / 11단')
+  await btn(p, '12단 완료').click()
+  await expect(btn(p, '47코 → 48코')).toBeVisible()
 })

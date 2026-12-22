@@ -86,7 +86,8 @@ test('range validation rejects conflicting, overlapping, fractional or out-of-bo
     [{ ...a, from: 0 }],
   ])
     assert.equal(validRepeat({ ...s, repeatRanges }), false)
-  assert.ok(!validRepeat({ ...s, times: 4, repeatRanges: [a] }))
+  assert.ok(validRepeat({ ...s, times: 4, repeatRanges: [a] }))
+  assert.equal(repeatPlan({ ...s, times: 4, repeatRanges: [a] }).total, 52)
   assert.ok(!validRepeat({ ...s, repeatRange: a, repeatRanges: [a] }))
   const spec = { ...s, repeatRanges: [{ ...a, last: 2 }, b] }
   assert.ok(validRepeat(spec))

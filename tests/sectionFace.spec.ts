@@ -1,6 +1,36 @@
 import { expect, test } from '@playwright/test'
 import { allowRapidRows, openWorkspace, selectSection } from './openWorkspace'
 
+test('tap the reader page to select chart rows and adjust stitches without advancing', async ({
+  page: p,
+}) => {
+  await openWorkspace(p, '/')
+  const btn = (name: string) => p.getByRole('button', { name, exact: true })
+  await p.getByLabel('도안 파일').setInputFiles('public/icon-512.png')
+  await btn('구간 지정').click()
+  await selectSection(p, 0.2, 0.2, 0.8, 0.8)
+  await btn('차트 ↑').click()
+  await p.getByLabel('단수', { exact: true }).fill('10')
+  await p.getByLabel('시작 코 수', { exact: true }).fill('40')
+  await btn('부분 반복').click()
+  const paper = p.locator('.page .image canvas').first()
+  const tap = async (n: number) => {
+    const rect = (await paper.boundingBox())!
+    await p.mouse.click(rect.x + rect.width * 0.5, rect.y + rect.height * (0.8 - (n - 0.5) * 0.06))
+  }
+  await tap(5)
+  await expect(p.locator('.sourceHeader')).toContainText('5단부터')
+  await tap(3)
+  await expect(p.locator('.repeatTotal')).toContainText('총 13단')
+  await btn('3단 1코 늘림').click()
+  await expect(p.locator('.sourceHeader')).toContainText('40 → 42코')
+  await btn('전체 반복').click()
+  await p.getByLabel('반복 횟수', { exact: true }).fill('4')
+  await expect(p.locator('.sourceHeader')).toContainText('40 → 44코')
+  await btn('편집 취소').click()
+  await expect(btn('1단 완료')).toBeVisible()
+})
+
 test('one pass, whole and selected rows reveal only their own fields and retain drafts', async ({
   page: p,
 }) => {

@@ -2,7 +2,9 @@ import { test, expect } from '@playwright/test'
 import { openWorkspace } from './openWorkspace'
 import { PDFDocument, rgb } from 'pdf-lib'
 
-test('two releases choose corners, with crosshairs and a lens on both presses', async ({ page: p }) => {
+test('section lens and crosshairs follow hover before and between the two releases', async ({
+  page: p,
+}) => {
   await openWorkspace(p, '/')
   await p.getByRole('button', { name: '구간 추가', exact: true }).click()
   const paper = p.locator('.page.select')
@@ -13,20 +15,33 @@ test('two releases choose corners, with crosshairs and a lens on both presses', 
   const guides = paper.locator('.sectionGuide i')
   const point = paper.locator('.sectionPoint')
   const editor = p.locator('.editingBand')
+  await expect(lens).toBeVisible()
+  await expect(guides).toHaveCount(2)
   await p.mouse.move(x - 100, y - 100)
+  const near = async (px: number, py: number) => {
+    const v = (await guides.first().boundingBox())!
+    const h = (await guides.last().boundingBox())!
+    expect(v.x + v.width / 2).toBeCloseTo(px, 0)
+    expect(h.y + h.height / 2).toBeCloseTo(py, 0)
+  }
+  await near(x - 100, y - 100)
+  await expect(point).toHaveCount(0)
   await p.mouse.down()
   await p.mouse.move(x, y, { steps: 4 })
   await expect(lens.locator('path').last()).toHaveAttribute('d', 'M-50 0H50 M0 -50V50')
   await expect(guides).toHaveCount(2)
   await expect(point).toHaveCount(0)
   await p.mouse.up()
-  await expect(lens).toHaveCount(0)
-  await expect(guides).toHaveCount(0)
+  await expect(lens).toBeVisible()
+  await near(x, y)
+  await expect(p.getByRole('button', { name: '첫 점 다시 찍기' })).toBeVisible()
   await expect(editor).toHaveCount(0)
   const mark = (await point.boundingBox())!
   expect(mark.x + mark.width / 2).toBeCloseTo(x, 0)
   expect(mark.y + mark.height / 2).toBeCloseTo(y, 0)
   await p.mouse.move(x + 42, y + 20)
+  await near(x + 42, y + 20)
+  await expect(point).toHaveCount(1)
   await p.mouse.down()
   for (const [dx, dy] of [
     [200, 104],
@@ -36,10 +51,7 @@ test('two releases choose corners, with crosshairs and a lens on both presses', 
   ]) {
     await p.mouse.move(x + dx, y + dy, { steps: 4 })
     await expect(lens.locator('path').last()).toHaveAttribute('d', 'M-50 0H50 M0 -50V50')
-    const vertical = (await guides.first().boundingBox())!
-    const horizontal = (await guides.last().boundingBox())!
-    expect(vertical.x + vertical.width / 2).toBeCloseTo(x + dx, 0)
-    expect(horizontal.y + horizontal.height / 2).toBeCloseTo(y + dy, 0)
+    await near(x + dx, y + dy)
     const rect = (await lens.boundingBox())!
     for (const cx of [x, x + dx]) {
       for (const cy of [y, y + dy]) {
@@ -66,6 +78,30 @@ test('two releases choose corners, with crosshairs and a lens on both presses', 
   expected.forEach((v, i) => expect(bounds[i]).toBeCloseTo(v * 100, 2))
 })
 
+test('scrolling and zooming resample the selection under a stationary mouse', async ({ page: p }) => {
+  await openWorkspace(p, '/')
+  await p.getByRole('button', { name: '구간 추가', exact: true }).click()
+  const paper = p.locator('.page.select')
+  const box = (await paper.boundingBox())!
+  const view = p.locator('.paperScroll')
+  const y = Math.round((await view.boundingBox())!.y + 225)
+  await p.mouse.move(box.x + box.width / 2, y)
+  const horizontal = paper.locator('.sectionGuide i').last()
+  const offset = async () => {
+    const line = (await horizontal.boundingBox())!
+    return Math.abs(line.y + line.height / 2 - y)
+  }
+  await expect.poll(offset).toBeLessThan(1)
+  const before = await view.evaluate((v) => v.scrollTop)
+  await p.mouse.wheel(0, before > 40 ? -40 : 40)
+  await expect.poll(() => view.evaluate((v) => v.scrollTop)).not.toBe(before)
+  await expect.poll(offset).toBeLessThan(1)
+  await p.getByRole('button', { name: '확대', exact: true }).click()
+  await expect.poll(offset).toBeLessThan(1)
+  await expect(p.locator('.sectionPoint')).toHaveCount(0)
+  await expect(p.locator('.selectionLens')).toBeVisible()
+})
+
 test('a first corner can be retried or discarded without creating a section', async ({ page: p }) => {
   await openWorkspace(p, '/')
   const add = p.getByRole('button', { name: '구간 추가', exact: true })
@@ -83,6 +119,7 @@ test('a first corner can be retried or discarded without creating a section', as
   await p.mouse.click(x, y)
   await p.keyboard.press('Escape')
   await expect(point).toHaveCount(0)
+  await expect(p.locator('.selectionLens, .sectionGuide')).toHaveCount(0)
   await add.click()
   await p.mouse.click(x + 80, y + 60)
   await expect(point).toBeVisible()
@@ -109,18 +146,20 @@ test.describe('touch section points', () => {
     ) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
     const lens = p.locator('.selectionLens')
     const dot = p.locator('.sectionPoint')
+    await expect(lens).toBeVisible()
     await touch('touchStart', start)
     await expect(lens).toBeVisible()
     await touch('touchCancel')
-    await expect(lens).toHaveCount(0)
+    await expect(lens).toBeVisible()
     await expect(dot).toHaveCount(0)
     await p.touchscreen.tap(start.x, start.y)
     await expect(dot).toBeVisible()
+    await expect(lens).toBeVisible()
     await touch('touchStart', end)
     await touch('touchStart', end, start)
     await touch('touchEnd')
     await expect(dot).toBeVisible()
-    await expect(lens).toHaveCount(0)
+    await expect(lens).toBeVisible()
     await touch('touchStart', start)
     await touch('touchMove', end)
     await expect(lens).toBeVisible()

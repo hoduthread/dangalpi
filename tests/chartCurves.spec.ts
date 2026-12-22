@@ -34,6 +34,17 @@ test('a bowed photo follows its printed rows after save and reload', async ({ pa
   await expect(p.locator('.page .chartOverlay polyline')).toHaveCount(17)
   const rows = p.getByLabel('단수', { exact: true })
   await expect(rows).toHaveValue('18')
+  const chart = p.locator('.pcSheet svg')
+  await expect(chart).toBeVisible()
+  const box = (await chart.boundingBox())!
+  // The center of the photographed row is higher than either end.
+  for (const [x, y] of [
+    [0.5, 255],
+    [0.98, 294],
+  ]) {
+    await chart.click({ position: { x: x * box.width, y: (y * box.height) / 580 } })
+    await expect(p.getByLabel('원문 단 번호')).toHaveValue('10')
+  }
   await click('차트 조정')
   await rows.fill('3')
   await expect(p.locator('.chartGuess')).toHaveCount(0)

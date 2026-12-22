@@ -19,6 +19,7 @@ import {
   turnBox,
 } from './chartGeometry'
 import { pathRange, cellAt } from './chartPath'
+import { writtenMode } from './groupBands'
 import { acrossProgress, chartDirection } from './chart'
 import { tr, language } from './i18n.ts'
 import { inPassage } from './links'
@@ -133,6 +134,7 @@ type Props = Base & {
   follow: number
   editing?: Region
   chartPreview?: Region
+  sourceRowPicker?: RefObject<((row: number, y?: number) => void) | null>
   editingIndex: number
 }
 const palette = ['#d04f35', '#2f6399', '#26846a', '#8359a5', '#252823']
@@ -502,7 +504,13 @@ export function Reader(props: Props) {
     [selection, setSelection] = useState<Box>()
   const [space, setSpace] = useState({ w: 880, h: 700 })
   const [firstCorner, setFirstCorner] = useState<{ point: Point; nearTop: boolean }>()
-  const [lens, setLens] = useState<{ point: Point; at: Point; origin: Point }>()
+  const [lens, setLens] = useState<{
+    point: Point
+    at: Point
+    origin: Point
+    sheet: number
+    idle?: boolean
+  }>()
   const page = useRef<HTMLDivElement>(null)
   const pointers = useRef(new Map<number, Point>()),
     drag = useRef<Drag | null>(null),
@@ -823,8 +831,12 @@ export function Reader(props: Props) {
     if (continuous && !passive) {
       // Preserve the anchor when a preceding sheet finishes rendering with
       // different dimensions, even for mixed landscape/portrait documents.
-      if (previous?.mode === 'scroll' && previous.page === b.page) view.scrollTop += top - previous.top
-      else view.scrollTop = Math.max(0, top - 10)
+      if (previous?.mode === 'scroll' && previous.page === b.page) {
+        // Lazy rendering can run before the pending scroll-to-start event.
+        // Keep the reader at the top and let the first page become active.
+        if (canvas && view.scrollTop === 0 && settled.current > 0) onScroll()
+        else view.scrollTop += top - previous.top
+      } else view.scrollTop = Math.max(0, top - 10)
     }
     settled.current = view.scrollTop
     if (!canvas) return
@@ -1168,15 +1180,54 @@ export function Reader(props: Props) {
   function hideEraser() {
     if (eraserCursor.current) eraserCursor.current.hidden = true
   }
-  function aim(e: PointerEvent, point: Point, origin: Point) {
-    // Capture can move outside the paper. Project the clamped page points back to the screen.
-    const sheet = e.currentTarget.getBoundingClientRect()
+  function aim(sheet: DOMRect, point: Point, origin: Point, n = b.page, idle = false) {
+    // Project page coordinates back to the screen, including rotated pages in spreads.
+    const rotation = n === b.page ? turn : (b.pageTurns?.[n] ?? 0)
     const screenPoint = (p: Point): Point => {
-      const [x, y] = turnPoint(p, turn)
+      const [x, y] = turnPoint(p, rotation)
       return [sheet.x + x * sheet.width, sheet.y + y * sheet.height]
     }
-    setLens({ point, at: screenPoint(point), origin: screenPoint(origin) })
+    setLens({ point, at: screenPoint(point), origin: screenPoint(origin), sheet: n, idle })
   }
+  function hoverSection(e: PointerEvent, n: number) {
+    if (
+      tool !== 'select' ||
+      props.locked ||
+      e.pointerType === 'touch' ||
+      e.buttons ||
+      pointers.current.size
+    )
+      return
+    const sheet = e.currentTarget.getBoundingClientRect()
+    const rotation = n === b.page ? turn : (b.pageTurns?.[n] ?? 0)
+    const point = turnPoint(
+      [(e.clientX - sheet.x) / sheet.width, (e.clientY - sheet.y) / sheet.height],
+      -rotation,
+    )
+    aim(sheet, point, n === b.page ? (firstCorner?.point ?? point) : point, n, true)
+  }
+  // Before the first pointer movement (also on touch), start in the visible
+  // part of the page. Scrolling or zooming must resample under a stationary cursor.
+  function refreshSectionLens() {
+    if (tool !== 'select' || props.locked || pointers.current.size || !page.current || !canvas) return
+    const view = scroll.current!.getBoundingClientRect()
+    const sheet = page.current.getBoundingClientRect()
+    const left = Math.max(view.left, sheet.left),
+      right = Math.min(view.right, sheet.right)
+    const top = Math.max(view.top, sheet.top),
+      bottom = Math.min(view.bottom, sheet.bottom)
+    if (left >= right || top >= bottom) return
+    const [x, y] = lens?.at ?? [(left + right) / 2, (top + bottom) / 2]
+    const point = turnPoint(
+      [
+        (clamp(x, left, right) - sheet.left) / sheet.width,
+        (clamp(y, top, bottom) - sheet.top) / sheet.height,
+      ],
+      -turn,
+    )
+    aim(sheet, point, firstCorner?.point ?? point, b.page, true)
+  }
+  useEffect(refreshSectionLens, [tool, props.locked, canvas, b.page, width, height, turn, space.w, space.h])
   function start(e: PointerEvent) {
     portalTap.current = undefined
     if (props.locked || !canvas || !page.current) return
@@ -1197,8 +1248,8 @@ export function Reader(props: Props) {
     const p = pagePoint(e),
       view = scroll.current!
     let action: Action = e.button > 0 ? 'pan' : tool
-    if (action === 'select') aim(e, p, firstCorner?.point ?? p)
-    if (action === 'rotateSelection') aim(e, p, p)
+    if (action === 'select') aim(e.currentTarget.getBoundingClientRect(), p, firstCorner?.point ?? p)
+    if (action === 'rotateSelection') aim(e.currentTarget.getBoundingClientRect(), p, p)
     const vertical = !!((here?.chartTurn ?? 0) % 2)
     const axis = vertical ? 1 : 0
     if (
@@ -1335,22 +1386,27 @@ export function Reader(props: Props) {
     }
     if (d.action === 'pan')
       scroll.current!.scrollTo(d.scroll[0] + d.at[0] - e.clientX, d.scroll[1] + d.at[1] - e.clientY)
-    else if (d.action === 'select') aim(e, p, firstCorner?.point ?? p)
+    else if (d.action === 'select') aim(e.currentTarget.getBoundingClientRect(), p, firstCorner?.point ?? p)
     else if (d.action === 'reference' || d.action === 'rotateSelection') {
       setSelection(box(d.start, p))
-      if (d.action === 'rotateSelection') aim(e, p, d.start)
+      if (d.action === 'rotateSelection') aim(e.currentTarget.getBoundingClientRect(), p, d.start)
     } else if (['pen', 'highlight', 'eraser'].includes(d.action)) paint(d, p)
   }
   function end(e: PointerEvent) {
     if (e.pointerType === 'touch') hideEraser()
     pointers.current.delete(e.pointerId)
     const d = drag.current
-    if (!d || d.id !== e.pointerId || !canvas) return
+    if (!d || d.id !== e.pointerId || !canvas) {
+      refreshSectionLens()
+      return
+    }
     if (continuous && d.action === 'pan' && d.moved) onScroll(true)
     const p = pagePoint(e),
       tap = !d.moved && Math.hypot(e.clientX - d.at[0], e.clientY - d.at[1]) < 5
     if (d.markerRow) paint(d, p)
     clearDrag()
+    if (d.action === 'select')
+      aim(e.currentTarget.getBoundingClientRect(), p, firstCorner?.point ?? p, b.page, true)
     if (d.action === 'select' || d.action === 'reference' || d.action === 'rotateSelection') {
       // A section uses two releases. Moving a pressed pointer only refines the current point.
       const origin = d.action === 'select' ? firstCorner?.point : d.start
@@ -1408,7 +1464,7 @@ export function Reader(props: Props) {
         name: 'region',
         index: editing ? editingIndex : -1,
         selectionSize: [area[2] * width, area[3] * height],
-        rising: ((origin[0] - p[0]) * (origin[1] - p[1]) < 0) !== !!(pageTurn % 2),
+        rising: (origin[0] - p[0]) * (origin[1] - p[1]) < 0 !== !!(pageTurn % 2),
         draft,
         bands,
         preview: selectPreview(area),
@@ -1443,6 +1499,11 @@ export function Reader(props: Props) {
           : p[0]
       })
     } else if (d.action === 'pan') {
+      if (editing && visibleRow && tool === 'pan' && tap && e.button === 0 && gridContains(visibleRow, p)) {
+        const index = locate(visibleRow, p[1], p[0])
+        props.sourceRowPicker?.current?.(visibleRow.mode === 5 ? visibleRow.rows - index : index + 1, p[1])
+        return
+      }
       if (!editing && tool === 'pan' && tap && e.button === 0) {
         const index = checkAt(p)
         if (index >= 0 && inks[index].checked !== undefined) {
@@ -1983,11 +2044,23 @@ export function Reader(props: Props) {
           {!editing && props.screen && <ScreenButton screen={props.screen} />}
         </div>
       </div>
-      <div className="desk" inert={props.locked}>
+      <div
+        className="desk"
+        inert={props.locked}
+        data-written={
+          !!editing && tool === 'pan' && visibleRow && writtenMode(visibleRow.mode)
+            ? visibleRow.page
+            : undefined
+        }
+        data-turned={turn || undefined}
+      >
         <div
           className="paperScroll"
           ref={scroll}
-          onScroll={() => onScroll()}
+          onScroll={() => {
+            onScroll()
+            refreshSectionLens()
+          }}
           onClick={(e) => {
             if (selectedNote && !connecting && !(e.target as Element).closest('.page')) closeNote()
           }}
@@ -2072,17 +2145,24 @@ export function Reader(props: Props) {
                         return
                       showMenu(e.clientX, e.clientY)
                     }}
-                    onPointerEnter={showEraser}
+                    onPointerEnter={(e) => {
+                      showEraser(e)
+                      if (canvas) hoverSection(e, n)
+                    }}
                     onPointerLeave={hideEraser}
                     onPointerDown={(e) => {
                       if (active || pointers.current.size) start(e)
                     }}
-                    onPointerMove={motion}
+                    onPointerMove={(e) => {
+                      if (canvas) hoverSection(e, n)
+                      motion(e)
+                    }}
                     onPointerUp={end}
                     onLostPointerCapture={(e) => {
                       if (drag.current?.id === e.pointerId && drag.current.action === 'select') {
                         pointers.current.delete(e.pointerId)
                         clearDrag()
+                        refreshSectionLens()
                       }
                     }}
                     onClick={() => {
@@ -2094,6 +2174,7 @@ export function Reader(props: Props) {
                       hideEraser()
                       pointers.current.delete(e.pointerId)
                       clearDrag()
+                      refreshSectionLens()
                     }}
                   >
                     {canvas ? (
@@ -2216,10 +2297,11 @@ export function Reader(props: Props) {
                             }}
                           />
                         )}
-                        {active && tool === 'select' && lens && (
+                        {tool === 'select' && lens?.sheet === n && (
                           <div className="sectionGuide" aria-hidden="true">
                             <i style={{ left: lens.point[0] * 100 + '%' }} />
                             <i style={{ top: lens.point[1] * 100 + '%' }} />
+                            <SelectionLens turn={turn} canvas={canvas} width={width} crosshair {...lens} />
                           </div>
                         )}
                         {canPortal && !focus && tool === 'pan' && !!b.portals?.length && (
@@ -2254,14 +2336,8 @@ export function Reader(props: Props) {
             })}
           </div>
         </div>
-        {lens && canvas && (tool === 'select' || tool === 'rotateSelection') && (
-          <SelectionLens
-            turn={turn}
-            canvas={canvas}
-            width={width}
-            crosshair={tool === 'select'}
-            {...lens}
-          />
+        {lens && canvas && tool === 'rotateSelection' && (
+          <SelectionLens turn={turn} canvas={canvas} width={width} crosshair={false} {...lens} />
         )}
         {canPortal && !focus && tool === 'pan' && arrived && (
           <button
@@ -2367,7 +2443,7 @@ export function Reader(props: Props) {
             <Icon label={tr('필기 끝')} icon={X} onClick={() => setTool('pan')} />
           </div>
         )}
-        {hints[tool] && !(selecting && lens) && (
+        {hints[tool] && !(selecting && lens && !lens.idle) && (
           <div
             data-selecting={selecting || undefined}
             data-section={tool === 'select' ? (firstCorner?.nearTop ? 'lower' : 'top') : undefined}

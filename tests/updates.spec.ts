@@ -1,4 +1,4 @@
-import { openWorkspace } from './openWorkspace'
+import { openSettings, openWorkspace } from './openWorkspace'
 import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { preview } from 'vite'
@@ -134,7 +134,7 @@ test('defer, keep knitting and update on request with the saved pattern availabl
     await expect(button(p, '13단 완료')).toBeVisible()
     await expect(p.locator('.updateBanner')).toHaveCount(0)
     await expect(p.locator('body')).toHaveAttribute('data-version', '1')
-    await button(p, '설정 및 백업').click()
+    await openSettings(p)
     await button(p, '새 버전이 준비됐어요').click()
     await context.setOffline(true)
     await button(p, '지금 업데이트').click()

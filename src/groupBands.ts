@@ -1,10 +1,13 @@
 import type { Point, Region } from './model.ts'
 import { partialRanges } from './repeats.ts'
+import { regroupTasks, schedulePatternTasks } from './patternTasks.ts'
+
+export const writtenMode = (mode: number) => mode === 0 || mode === 2 || mode === 3
 
 // Keep the original printed lines only when some boundaries are joined.
 // Readers and older backups continue to use one band per knitting row.
 export function sourceLines(r: Region): Point[] {
-  if (r.links || (r.mode !== 0 && r.mode !== 2)) return []
+  if (r.links || !writtenMode(r.mode)) return []
   if (r.sourceBands) return r.sourceBands
   if (r.bands.length) return r.bands.length === r.rows ? r.bands : []
   if (!Number.isInteger(r.rows) || r.rows < 2 || r.rows > 200) return []
@@ -20,7 +23,7 @@ export function validLineGroups(r: Region) {
     source.length > 99999 ||
     source.length <= r.rows ||
     r.links ||
-    ![0, 2].includes(r.mode) ||
+    !writtenMode(r.mode) ||
     r.bands.length !== r.rows
   )
     return false
@@ -61,6 +64,26 @@ export function canJoin(r: Region, row: number) {
   return !partialRanges(r).some((b) => b.from === row + 1 || b.to === row || b.last === row)
 }
 
+// Insert a missing printed boundary. Start with the two halves grouped so
+// unjoining them uses exactly the same row/repeat remapping as a normal split.
+export function splitLine(r: Region, index: number) {
+  if (r.links || !writtenMode(r.mode)) return
+  const [, y, , h] = r.rect
+  const lines: Point[] = r.rows === 1 && !r.bands.length ? [[y, y + h]] : sourceLines(r)
+  if (!lines[index] || lines.length >= 99999) return
+  const [a, b] = lines[index]
+  const mid = (a + b) / 2
+  if (mid <= a || mid >= b) return
+  const sourceBands = lines.slice()
+  sourceBands.splice(index, 1, [a, mid], [mid, b])
+  const counters = r.counters.map((t) =>
+    t.pattern?.line !== undefined && t.pattern.line > index
+      ? { ...t, pattern: { ...t.pattern, line: t.pattern.line + 1 } }
+      : t,
+  )
+  return toggleBoundary({ ...r, counters, sourceBands, bands: r.bands.length ? r.bands : lines }, index)
+}
+
 export function toggleBoundary(r: Region, index: number): Partial<Region> | undefined {
   const lines = sourceLines(r)
   if (!Number.isInteger(index) || index < 0 || index >= lines.length - 1) return
@@ -85,7 +108,7 @@ export function toggleBoundary(r: Region, index: number): Partial<Region> | unde
     to: shift(b.to, true),
     last: b.last === undefined ? undefined : shift(b.last, true),
   }))
-  return {
+  const patch: Partial<Region> = {
     rows: bands.length,
     bands,
     cursor: 0,
@@ -96,4 +119,10 @@ export function toggleBoundary(r: Region, index: number): Partial<Region> | unde
         ? { repeatRanges: ranges }
         : {}),
   }
+  if (r.counters.some((t) => t.pattern)) {
+    const next = { ...r, ...patch }
+    next.counters = regroupTasks(r, numbers, lineRows(next, lines))
+    patch.counters = schedulePatternTasks(next).counters
+  }
+  return patch
 }

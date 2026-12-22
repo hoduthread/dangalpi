@@ -9,9 +9,12 @@ import { LengthFields } from './GaugeControls'
 import { decimal } from './gauge'
 import { RowLinks } from './RowLinks'
 import { LineGroups } from './LineGroups'
+import { writtenMode } from './groupBands'
+import { occurrences, schedulePatternTasks } from './patternTasks'
+type SourceRowPicker = React.RefObject<((row: number) => void) | null>
 import { MotifSetup } from './MotifPanel'
 import { OrderPreview, RepeatSettings, RepeatTotal } from './RepeatControls'
-import { hasPartial, validRepeat } from './repeats'
+import { hasPartial, validRepeat, partialRanges, outerTimes, repeatStep } from './repeats'
 import { tr } from './i18n.ts'
 import {
   ArrowRight,
@@ -205,6 +208,9 @@ function TaskFields({ r, change, tasks }: { r: Region; change: EditRegion; tasks
                 ? {
                     ...u,
                     [field]: v,
+                    pattern: ['start', 'interval', 'times', 'within'].includes(field)
+                      ? undefined
+                      : u.pattern,
                     count: ['start', 'interval', 'times', 'within'].includes(field) ? undefined : u.count,
                   }
                 : u,
@@ -226,16 +232,30 @@ function TaskFields({ r, change, tasks }: { r: Region; change: EditRegion; tasks
               />
             </div>
             <div className="fields">
-              {(['start', 'interval', 'times', 'delta'] as const).map((key, j) => (
-                <NumberField
-                  key={key}
-                  label={[tr('첫 작업 단'), tr('간격 (단)'), tr('작업 횟수'), tr('코 증감')][j]}
-                  n={t[key]}
-                  min={j === 3 ? -99999 : 1}
-                  optional={j > 1}
-                  change={(v) => update(key, v)}
-                />
-              ))}
+              {t.pattern && hasPartial(r) && (
+                <small>
+                  {tr('원문 {0}단', t.pattern.row)} ·{' '}
+                  {tr(
+                    t.pattern.scope === 'first'
+                      ? '첫 회만'
+                      : t.pattern.scope === 'last'
+                        ? '마지막만'
+                        : '매회',
+                  )}
+                </small>
+              )}
+              {(['start', 'interval', 'times', 'delta'] as const).map((key, j) =>
+                t.pattern && hasPartial(r) && j < 3 ? null : (
+                  <NumberField
+                    key={key}
+                    label={[tr('첫 작업 단'), tr('간격 (단)'), tr('작업 횟수'), tr('코 증감')][j]}
+                    n={t[key]}
+                    min={j === 3 ? -99999 : 1}
+                    optional={j > 1}
+                    change={(v) => update(key, v)}
+                  />
+                ),
+              )}
               {r.parts && (
                 <label>
                   {tr('부위 선택')}
@@ -365,6 +385,10 @@ function RegionModes({
 }
 
 function RepeatSetup({
+  sourceRowPicker,
+  startCount,
+  selected,
+  selectRow,
   estimate,
   showGroups,
   showGrid,
@@ -381,6 +405,10 @@ function RepeatSetup({
 }: {
   book: Book
   pending: (v: boolean) => void
+  startCount: React.ReactNode
+  sourceRowPicker?: SourceRowPicker
+  selected: number
+  selectRow: (n: number) => void
   estimate?: 'check' | 'ok'
   showGroups?: boolean
   showGrid?: boolean
@@ -397,12 +425,13 @@ function RepeatSetup({
   const [align, aligning] = useState<'auto' | 'manual' | 'curve' | false>(false)
   const canFit = canFitRows(r.rows)
   const [adjust, setAdjust] = useState(!!showGrid)
-  const rowsLabel = chart ? tr('단수') : tr('줄 수')
+  const lengthGoal = r.mode === 3
+  const rowsLabel = chart ? tr('단수') : tr(lengthGoal ? '반복할 줄 수' : '줄 수')
   const setRows = (rows: number) => {
     seek(undefined)
     change({
       rows,
-      bands: [],
+      bands: lengthGoal && rows === r.bands.length ? r.bands : [],
       chartEdges: undefined,
       chartCurves: undefined,
       path: undefined,
@@ -428,11 +457,24 @@ function RepeatSetup({
             </button>
           </div>
         )}
+        {lengthGoal && (
+          <div className="cycleSummary">
+            <span>{tr('한 바퀴 {0}단', limit(r))}</span>
+            <small>
+              {r.rows === 1
+                ? tr('같은 영역을 계속 표시해요.')
+                : validRepeat(r) &&
+                  Array.from({ length: Math.min(limit(r) + 1, 7) }, (_, i) => repeatStep(r, i).source).join(
+                    ' → ',
+                  ) + ' …'}
+            </small>
+          </div>
+        )}
         <div className="repeatCounts">
           {!r.links && !r.sourceBands && (
             <div className="countControl">
               <span>
-                {chart ? tr('차트 단수') : tr('선택한 줄 수')}
+                {chart ? tr('차트 단수') : tr(lengthGoal ? '반복할 줄 수' : '선택한 줄 수')}
                 {chart && <small>{tr('숫자 칸 제외')}</small>}
               </span>
               <Stepper label={rowsLabel} value={r.rows} change={setRows} />
@@ -443,6 +485,30 @@ function RepeatSetup({
           <RowSuggestion book={book} r={r} apply={setRows} selectionSize={selectionSize} />
         )}
         <RepeatSettings
+          renderRows={(pick, beginRepeat) => (
+            <>
+              {startCount}
+              <LineGroups
+                sourceRowPicker={sourceRowPicker}
+                current={selected}
+                setCurrent={selectRow}
+                pick={pick}
+                beginRepeat={beginRepeat}
+                showGroups={showGroups}
+                book={book}
+                r={r}
+                change={(patch) => {
+                  seek(undefined)
+                  const counters = patch.counters ?? r.counters
+                  change(
+                    perRow
+                      ? { ...patch, counters: [{ ...counters[0], times: 0 }, ...counters.slice(1)] }
+                      : patch,
+                  )
+                }}
+              />
+            </>
+          )}
           r={r}
           change={change}
           perRow={perRow}
@@ -464,35 +530,23 @@ function RepeatSetup({
             onClick={connect}
             title={
               r.links
-                ? tr('원문 지정 {0}단', r.rows) + (r.links.partner ? ' · A + B' : '')
+                ? tr('{0}단 연결 완료', r.rows) + (r.links.partner ? ' · A + B' : '')
                 : tr('여러 줄을 묶거나 같은 지시를 다시 뜰 때')
             }
           >
             <ScanText size={16} />
-            {r.links ? tr('단별 원문 수정') : tr('단별 원문 지정')}
+            {r.links ? tr('단마다 볼 설명 바꾸기') : tr('단마다 볼 설명')}
             <ArrowRight size={16} />
           </button>
         </div>
       )}
       {!chart && r.links && (
         <div className="spread linkSummary">
-          <small>{tr('원문 지정 {0}단', r.rows) + (r.links.partner ? ' · A + B' : '')}</small>
+          <small>{tr('{0}단 연결 완료', r.rows) + (r.links.partner ? ' · A + B' : '')}</small>
           <button className="link" onClick={() => change({ links: undefined, bands: [] })}>
-            {tr('원문 지정 해제')}
+            {tr('설명 연결 해제')}
           </button>
         </div>
-      )}
-      {!chart && !r.links && (
-        <LineGroups
-          showGroups={showGroups}
-          fresh={!!selectionSize}
-          book={book}
-          r={r}
-          change={(patch) => {
-            seek(undefined)
-            change({ ...patch, ...(perRow ? { counters: [{ ...r.counters[0], times: 0 }] } : {}) })
-          }}
-        />
       )}
       {chart && (
         <section className="chartAdjust" aria-label={tr('차트 조정')}>
@@ -594,8 +648,8 @@ function RepeatSetup({
 // The compact form edits one shaping rule. Other reminders keep their order and values.
 function shapingIndex(r: Region) {
   if (r.parts || r.counters.some((t) => t.within)) return null
-  const first = r.counters.findIndex((t) => t.delta !== 0)
-  return first >= 0 && r.counters.slice(first + 1).some((t) => t.delta !== 0) ? null : first
+  const first = r.counters.findIndex((t) => !t.pattern && t.delta !== 0)
+  return first >= 0 && r.counters.slice(first + 1).some((t) => !t.pattern && t.delta !== 0) ? null : first
 }
 
 function StitchCountField({
@@ -819,6 +873,7 @@ function StitchSetup({
 }
 
 export function RegionEditor({
+  sourceRowPicker,
   guide,
   showRepeats,
   book,
@@ -840,6 +895,7 @@ export function RegionEditor({
 }: {
   book: Book
   showChart: (chart?: Region) => void
+  sourceRowPicker?: SourceRowPicker
   showRepeats?: boolean
   guide?: import('./features').Feature
   initial: Region
@@ -928,7 +984,7 @@ export function RegionEditor({
       >
     >(),
   )
-  // Resizing the selection only replaces its geometry. Keep the unsaved form intact.
+  // Keep the unsaved form, but re-detect the cycle for a new length passage.
   const originalRect = useRef(initial.rect)
   useEffect(() => {
     if (initial.rect === originalRect.current) return
@@ -945,25 +1001,36 @@ export function RegionEditor({
     )
     layouts.current.clear()
     seek(undefined)
-    set((prev) => ({
-      ...prev,
-      page: initial.page,
-      rect: initial.rect,
-      ...chartOrientation(initial.page, initial.rect),
-      chartEdges: undefined,
-      chartCurves: undefined,
-      path: undefined,
-      bands: [],
-      sourceBands: undefined,
-      cursor: prev.mode === 5 ? prev.cursor : 0,
-    }))
+    selectRow(undefined)
+    set((prev) =>
+      schedulePatternTasks({
+        ...prev,
+        page: initial.page,
+        rect: initial.rect,
+        ...chartOrientation(initial.page, initial.rect),
+        chartEdges: undefined,
+        chartCurves: undefined,
+        path: undefined,
+        ...(prev.mode === 3 && !prev.links ? { rows: Math.max(1, bands.length), bands } : { bands: [] }),
+        sourceBands: undefined,
+        cursor: prev.mode === 5 ? prev.cursor : 0,
+      }),
+    )
     fold(false)
   }, [initial.rect, initial.page])
   const [stitchIndex, setStitchIndex] = useState(() => shapingIndex(initial))
-  const change: EditRegion = (data) => set({ ...r, ...data })
+  const [selected, selectRow] = useState<number>()
+  const [checkLayout, setCheckLayout] = useState(false)
+  const change: EditRegion = (data) => {
+    const next = schedulePatternTasks({ ...r, ...data })
+    if (r.counters.some((t) => t.pattern) || next.counters.some((t) => t.pattern))
+      setStitchIndex(shapingIndex(next))
+    set(next)
+  }
   const detected = bands.length ? bands : (initial.sourceBands ?? initial.bands)
   const repeatable = [0, 2, 5].includes(r.mode)
   const goal = r.mode === 2 ? 0 : r.mode
+  const rowBased = repeatable || goal === 3
   const simple = !advanced && !tasks && goal !== 4
   const startCount = !r.parts && (
     <StitchCountField
@@ -974,12 +1041,14 @@ export function RegionEditor({
     />
   )
   const shaping = simple && stitchIndex !== null ? r.counters[stitchIndex] : undefined
-  const otherTasks = r.counters.length - Number(!!shaping)
+  const otherTasks = r.counters.filter((t) => !t.pattern).length - Number(!!shaping)
   const across = r.mode === 5 ? r.across : undefined
   const gridChanged =
     across?.stitches !== initial.across?.stitches || across?.repeats !== initial.across?.repeats
   const draft = {
     ...r,
+    // Outside row-based reading, retain the actual scheduled changes.
+    counters: rowBased ? r.counters : r.counters.map((t) => (t.pattern ? { ...t, pattern: undefined } : t)),
     path: r.mode === 5 ? r.path : undefined,
     across,
     reverseChart: r.mode === 5 ? r.reverseChart : undefined,
@@ -996,24 +1065,33 @@ export function RegionEditor({
         : undefined,
   }
   const issue =
-    shaping && !shaping.delta ? tr('한 번에 바뀌는 코 수를 입력하세요.') : validateRegion(draft, completed)
+    shaping && !shaping.delta
+      ? tr('한 번에 바뀌는 코 수를 입력하세요.')
+      : goal === 3 && r.counters.some((t) => t.pattern?.scope === 'last')
+        ? tr('길이 도달에서는 마지막 회를 알 수 없어요. 코 증감을 매회 또는 첫 회만으로 바꿔 주세요.')
+        : validateRegion(draft, completed)
   const previewDone =
-    at !== undefined && repeatable && (hasPartial(r) || r.times > 1) && validRepeat(r)
+    at !== undefined && rowBased && (hasPartial(r) || r.times > 1) && validRepeat(r)
       ? Math.min(at, limit(r) - 1)
       : undefined
   const displayedDone = previewDone ?? (completed ? Math.max(0, r.done - 1) : r.done)
+  const shownLine = validRepeat(r) ? line({ ...r, done: displayedDone }) : 0
+  const sourceRow = r.mode === 5 ? r.rows - shownLine : shownLine + 1
+  const selectedRow = previewDone !== undefined ? sourceRow : (selected ?? sourceRow)
   // Only preview the draft on the reader. Saving and cancelling stay independent.
   useEffect(() => {
-    if (validRepeat(r) && !tasks && (!completed || previewDone !== undefined)) {
+    if (validRepeat(r) && !tasks && (!completed || previewDone !== undefined || writtenMode(goal))) {
       showChart({
         ...r,
         across,
         cursor: previewDone === undefined ? draft.cursor : 0,
-        done: previewDone ?? r.done,
+        done:
+          previewDone ??
+          (selected && rowBased && selected <= r.rows ? occurrences(r, selected).start - 1 : displayedDone),
       })
     } else showChart()
     return () => showChart()
-  }, [r, draft.cursor, tasks, completed, showChart, previewDone])
+  }, [r, draft.cursor, tasks, completed, showChart, previewDone, selected, rowBased, displayedDone, goal])
   const final = finalStitches(r)
   const toggleAdvanced = () => {
     if (advanced) setStitchIndex(shapingIndex(r))
@@ -1034,13 +1112,49 @@ export function RegionEditor({
       repeatRange,
       repeatRanges,
     })
+    // The cycle (including linked instructions) belongs to the written passage.
+    // Switching its stopping condition only changes the outer count.
+    if (writtenMode(goal)) {
+      const other = goal === 3 ? 0 : 3
+      const prior = layouts.current.get(other)
+      const times = other === 3 ? 1 : prior ? outerTimes(prior) : 1
+      const ranges = partialRanges(r)
+      const last = other === 0 && prior && !prior.repeatRange ? prior.links?.last : undefined
+      layouts.current.set(other, {
+        mode: other === 3 ? 3 : times > 1 || ranges.length ? 2 : 0,
+        times,
+        rows,
+        bands,
+        sourceBands: r.sourceBands,
+        cursor: 0,
+        links: links && { ...links, last: last && last <= rows ? last : undefined },
+        repeatRange: undefined,
+        repeatRanges: ranges.length ? ranges : undefined,
+      })
+    }
     const cached = layouts.current.get(v)
+    const shared = repeatable && [0, 5].includes(v) && !r.links && !cached?.links
+    const previousCount = cached?.rows ?? (v === 0 && detected.length ? detected.length : r.rows)
+    setCheckLayout(
+      shared &&
+        previousCount !== r.rows &&
+        (hasPartial(r) || r.times > 1 || r.counters.some((t) => t.pattern)),
+    )
+    if (previousCount !== r.rows) selectRow(undefined)
+    const sharedRepeat = shared
+      ? {
+          times: r.times,
+          repeatRange,
+          repeatRanges,
+          mode: v === 5 ? 5 : r.times > 1 || hasPartial(r) ? 2 : 0,
+        }
+      : {}
     if (cached) {
-      change(cached)
+      change(cached.rows === r.rows ? { ...cached, ...sharedRepeat } : cached)
       return
     }
     const times = repeatable && !hasPartial(r) && [0, 5].includes(v) ? r.times : 1
-    const lines = [0, 4].includes(v)
+    const lines = [0, 3, 4].includes(v)
     const layout = {
       ...(v === 5 && !r.chartCorners ? chartOrientation(r.page, r.rect) : {}),
       ...(v === 5 && !r.face ? { face: 1 } : {}),
@@ -1061,7 +1175,7 @@ export function RegionEditor({
       repeatRange: undefined,
       repeatRanges: undefined,
     }
-    change(layout)
+    change(layout.rows === r.rows ? { ...layout, ...sharedRepeat } : layout)
   }
   if (scanning && rising !== undefined)
     return (
@@ -1118,7 +1232,7 @@ export function RegionEditor({
           change({
             ...setRepeats(r, times, simple && everyRow(r)),
             links,
-            mode: repeatRanges || times > 1 ? 2 : 0,
+            mode: goal === 3 ? 3 : repeatRanges || times > 1 ? 2 : 0,
             repeatRange: undefined,
             repeatRanges,
             rows: links.rows.length,
@@ -1179,6 +1293,11 @@ export function RegionEditor({
               </button>
             </div>
             <RegionModes selected={goal} choose={mode} advanced={advanced} />
+            {checkLayout && (
+              <small className="info" role="status">
+                {tr('두 보기의 단수가 달라요. 반복 범위와 코 증감을 확인하세요.')}
+              </small>
+            )}
             <FirstFace r={{ ...r, done: displayedDone }} change={change} />
             {goal === 1 && (
               <div className="repeatBox">
@@ -1205,28 +1324,6 @@ export function RegionEditor({
                     />
                   </label>
                 </div>
-                <div className="repeatBox">
-                  <div className="spread">
-                    <span>
-                      {tr('반복할 줄 수')}
-                      <small aria-live="polite">
-                        {r.rows > 1
-                          ? r.rows <= 4
-                            ? Array.from({ length: r.rows + 1 }, (_, i) => (i % r.rows) + 1).join(' → ') +
-                              ' …'
-                            : '1 → 2 → … → ' + r.rows + ' → 1 …'
-                          : tr('두 줄을 번갈아 뜨면 2로 설정하세요.')}
-                      </small>
-                    </span>
-                    <Stepper
-                      label={tr('반복할 줄 수')}
-                      value={r.rows}
-                      change={(rows) =>
-                        change({ rows, bands: rows > 1 && rows === detected.length ? detected : [] })
-                      }
-                    />
-                  </div>
-                </div>
                 <LengthFields
                   gauge={book.gauge}
                   r={draft}
@@ -1241,8 +1338,15 @@ export function RegionEditor({
                 </p>
               </>
             )}
-            {repeatable && (
+            {rowBased && (
               <RepeatSetup
+                startCount={simple && startCount}
+                selected={selectedRow}
+                selectRow={(n) => {
+                  seek(undefined)
+                  selectRow(n)
+                }}
+                sourceRowPicker={redrawing ? undefined : sourceRowPicker}
                 estimate={
                   estimate &&
                   estimate.guess.rows === r.rows &&
@@ -1277,10 +1381,11 @@ export function RegionEditor({
               </small>
             )}
             {preview &&
+              (advanced || !fitted(r)) &&
               initial.rect === r.rect &&
               !r.path &&
               !r.links &&
-              (goal !== 0 || (!r.sourceBands && r.bands.length < 2)) && (
+              (!writtenMode(goal) || (!r.sourceBands && r.bands.length < 2)) && (
                 <Preview src={preview} r={previewDone === undefined ? r : { ...r, done: previewDone }} />
               )}
             {r.mode === 5 && (
@@ -1292,7 +1397,7 @@ export function RegionEditor({
             {gridChanged && initial.across && initial.cursor > 0 && (
               <small>{tr('저장하면 이 단의 가로 카운트가 초기화돼요.')}</small>
             )}
-            {simple && startCount}
+            {simple && !rowBased && startCount}
             {simple && stitchIndex !== null && (
               <StitchSetup
                 r={r}
@@ -1407,7 +1512,9 @@ export function RegionEditor({
         </p>
       )}
       <footer className="regionFooter">
-        {!tasks && repeatable && <RepeatTotal spec={r} pending={pendingRepeat} />}
+        {!tasks && (repeatable || (goal === 3 && hasPartial(r))) && (
+          <RepeatTotal spec={r} pending={pendingRepeat} />
+        )}
         <button onClick={close}>{tr('취소')}</button>
         <button
           className="primary"

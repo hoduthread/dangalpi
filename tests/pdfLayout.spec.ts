@@ -341,6 +341,12 @@ test('a spread keeps both pages and draws the section only on the selected sheet
   await open(p, 4)
   await mode(p, '두 쪽 펼쳐보기')
   await button(p, '구간 지정').click()
+  await sheet(p, 2)
+    .locator('.page.select')
+    .hover({ position: { x: 128, y: 130 } })
+  await expect(sheet(p, 2).locator('.sectionGuide')).toBeVisible()
+  await expect(p.locator('.selectionLens')).toHaveCount(1)
+  await expect(p.locator('.sectionPoint')).toHaveCount(0)
   await selectArea(p, 2)
   await expect(button(p, '쪽 선택')).toHaveText('1–2 / 4')
   await expect(sheet(p, 2).locator('.editingBand')).toBeInViewport()
@@ -648,8 +654,9 @@ test('a newly selected chart on a rotated sheet stays upright in focus', async (
   await button(p, '차트 ↑').click()
   await p.getByLabel('단수', { exact: true }).fill('12')
   await p.setViewportSize({ width: 320, height: 740 })
-  const actions = p.locator('.chartActions button')
-  await expect(actions).toHaveCount(3)
+  await button(p, '차트 조정').click()
+  const actions = p.locator('.gridFitActions button')
+  await expect(actions).toHaveCount(4)
   const rows = await actions.evaluateAll((buttons) =>
     buttons.map((el) => {
       const range = document.createRange()
@@ -657,15 +664,18 @@ test('a newly selected chart on a rotated sheet stays upright in focus', async (
         Array.from(el.childNodes).find((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim())!,
       )
       return {
-        top: el.getBoundingClientRect().top,
+        ...el.getBoundingClientRect().toJSON(),
         lines: range.getClientRects().length,
         overflow: el.scrollWidth - el.clientWidth,
       }
     }),
   )
-  expect(
-    rows.every((row, i) => row.lines === 1 && row.overflow <= 1 && (!i || row.top > rows[i - 1].top)),
-  ).toBeTruthy()
+  for (const [i, row] of rows.entries()) {
+    expect(row.lines).toBe(1)
+    expect(row.overflow).toBeLessThanOrEqual(1)
+    if (i % 2) expect(row.left).toBeGreaterThanOrEqual(rows[i - 1].right)
+    if (i >= 2) expect(row.top).toBeGreaterThanOrEqual(rows[i - 2].bottom)
+  }
   await button(p, '차트 회전').click()
   await expect(button(p, '오른쪽으로 90° 회전')).toBeEnabled()
   await button(p, '적용').click()

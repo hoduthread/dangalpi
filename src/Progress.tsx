@@ -37,6 +37,8 @@ import {
   describe,
   face,
   hits,
+  taskRow,
+  repeatLabel,
   limit,
   line,
   modes,
@@ -222,10 +224,10 @@ export function Tasks({ r, open }: { r: Region; open: Base['open'] }) {
         </button>
       )}
       {r.counters.map((t, i) => {
-        const done = hits(t, row - 1),
-          next = t.start + done * t.interval,
-          due = hits(t, row) > done,
-          goal = openEnd(r) ? t.times : hits(t, r.first + limit(r) - 1)
+        const done = hits(t, row - 1, r),
+          next = taskRow(r, t, done),
+          due = hits(t, row, r) > done,
+          goal = openEnd(r) ? t.times : hits(t, r.first + limit(r) - 1, r)
         return (
           <button className={'task ' + (due ? 'due' : '')} key={i} onClick={() => open({ name: 'tasks' })}>
             <span>
@@ -235,8 +237,7 @@ export function Tasks({ r, open }: { r: Region; open: Base['open'] }) {
                 {t.within && ' × ' + t.within}
               </b>
               <small>
-                {t.interval}
-                {tr('단마다 ·')} {done}
+                {t.pattern ? tr('원문 {0}단', t.pattern.row) + ' ·' : t.interval + tr('단마다 ·')} {done}
                 {goal ? ' / ' + goal : ''}
                 {tr('회 완료')}
               </small>
@@ -369,7 +370,10 @@ export function Progress(props: Props) {
     <div className="row manualTools" inert={locked}>
       {r.mode === 3 && r.rows > 1 && (
         <span className="lengthLine">
-          <Repeat2 size={14} aria-hidden /> {tr('{0} / {1}줄', line(r) + 1, r.rows)}
+          <Repeat2 size={14} aria-hidden />{' '}
+          {hasPartial(r)
+            ? tr('{0} / {1}단', (r.done % limit(r)) + 1, limit(r))
+            : tr(r.sourceBands || r.links ? '{0} / {1}단' : '{0} / {1}줄', line(r) + 1, r.rows)}
         </span>
       )}
       {r.mode === 3 && <LengthProgress r={r} gauge={b.gauge} />}
@@ -575,22 +579,20 @@ export function Progress(props: Props) {
                   onClick={editSection}
                 >
                   {part ? (
-                    part.phase === 'before' ? (
-                      tr('반복 전')
-                    ) : part.phase === 'after' ? (
-                      tr('반복 후')
-                    ) : part.phase === 'between' ? (
-                      tr('반복 사이')
+                    r.mode === 3 ? (
+                      [r.targetCm ? r.targetCm + 'cm' : tr('길이 도달'), part.pass ? repeatLabel(part) : '']
+                        .filter(Boolean)
+                        .join(' · ')
                     ) : (
-                      tr('반복') + ' ' + part.pass + ' / ' + part.times + tr('회')
+                      repeatLabel(part)
                     )
                   ) : r.mode === 5 ? (
                     <>
                       <ArrowUp size={14} />
                       {tr('차트')}
                     </>
-                  ) : r.links && r.times === 1 ? (
-                    tr('단별 원문 지정')
+                  ) : r.links && r.times === 1 && r.mode !== 3 ? (
+                    tr('단마다 볼 설명')
                   ) : r.mode === 3 && r.targetCm ? (
                     tr('목표') + ' ' + r.targetCm + 'cm'
                   ) : r.mode === 2 ? (

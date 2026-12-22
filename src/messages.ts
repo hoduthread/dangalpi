@@ -1,5 +1,27 @@
 // Korean UI strings mapped to English, Japanese, Simplified Chinese and Spanish.
 export const messages: Record<string, readonly [string, string, string, string]> = {
+  '{0}단부터 반복':['Repeat from row {0}','{0}段目から繰り返す','从第{0}行开始重复','Repetir desde la vuelta {0}'],
+  '한 바퀴만':['One cycle','1周のみ','一轮','Un ciclo'],
+  '한 바퀴 {0}단':['{0} rows per cycle','1周 {0}段','每轮 {0} 行','{0} vueltas por ciclo'],
+  '전체 반복 횟수':['Full cycles','全体の繰り返し回数','完整重复次数','Ciclos completos'],
+  '반복 추가':['Add repeat','繰り返しを追加','添加重复','Añadir repetición'],
+  '반복 안에도 추가할 수 있어요.':['You can nest repeats.','繰り返しの中にも追加できます。','可以嵌套重复。','Puedes anidar repeticiones.'],
+  '첫 단과 끝 단을 눌러요. 기존 반복과 일부만 겹칠 수는 없어요.':['Tap the first and last rows. Include the whole repeat or stay inside it.','最初と最後の段をタップします。既存の範囲と一部だけ重ねることはできません。','点选首行和末行。不能只与已有重复部分重叠。','Toca la primera y la última vuelta. Evita solapar solo parte de otra repetición.'],
+  '서술형은 부분 반복을 포함해 한 바퀴를 만들고, 전체 횟수나 목표 길이를 정해요. 반복 안에 더 작은 반복을 넣으려면 ‘여러 구간 설정’에서 ‘반복 추가’를 누르세요.':['In written patterns each cycle includes the partial repeats. Choose a cycle count or a target length. To nest repeats, open the multiple-range settings and add a repeat.','文章の編み図では部分の繰り返しを含む1周を作り、回数か長さを決めます。複数範囲の設定から繰り返しを追加できます。','文字图解的每轮包括局部重复。选择总次数或目标长度，在多范围设置中添加嵌套重复。','Cada ciclo de un patrón escrito incluye las repeticiones parciales. Elige los ciclos o la longitud y añade repeticiones anidadas en los ajustes de varios tramos.'],
+  '범위 밖에 코 증감이 있어요. 줄 수나 단별 작업을 확인하세요.': ['A stitch change falls outside the section. Check the row count or tasks.', '範囲外に増減目があります。段数や作業を確認してください。', '有加减针超出范围。请检查行数或任务。', 'Un cambio de puntos queda fuera de la sección. Revisa las vueltas o las tareas.'],
+  '아래 값은 기존 단별 작업에 더해져요.': ['Changes below are added to existing row tasks.', '下の増減は既存の段ごとの作業に加算されます。', '下方的更改将叠加到已有的逐行任务。', 'Los cambios se suman a las tareas de vuelta existentes.'],
+  '두 보기의 단수가 달라요. 반복 범위와 코 증감을 확인하세요.': ['These views have different row counts. Check repeats and stitch changes.', '表示ごとに段数が異なります。繰り返し範囲と増減目を確認してください。', '两种视图行数不同。请确认重复范围和加减针。', 'Las vistas tienen distintas cantidades de vueltas. Revisa las repeticiones y los cambios de puntos.'],
+  '반으로 나누기':['Split in half','半分に分割','平分','Dividir en dos'],
+  '줄 합치기 · 나누기': ['Merge or split lines', '行を結合・分割', '合并或拆分行', 'Unir o dividir líneas'],
+  '{0}번째 줄 반으로 나누기': ['Split line {0} in half', '{0}行目を半分に分割', '将第{0}行平分', 'Dividir la línea {0} en dos'],
+  '{0}단 1코 늘림': ['Row {0}, add 1 stitch', '{0}段目で1目増やす', '第{0}行加1针', 'Vuelta {0}, aumentar 1 punto'],
+  '{0}단 1코 줄임': ['Row {0}, remove 1 stitch', '{0}段目で1目減らす', '第{0}行减1针', 'Vuelta {0}, disminuir 1 punto'],
+  '도안에서 선택': ['Pick on pattern', '図から選択', '从图解选择', 'Elegir en el patrón'],
+  '도안에서 편집': ['Edit on pattern', '図で編集', '在图解中编辑', 'Editar en el patrón'],
+  '원문 단 번호': ['Pattern row number', '元の段番号', '原图行号', 'Vuelta del patrón'],
+  매회: ['Every pass', '毎回', '每次', 'Cada vez'],
+  '첫 회만': ['First only', '初回のみ', '仅首次', 'Solo la primera'],
+  마지막만: ['Last only', '最後のみ', '仅末次', 'Solo la última'],
   '단 표시가 차트 칸에 잘 맞나요?': [
     'Does the highlight line up with the chart?',
     '段の表示は編み図のマスに合っていますか？',
@@ -457,7 +479,7 @@ export const messages: Record<string, readonly [string, string, string, string]>
     '可为多行指定同一说明，也能在参考窗口为每行配上另一段文字。',
     'Usa un texto en varias vueltas o vincula cada vuelta a otra instrucción del panel de referencia.',
   ],
-  '단별 원문을 지정한 뒤 마지막 반복을 어디까지 뜰지 정하세요.': [
+  '각 단에 설명을 연결한 뒤 마지막 반복을 어디까지 뜰지 정하세요.': [
     'After assigning row text, choose where the last repeat ends.',
     '各段の原文を指定してから、最後の繰り返しの終了段を選びます。',
     '指定每行原文后，选择最后一组的结束行。',
@@ -790,11 +812,11 @@ export const messages: Record<string, readonly [string, string, string, string]>
     '点暂停的位置标记针目，再点针标工具可隐藏竖线。',
     'Toca el punto donde paraste para marcar la columna. Vuelve a pulsar el marcador para ocultar la línea vertical.',
   ],
-  '구간 지정을 누르고 대각선 두 모서리를 차례로 찍으세요. 누른 채 움직이면 확대경과 십자선이 보여요. 손을 떼면 그 위치에 점이 찍혀요.': [
-    'Choose Select section and tap two diagonally opposite corners. Press and move to aim with the magnifier and crosshairs. Release to place each point.',
-    '区間指定を選び、対角の2点を順にタップします。押しながら動かすと拡大鏡と十字線が表示され、離した位置に点が付きます。',
-    '点选择区段，依次点两个对角。按住移动可用放大镜和十字线瞄准，松开时确定该点。',
-    'Elige Marcar sección y toca dos esquinas opuestas en diagonal. Mantén pulsado y mueve para ajustar con la lupa y la cruz. Suelta para fijar cada punto.',
+  '구간 지정을 누르면 확대경과 십자선이 나타나요. 마우스를 움직이거나 손가락으로 위치를 맞춰 대각선 두 모서리를 차례로 찍으세요. 손을 떼면 그 위치에 점이 찍혀요.': [
+    'Select section shows a magnifier and crosshairs. Move the mouse or slide your finger to aim at each of two diagonally opposite corners. Release to place each point.',
+    '区間指定を選ぶと拡大鏡と十字線が表示されます。マウスや指を動かして対角の2点に順に合わせ、離して各点を決めます。',
+    '选择区段时会显示放大镜和十字线。移动鼠标或滑动手指，依次对准两个对角，松开即可确定每个点。',
+    'Al elegir Marcar sección aparecen la lupa y la cruz. Mueve el ratón o desliza el dedo para apuntar a dos esquinas opuestas en diagonal. Suelta para fijar cada punto.',
   ],
   '두 점으로 만든 구간을 확인하고 진행 방식을 고른 뒤 뜨기 시작을 누르세요.': [
     'Check the section, choose a reading mode and start knitting.',
@@ -835,13 +857,6 @@ export const messages: Record<string, readonly [string, string, string, string]>
       '行の間の結合ボタンで1段にまとめ、分割で戻します。4行の中央2行をまとめると3段になります。',
       '点两行之间的合并，将多行归为一行。点拆分可还原。将四行中间的两行合并后共织三行。',
       'Pulsa Unir entre líneas de la misma vuelta o Separar para deshacerlo. Unir las dos líneas centrales de cuatro da tres vueltas.',
-    ],
-  '같은 지시를 여러 단에서 읽을 때 써요. 예를 들어 1단과 5단을 선택하고 원문의 같은 지시문을 한 번 누르세요. 모든 단을 지정하고 선택 적용을 누르세요.':
-    [
-      'Use the same text for several rows. Select rows 1 and 5, for example, and tap their shared instruction once. Assign every row and apply.',
-      '複数の段で同じ説明を使うとき、例えば1段目と5段目を選び、共通の行を1回押します。全段を指定して適用します。',
-      '多行共用同一说明时，例如选第 1 和第 5 行，再点一次对应原文。指定所有行后应用。',
-      'Si se repite una instrucción, selecciona las vueltas correspondientes, por ejemplo 1 y 5, y toca el texto una vez. Asigna todas las vueltas y aplica.',
     ],
   '첫 번째도 횟수에 포함해요. 두 단을 9번 뜨려면 9회로 설정하고 총 18단인지 확인하세요.': [
     'Include the first pass. For two rows worked nine times, enter 9 and check the total is 18 rows.',
@@ -1880,51 +1895,51 @@ export const messages: Record<string, readonly [string, string, string, string]>
   ],
   '부분 반복 경계': ['Repeat edge', '繰り返し境界', '重复边界', 'Límite'],
   '원문 {0}번째 줄': ['Original line {0}', '原文の{0}行目', '原文第 {0} 行', 'Línea original {0}'],
-  '원문 지정 해제': ['Clear assignments', '指定を解除', '取消指定', 'Quitar selección'],
-  '한 단이 두 줄로 이어지면 ‘한 단으로 묶기’에서 두 줄 사이의 ‘합치기’를 누르세요. ‘나누기’로 다시 나눌 수 있어요. 1단과 5단이 같은 지시문을 쓰면 ‘단별 원문 지정’에서 1과 5를 선택한 뒤 원문을 한 번 누르세요.':
+  '설명 연결 해제': ['Clear assignments', '指定を解除', '取消指定', 'Quitar selección'],
+  '한 단이 두 줄로 이어지면 ‘한 단으로 묶기’에서 두 줄 사이의 ‘합치기’를 누르세요. ‘나누기’로 다시 나눌 수 있어요. 1단과 5단이 같은 지시문을 쓰면 ‘단마다 볼 설명’에서 1과 5를 선택한 뒤 원문을 한 번 누르세요.':
     [
       'If a row spans two lines, tap Merge between them in Group lines. Tap Split to undo. If rows 1 and 5 use the same instructions, open Assign row text, select 1 and 5, then tap the instructions once.',
       '1段の説明が2行にわたる場合は「1段にまとめる」で行の間の「結合」を押します。「分割」で元に戻せます。1段目と5段目が同じなら「段ごとに原文を指定」で1と5を選び、原文を1回押します。',
       '一行编织说明占两行文字时，在“合为一行”中点击两行之间的“合并”。点击“拆分”即可还原。若第 1 行和第 5 行共用说明，请在“逐行指定原文”中选择 1 和 5，再点一下原文。',
       'Si una vuelta ocupa dos líneas, pulsa Unir entre ellas en Agrupar líneas. Pulsa Separar para deshacerlo. Si las vueltas 1 y 5 comparten texto, elige Texto por vuelta, marca 1 y 5 y toca el texto una vez.',
     ],
-  '단별 원문 지정': ['Assign row text', '段ごとに原文を指定', '逐行指定原文', 'Texto por vuelta'],
   '줄을 찾지 못했어요. 지시문 위를 드래그해 주세요.': [
     'No line found. Drag over the instructions.',
     '行を検出できませんでした。説明文をドラッグしてください。',
     '未找到文字行。请拖选说明。',
     'No se encontró la línea. Arrastra sobre el texto.',
   ],
-  '다른 창에서도 남은 단의 원문을 지정하세요.': [
+  '다른 창에서도 남은 단에 설명을 연결하세요.': [
     'Assign text for the remaining rows in the other panel.',
     'もう一方の画面でも残りの段の原文を指定してください。',
     '请在另一侧为剩余的编织行指定原文。',
     'Asigna el texto de las vueltas restantes en el otro panel.',
   ],
-  '단별 원문 수정': ['Edit row text areas', '段ごとの範囲を変更', '修改原文范围', 'Ajustar áreas'],
   '여러 줄을 묶거나 같은 지시를 다시 뜰 때': [
     'Group lines or reuse an instruction',
     '複数行をまとめたり、同じ指示を繰り返すとき',
     '合并多行或重复使用同一条说明',
     'Agrupa líneas o reutiliza instrucciones',
   ],
+  '단마다 볼 설명': ["Row instructions", "段ごとの説明", "各行说明", "Instrucciones por vuelta"],
+  '단마다 볼 설명 바꾸기': ["Edit row links", "段ごとの説明を変更", "修改各行说明", "Editar vínculos"],
+  '연결할 단': ["Link rows", "つなぐ段", "关联行号", "Vincular vueltas"],
+  '연결 되돌리기': ["Undo link", "関連付けを元に戻す", "撤销关联", "Deshacer vínculo"],
+  '이 설명은 몇 단에서 사용하나요?': ["Which rows use this instruction?", "この説明は何段目で使いますか？", "哪些行用这条说明？", "¿Qué vueltas usan esta instrucción?"],
+  '반복할 첫 단과 끝 단을 단 번호로 선택하세요.': ["Choose the first and last row numbers to repeat.", "繰り返す最初と最後の段番号を選んでください。", "选择重复的首尾行号。", "Elige los números de la primera y la última vuelta que se repiten."],
+  '이 설명을 볼 단 번호를 선택하세요.': ["Select the rows that use this instruction.", "この説明を使う段番号を選んでください。", "选择使用这条说明的行号。", "Elige las vueltas que usan esta instrucción."],
+  '선택한 설명 · {0}': ["Selected instruction · {0}", "選択中の説明 · {0}", "已选说明 · {0}", "Instrucción seleccionada · {0}"],
+  '{0}에서 볼 설명을 누르세요. 여러 줄은 드래그하세요.': ["{0} · Tap an instruction or drag across several lines.", "{0}の説明をタップ。複数行はドラッグしてください。", "点按{0}的说明，多行可拖选。", "{0} · Toca la instrucción o arrastra sobre varias líneas."],
+  '연결을 바꾸려면 설명이나 단 번호를 누르세요.': ["Tap an instruction or a row number to change a link.", "変更する説明か段番号をタップしてください。", "点按说明或行号来更改关联。", "Toca una instrucción o un número de vuelta para cambiar el vínculo."],
+  '도안의 설명이나 단 번호를 먼저 누르세요. 여러 줄은 드래그하세요.': ["Start with an instruction or a row number. Drag to select multiple lines.", "説明か段番号をタップ。複数行はドラッグしてください。", "先点说明或行号。多行可拖选。", "Toca una instrucción o un número de vuelta. Arrastra para seleccionar varias líneas."],
+  '순서대로 연결': ["Link in order", "順番に指定", "依次关联", "Vincular en orden"],
+  '연결 해제 {0}개': ["Unlink · {0}", "解除 · {0}段", "解除关联 · {0} 行", "Desvincular · {0}"],
+  '설명 변경 {0}개': ["Relink · {0}", "変更 · {0}段", "更改关联 · {0} 行", "Cambiar · {0}"],
+  '도안에서 설명을 누르고 1단과 5단처럼 같은 설명을 쓸 단을 골라 적용하세요. 단 번호부터 고른 뒤 설명을 눌러도 돼요. 여러 줄은 드래그하세요. 모든 단을 연결하면 선택 적용을 누르세요.': ["Tap an instruction, select the rows that use it (such as 1 and 5) and apply. You can also select rows first, then tap the instruction. Drag across multiple lines. Apply the selection once every row is linked.", "説明をタップし、1段目と5段目など同じ説明を使う段を選んで適用します。段番号を先に選んでから説明をタップすることもできます。複数行はドラッグし、全段をつないだら選択を適用します。", "点按说明，选择共用该说明的行号（如第1和第5行）并应用。也可先选行号再点说明。多行可拖选。全部关联后应用选择。", "Toca la instrucción, elige las vueltas que la usan (por ejemplo, 1 y 5) y aplica. También puedes empezar por las vueltas. Arrastra para marcar varias líneas. Aplica la selección al vincular todas las vueltas."],
   '한 번에 뜰 단수': ['Rows per repeat', '1回分の段数', '每组行数', 'Vueltas por repetición'],
-  '원문을 지정할 단': ['Select rows', '指定する段', '选择编织行', 'Elegir vueltas'],
   '홀수 단': ['Odd rows', '奇数段', '奇数行', 'Impares'],
   '짝수 단': ['Even rows', '偶数段', '偶数行', 'Pares'],
   '모든 단': ['All rows', 'すべての段', '所有行', 'Todas'],
-  '같은 지시를 쓰는 단 번호를 모두 누른 뒤 원문을 누르세요.': [
-    'Select all rows that share an instruction, then tap the text.',
-    '同じ説明を使う段をすべて選び、原文をタップしてください。',
-    '选中共用同一说明的所有行号，再点原文。',
-    'Selecciona las vueltas con la misma instrucción y toca el texto.',
-  ],
-  '{0} · 원문을 누르거나 여러 줄을 드래그하세요.': [
-    '{0} · Tap one line or drag across several.',
-    '{0} · 1行はタップ、複数行はドラッグします。',
-    '{0} · 轻点一行或拖选多行。',
-    '{0} · Toca una línea o arrastra sobre varias.',
-  ],
   '선택한 단 {0}개': ['{0} rows selected', '{0}段を選択中', '已选 {0} 行', '{0} vueltas seleccionadas'],
   '단 번호를 확인하세요.': [
     'Check the row numbers.',
@@ -1932,26 +1947,20 @@ export const messages: Record<string, readonly [string, string, string, string]>
     '请检查行号。',
     'Revisa los números de vuelta.',
   ],
-  '모든 단을 지정했어요. 수정할 단을 누르거나 선택을 적용하세요.': [
-    'All rows assigned. Select a row to edit or apply the selection.',
-    '全段を指定しました。変更する段を押すか、選択を適用してください。',
-    '所有行已指定。可选择要修改的行或应用选择。',
-    'Todas las vueltas están asignadas. Elige una para modificarla o aplica la selección.',
-  ],
   '다른 무늬도 함께 보려면 먼저 작업 관리에서 참고 고정을 해 주세요.': [
     'To follow a second motif, first pin a reference in Project tools.',
     '別の模様も一緒に見るには、まず作業管理で参照範囲を固定してください。',
     '要同时查看另一组花样，请先在项目管理中固定参考区域。',
     'Para seguir otro motivo, primero fija una referencia en las herramientas del proyecto.',
   ],
-  '참고 창에도 단별 원문 지정': [
+  '참고 창의 설명도 연결하기': [
     'Assign rows in the reference too',
     '参照画面でも段ごとに指定',
     '同时指定参考区域的原文',
     'Asignar también en la referencia',
   ],
   '남은 단 {0}개': ['{0} left to link', '残り{0}段', '还剩 {0} 行', 'Faltan {0}'],
-  '원문 지정 {0}단': [
+  '{0}단 연결 완료': [
     'Rows assigned · {0}',
     '設定済み · {0}段',
     '已指定 {0} 行',
@@ -1959,7 +1968,6 @@ export const messages: Record<string, readonly [string, string, string, string]>
   ],
   이전: ['Previous', '前へ', '上一步', 'Anterior'],
   '선택 적용': ['Apply selection', '選択を適用', '应用选择', 'Aplicar selección'],
-  '지정 되돌리기': ['Undo assignment', '指定を元に戻す', '撤销指定', 'Deshacer selección'],
   '마지막 반복은 몇 단까지?': [
     'Stop final repeat at row',
     '最後の繰り返しは何段目まで？',
@@ -1972,7 +1980,7 @@ export const messages: Record<string, readonly [string, string, string, string]>
     '最后一组行数',
     'Vueltas en la última repetición',
   ],
-  '단별 원문과 마지막 반복 단수를 확인하세요.': [
+  '연결된 설명과 마지막 반복 단수를 확인하세요.': [
     'Check the text areas and the final repeat length.',
     '各段の範囲と最後の繰り返し段数を確認してください。',
     '请检查每行原文范围和最后一组的行数。',
@@ -3380,19 +3388,27 @@ export const messages: Record<string, readonly [string, string, string, string]>
   단수: ['Rows', '段数', '行数', 'Vueltas'],
   '줄 수': ['Lines', '行数', '行数', 'Líneas'],
   '반복할 줄 수': ['Lines to repeat', '繰り返す行数', '重复行数', 'Líneas a repetir'],
-  '두 줄을 번갈아 뜨면 2로 설정하세요.': [
-    'Set to 2 to alternate two lines.',
-    '2行を交互に編むなら2に設定します。',
-    '两行交替编织时设为 2。',
-    'Elige 2 para alternar dos líneas.',
+  '반복할 단수': ['Rows to repeat', '繰り返す段数', '重复排数', 'Vueltas a repetir'],
+  '{0} / {1}단': ['Row {0} / {1}', '{0} / {1}段', '第 {0} / {1} 排', 'Vuelta {0} / {1}'],
+  '같은 영역을 계속 표시해요.': [
+    'The same area stays highlighted.',
+    '同じ範囲を表示し続けます。',
+    '始终显示同一区域。',
+    'Se mantiene resaltada la misma zona.',
+  ],
+  '길이 도달에서는 마지막 회를 알 수 없어요. 코 증감을 매회 또는 첫 회만으로 바꿔 주세요.': [
+    'The last repeat is unknown for a length goal. Set stitch changes to every repeat or the first only.',
+    '長さ指定では最後の繰り返しが決まりません。増減目は毎回または初回のみに変更してください。',
+    '按长度编织时无法预知最后一次重复。请将加减针改为每次或仅第一次。',
+    'Con una meta de longitud no se sabe cuál será la última repetición. Aplica los cambios de puntos en cada repetición o solo en la primera.',
   ],
   '{0} / {1}줄': ['Line {0} / {1}', '{0} / {1}行', '第 {0} / {1} 行', 'Línea {0} / {1}'],
-  '고무단 두 줄을 번갈아 뜨려면 두 줄을 함께 선택하고 반복할 줄 수를 2로 설정하세요. 단 완료를 누를 때마다 1 → 2 → 1 순서로 표시돼요. 목표 길이를 직접 잰 뒤 구간 종료를 누르세요.':
+  '서술형 도안에서 반복할 줄을 함께 선택하세요. 한 단이 여러 줄에 걸치면 줄 사이의 합치기를 누르세요. 마지막 단을 마치면 첫 단으로 돌아가요. 목표 길이를 직접 잰 뒤 구간 종료를 누르세요.':
     [
-      'For two-row ribbing, select both lines and set Lines to repeat to 2. Completing a row moves the guide from 1 to 2 and back. Measure your work and end the section at the target length.',
-      'ゴム編みの2行を一緒に選び、繰り返す行数を2にします。1段終えるたびに1 → 2 → 1と移動します。実際に長さを測り、目標に達したら区間を終了してください。',
-      '若罗纹要交替织两行，请同时选中两行并将重复行数设为 2。每完成一排，标记就按 1 → 2 → 1 的顺序移动。请实际测量长度，达到目标后结束区段。',
-      'Para un elástico de dos vueltas, selecciona ambas líneas y pon 2 en Líneas a repetir. Al completar cada vuelta, la guía alterna entre 1 y 2. Mide el tejido y termina la sección al alcanzar la longitud deseada.',
+      'Select the written lines to repeat together. If one row spans several lines, tap Merge between them. After the last row, the guide returns to the first. Measure your work and end the section at the target length.',
+      '文章の編み方で繰り返す行をまとめて選びます。1段が複数行にわたる場合は行の間で結合します。最後の段を終えると最初の段に戻ります。長さを測り、目標に達したら区間を終了してください。',
+      '一起选中要重复的文字说明。若一排占多行，请点击行间的合并。织完最后一排后会回到第一排。请测量长度，达到目标后结束区段。',
+      'Selecciona juntas las líneas que vas a repetir. Si una vuelta ocupa varias líneas, únelas pulsando entre ellas. Al terminar la última vuelta, la guía vuelve a la primera. Mide el tejido y termina la sección al alcanzar la longitud deseada.',
     ],
   '한 줄씩 ↓': ['Line by line ↓', '1行ずつ ↓', '逐行 ↓', 'Línea a línea ↓'],
   '위에서 아래로': ['Top to bottom', '上から下へ', '从上往下', 'De arriba abajo'],

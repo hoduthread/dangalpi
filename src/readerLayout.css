@@ -929,3 +929,10 @@
   left: calc(100% + 7px);
   right: auto;
 }
+
+/* Leave the pattern title readable beside the selected size on small phones. */
+@container identity (max-width: 275px) {
+  html .app > .readerHeader .headerIdentity:has(.sizeBadge) .openHelp :is(.searchLong, .searchShort) {
+    display: none;
+  }
+}

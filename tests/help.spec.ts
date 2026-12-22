@@ -17,7 +17,7 @@ test('help searches synonyms across topics and preserves reading progress', asyn
   await search.fill('초록 줄')
   await expect(dialog.locator('h4')).toHaveText(['책갈피', '지우개'])
   await search.fill('단연결')
-  await expect(dialog.locator('h4')).toHaveText(['단별 원문 지정'])
+  await expect(dialog.locator('h4')).toHaveText(['단마다 볼 설명'])
   await search.fill('없는검색어')
   await expect(dialog).toContainText('검색 결과가 없어요.')
   await search.press('Escape')

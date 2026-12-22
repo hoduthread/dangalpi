@@ -26,7 +26,7 @@ export function validLinks(r: Region) {
   const links = r.links
   if (links === undefined) return true
   const valid = (rows: Box[]) => Array.isArray(rows) && rows.length === r.rows && rows.every(validBox)
-  if (!links || ![0, 2].includes(r.mode) || !valid(links.rows)) return false
+  if (!links || ![0, 2, 3].includes(r.mode) || !valid(links.rows)) return false
   const { partner, last } = links
   if (last !== undefined && (!Number.isInteger(last) || last < 1 || last > r.rows || r.times < 2))
     return false

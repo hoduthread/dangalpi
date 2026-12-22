@@ -6,7 +6,7 @@ import { parseRows, type Links } from './links'
 import { useCanvas, detect } from './render'
 import { Icon, Stepper } from './ui'
 import { RepeatPicker, RepeatToggle } from './RepeatControls'
-import { partialRanges, repeatPlan, validRepeat, type RepeatBlock } from './repeats'
+import { outerTimes, partialRanges, repeatPlan, validRepeat, type RepeatBlock } from './repeats'
 import './links.css'
 
 type Draft = (Box | undefined)[]
@@ -22,7 +22,7 @@ function linkedGroups(areas: Draft, size: number) {
   areas.slice(0, size).forEach((box, i) => {
     if (!box) return
     const key = box.join(',')
-    const group = groups.get(key) ?? { box, tone: groups.size % 6, rows: [] as number[] }
+    const group = groups.get(key) ?? { box, tone: groups.size % 8, rows: [] as number[] }
     group.rows.push(i + 1)
     groups.set(key, group)
   })
@@ -43,6 +43,8 @@ function PassageView({
   areas,
   groups,
   selected,
+  instruction,
+  locked,
   hint,
   assign,
 }: {
@@ -51,6 +53,8 @@ function PassageView({
   areas: Draft
   groups: Map<string, Group>
   selected: number[]
+  instruction?: Box
+  locked: boolean
   hint: string
   assign: (rect: Box) => void
 }) {
@@ -114,12 +118,19 @@ function PassageView({
     start.current = null
     draw(undefined)
     if (tap && host.current) {
+      // Prefer the original rectangle, even when it spans wrapped lines or one column.
+      const hit = [...groups.values()]
+        .filter(({ box: [x, y, w, h] }) => mx >= x && mx <= x + w && my >= y && my <= y + h)
+        .sort((a, b) => a.box[2] * a.box[3] - b.box[2] * b.box[3])[0]
+      if (hit) return assign(hit.box)
       const pair = detect(host.current, [0, 0, 1, 1]).find(([a, b]) => a <= my && b >= my)
       if (pair) assign([0, pair[0], 1, pair[1] - pair[0]])
       else setMissed(true)
     } else if (area[3] * e.currentTarget.clientHeight >= 3) assign(area)
   }
-  const chosen = new Set(selected.map((n) => areas[n - 1]?.join(',')))
+  const chosen = new Set(
+    instruction ? [instruction.join(',')] : selected.map((n) => areas[n - 1]?.join(',')),
+  )
   return (
     <section className="workspace linkCanvas">
       <div className="readerBar spread">
@@ -149,10 +160,10 @@ function PassageView({
       >
         {canvas ? (
           <div
-            className={'linkPaper' + (pan ? ' pan' : '')}
+            className={'linkPaper' + (pan || locked ? ' pan' : '')}
             style={{ width: zoom * 100 + '%' }}
             onPointerDown={(e) => {
-              if (pan || !selected.length || e.button !== 0) return
+              if (pan || locked || e.button !== 0) return
               if (!e.isPrimary) {
                 start.current = null
                 draw(undefined)
@@ -196,6 +207,9 @@ function PassageView({
                 style={style(group.box)}
               />
             ))}
+            {instruction && !groups.has(instruction.join(',')) && (
+              <i className="chosen" style={style(instruction)} />
+            )}
             {selection && <i className="chosen" style={style(selection)} />}
           </div>
         ) : (
@@ -205,7 +219,7 @@ function PassageView({
       <small aria-live="polite">
         {pan
           ? tr('이동')
-          : missed && selected.length
+          : missed && !locked
             ? tr('줄을 찾지 못했어요. 지시문 위를 드래그해 주세요.')
             : hint}
       </small>
@@ -225,7 +239,7 @@ export function RowLinks({
   apply: (links: Links, times: number, ranges?: RepeatBlock[]) => void
 }) {
   const [count, setCount] = useState(r.rows)
-  const [times, setTimes] = useState(r.times)
+  const [times, setTimes] = useState(outerTimes(r))
   const [ranges, setRanges] = useState(() => partialRanges(r))
   const [expanded, expand] = useState(false)
   const [pendingRepeat, setPendingRepeat] = useState(false)
@@ -234,10 +248,12 @@ export function RowLinks({
   const [secondary, setSecondary] = useState<Draft>(r.links?.partner?.rows ?? [])
   const [paired, pair] = useState(!!r.links?.partner)
   const [second, showSecond] = useState(false)
-  // Undefined offers the next unlinked row for a direct tap on the PDF.
-  // It never becomes part of a group unless the knitter selects it.
+  // A PDF-first selection stays local until the row set is confirmed.
+  const [instruction, setInstruction] = useState<{ box: Box; page: number }>()
+  const [sequential, setSequential] = useState(false)
+  const fields = useRef<HTMLDivElement>(null)
   const [target, setTarget] = useState<string>()
-  const [undo, remember] = useState<{ areas: Draft; target?: string; page: number }>()
+  const [undo, remember] = useState<{ areas: Draft; target?: string; page: number; sequential: boolean }>()
   const partner = r.links?.partner ?? book.reference
   const source = second && partner ? partner : r
   const size = Number.isInteger(count) && count > 0 && count <= 99999 ? count : 0
@@ -245,27 +261,37 @@ export function RowLinks({
   const update = second ? setSecondary : setPrimary
   const groups = linkedGroups(areas, size)
   const last =
-    !partial && !r.repeatRange && times > 1 && r.links?.last && r.links.last < size
-      ? r.links.last
-      : undefined
+    !r.repeatRange && times > 1 && r.links?.last && r.links.last < size ? r.links.last : undefined
   const spec = {
     rows: size,
-    times: partial ? 1 : times,
+    times,
+    mode: r.mode,
     repeatRanges: partial ? ranges : undefined,
     links: { last },
   }
   const { total } = repeatPlan(spec)
   const valid = validRepeat(spec)
   const nextRow = nextUnlinked(areas, size)
-  const input = target ?? String(nextRow ?? '')
+  const input = target ?? (sequential && nextRow ? String(nextRow) : '')
   const selected = parseRows(input, size)
   const invalid = !!input.trim() && !selected.length
-  const chosen = new Set(target === undefined ? [] : selected)
+  const chosen = new Set(selected)
+  const instructionKey = instruction?.box.join(',')
+  const original = instructionKey ? (groups.get(instructionKey)?.rows ?? []) : []
+  const removed = original.filter((n) => !chosen.has(n))
+  const reassigned = instructionKey
+    ? selected.filter((n) => areas[n - 1] && areas[n - 1]?.join(',') !== instructionKey)
+    : []
+  const changed = removed.length > 0 || original.length !== selected.length
   const linked = (list: Draft) => list.slice(0, size).filter(Boolean).length
   const complete = size > 0 && linked(primary) === size && (!paired || linked(secondary) === size)
   const [offset, setOffset] = useState(0)
   const page = Math.min(offset, Math.max(0, Math.ceil(size / 48) - 1))
+  useLayoutEffect(() => {
+    if (instruction) fields.current?.scrollTo(0, 0)
+  }, [instruction])
   function toggle(n: number) {
+    if (sequential && target === undefined && !chosen.has(n)) chosen.clear()
     if (chosen.has(n)) chosen.delete(n)
     else chosen.add(n)
     setTarget([...chosen].sort((a, b) => a - b).join(', '))
@@ -276,15 +302,32 @@ export function RowLinks({
     setTarget(undefined)
     setOffset(0)
   }
+  function closeInstruction() {
+    setTarget(undefined)
+    setInstruction(undefined)
+    if (instruction) setOffset(instruction.page)
+  }
   function assign(rect: Box) {
-    if (!selected.length) return
+    if (!selected.length || instruction) {
+      const rows = groups.get(rect.join(','))?.rows ?? []
+      setInstruction({ box: rect, page: instruction?.page ?? page })
+      setTarget(rows.join(', '))
+      if (rows.length) setOffset(Math.floor((rows[0] - 1) / 48))
+      return
+    }
+    connect(rect)
+  }
+  function connect(rect: Box) {
     const next = areas.slice()
+    for (const n of removed) next[n - 1] = undefined
     for (const n of selected) next[n - 1] = rect
-    remember({ areas, target, page })
+    remember({ areas, target: instruction ? undefined : target, page, sequential })
     update(next)
+    setInstruction(undefined)
     setTarget(undefined)
     const nextNumber = nextUnlinked(next, size)
     if (nextNumber) setOffset(Math.floor((nextNumber - 1) / 48))
+    else setSequential(false)
   }
   function parity(odd: boolean) {
     setTarget(
@@ -294,17 +337,20 @@ export function RowLinks({
     )
   }
   const missing = size - linked(areas)
-  const hint = !valid
-    ? tr('단수 확인')
-    : invalid
-      ? tr('단 번호를 확인하세요.')
-      : chosen.size
-        ? tr('{0} · 원문을 누르거나 여러 줄을 드래그하세요.', groupName(selected))
-        : paired && !missing && !complete
-          ? tr('다른 창에서도 남은 단의 원문을 지정하세요.')
-          : complete && target === undefined
-            ? tr('모든 단을 지정했어요. 수정할 단을 누르거나 선택을 적용하세요.')
-            : tr('같은 지시를 쓰는 단 번호를 모두 누른 뒤 원문을 누르세요.')
+  function hint() {
+    if (!size) return tr('단수 확인')
+    if (expanded) return tr('반복할 첫 단과 끝 단을 단 번호로 선택하세요.')
+    if (invalid) return tr('단 번호를 확인하세요.')
+    if (instruction)
+      return chosen.size
+        ? tr('선택한 설명 · {0}', groupName(selected))
+        : tr('이 설명을 볼 단 번호를 선택하세요.')
+    if (chosen.size) return tr('{0}에서 볼 설명을 누르세요. 여러 줄은 드래그하세요.', groupName(selected))
+    if (paired && !missing && !complete) return tr('다른 창에서도 남은 단에 설명을 연결하세요.')
+    return complete
+      ? tr('연결을 바꾸려면 설명이나 단 번호를 누르세요.')
+      : tr('도안의 설명이나 단 번호를 먼저 누르세요. 여러 줄은 드래그하세요.')
+  }
   return (
     <>
       <PassageView
@@ -313,196 +359,258 @@ export function RowLinks({
         source={source}
         areas={areas}
         groups={groups}
-        hint={hint}
-        selected={selected}
+        hint={hint()}
+        selected={instruction || expanded ? [] : selected}
+        instruction={instruction?.box}
+        locked={expanded || !size || invalid || (!!instruction && changed)}
         assign={assign}
       />
-      <aside className="regionEditor modal linkEditor" aria-label={tr('단별 원문 지정')}>
+      <aside className="regionEditor modal linkEditor" aria-label={tr('단마다 볼 설명')}>
         <div className="editorHeading">
-          <h2>{tr('단별 원문 지정')}</h2>
-          <b className="linkTotal" aria-live="polite">
-            {valid ? tr('총') + ' ' + total + tr('단') : tr('단수 확인')}
-          </b>
-          <div className="grow" />
-          <Icon
-            label={tr('지정 되돌리기')}
-            icon={Undo2}
-            disabled={!undo}
-            onClick={() => {
-              if (undo) {
-                update(undo.areas)
-                setTarget(undo.target)
-                setOffset(undo.page)
-                remember(undefined)
-              }
-            }}
-          />
-          <Icon label={tr('취소')} icon={X} onClick={cancel} />
-        </div>
-        <div className="editorFields">
-          {paired && (
-            <div className="manageNav">
-              <button aria-pressed={!second} onClick={() => switchSide(false)}>
-                A · {tr('{0}쪽', r.page + 1)} ({linked(primary)}/{size})
-              </button>
-              <button aria-pressed={second} onClick={() => switchSide(true)}>
-                B · {tr('{0}쪽', partner!.page + 1)} ({linked(secondary)}/{size})
-              </button>
-            </div>
-          )}
-          <div className="linkCounts">
-            <div>
-              <span>{tr('한 번에 뜰 단수')}</span>
-              <Stepper
-                label={tr('한 번에 뜰 단수')}
-                value={count}
-                change={(n) => {
-                  setCount(n)
-                  setTarget(undefined)
-                  setOffset(0)
-                  remember(undefined)
+          <h2>{instruction ? tr('이 설명은 몇 단에서 사용하나요?') : tr('단마다 볼 설명')}</h2>
+          {!instruction && (
+            <>
+              <b className="linkTotal" aria-live="polite">
+                {valid
+                  ? r.mode === 3
+                    ? tr('한 바퀴 {0}단', total)
+                    : tr('총') + ' ' + total + tr('단')
+                  : tr('단수 확인')}
+              </b>
+              <div className="grow" />
+              <Icon
+                label={tr('연결 되돌리기')}
+                icon={Undo2}
+                disabled={!undo}
+                onClick={() => {
+                  if (undo) {
+                    update(undo.areas)
+                    setTarget(undo.target)
+                    setSequential(undo.sequential)
+                    setOffset(undo.page)
+                    remember(undefined)
+                  }
                 }}
               />
-            </div>
-            <span aria-hidden="true">{partial ? '' : '×'}</span>
-            {!partial && (
-              <div>
-                <span>{tr('반복 횟수')}</span>
-                <Stepper label={tr('반복 횟수')} value={times} change={setTimes} />
+            </>
+          )}
+          <Icon label={tr('취소')} icon={X} onClick={instruction ? closeInstruction : cancel} />
+        </div>
+        <div className="editorFields" ref={fields}>
+          {!instruction && (
+            <>
+              {paired && (
+                <div className="manageNav">
+                  <button aria-pressed={!second} onClick={() => switchSide(false)}>
+                    A · {tr('{0}쪽', r.page + 1)} ({linked(primary)}/{size})
+                  </button>
+                  <button aria-pressed={second} onClick={() => switchSide(true)}>
+                    B · {tr('{0}쪽', partner!.page + 1)} ({linked(secondary)}/{size})
+                  </button>
+                </div>
+              )}
+              <div className="linkCounts">
+                <div>
+                  <span>{tr('한 번에 뜰 단수')}</span>
+                  <Stepper
+                    label={tr('한 번에 뜰 단수')}
+                    value={count}
+                    change={(n) => {
+                      setCount(n)
+                      if (n < 2 && !partial) expand(false)
+                      setTarget(undefined)
+                      setOffset(0)
+                      remember(undefined)
+                    }}
+                  />
+                </div>
+                <span aria-hidden="true">{r.mode === 3 ? '' : '×'}</span>
+                {r.mode !== 3 && (
+                  <div>
+                    <span>{tr(partial ? '전체 반복' : '반복 횟수')}</span>
+                    <Stepper label={tr('반복 횟수')} value={times} change={setTimes} />
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-          {(size > 1 || partial) && (
-            <div className="linkRepeats">
-              <RepeatToggle open={expanded} count={ranges.length} toggle={() => expand(!expanded)} />
-              {expanded && (
-                <RepeatPicker
-                  key={size}
-                  spec={spec}
-                  pending={setPendingRepeat}
-                  linked
-                  change={(blocks) => {
-                    setRanges(blocks)
-                    setTimes(1)
+              {(size > 1 || partial) && (
+                <div className="linkRepeats">
+                  <RepeatToggle open={expanded} count={ranges.length} toggle={() => expand(!expanded)} />
+                  {expanded && (
+                    <RepeatPicker
+                      key={size}
+                      spec={spec}
+                      pending={setPendingRepeat}
+                      linked
+                      nested
+                      change={(blocks) => {
+                        setRanges(blocks)
+                      }}
+                    />
+                  )}
+                </div>
+              )}
+              {!valid && partial && (
+                <small className="danger">{tr('반복할 단의 범위를 확인하세요.')}</small>
+              )}
+            </>
+          )}
+          {!expanded && (
+            <>
+              <div className="spread linkStatus">
+                {instruction ? (
+                  <b>{tr('선택한 단 {0}개', selected.length)}</b>
+                ) : nextRow ? (
+                  <button
+                    className="link"
+                    onClick={() => {
+                      setTarget(String(nextRow))
+                      setOffset(Math.floor((nextRow - 1) / 48))
+                    }}
+                  >
+                    {tr('남은 단 {0}개', missing)} →
+                  </button>
+                ) : (
+                  <b aria-live="polite">{tr('{0}단 연결 완료', size)}</b>
+                )}
+                {!invalid && !!selected.length && (removed.length > 0 || reassigned.length > 0) && (
+                  <small className="linkChange" role="status">
+                    {!!removed.length && tr('연결 해제 {0}개', removed.length)}
+                    {!!removed.length && !!reassigned.length && ' · '}
+                    {!!reassigned.length && tr('설명 변경 {0}개', reassigned.length)}
+                  </small>
+                )}
+                {!instruction && nextRow && (
+                  <button
+                    type="button"
+                    className="sequentialLink"
+                    aria-pressed={sequential}
+                    onClick={() => {
+                      setSequential(!sequential)
+                      setTarget(undefined)
+                      setOffset(Math.floor((nextRow - 1) / 48))
+                    }}
+                  >
+                    {sequential && <Check size={14} />}
+                    {tr('순서대로 연결')}
+                  </button>
+                )}
+                {size > 48 && (
+                  <div className="row">
+                    <button disabled={!page} onClick={() => setOffset(page - 1)}>
+                      ‹ {tr('이전')}
+                    </button>
+                    <button disabled={(page + 1) * 48 >= size} onClick={() => setOffset(page + 1)}>
+                      {tr('다음')} ›
+                    </button>
+                  </div>
+                )}
+              </div>
+              <div className="linkRows" role="group" aria-label={tr('단마다 볼 설명')}>
+                {Array.from({ length: Math.min(48, size - page * 48) }, (_, i) => {
+                  const n = page * 48 + i + 1
+                  const key = areas[n - 1]?.join(',')
+                  const group = key ? groups.get(key) : undefined
+                  return (
+                    <button
+                      key={n}
+                      className={group ? 'mapped' : ''}
+                      data-tone={group?.tone}
+                      data-large={n >= 1000 ? '' : undefined}
+                      aria-description={group ? groupName(group.rows) : undefined}
+                      aria-pressed={chosen.has(n)}
+                      aria-label={tr('{0}단', n)}
+                      onClick={() => toggle(n)}
+                    >
+                      {n}
+                      {chosen.has(n) && <Check aria-hidden="true" />}
+                    </button>
+                  )
+                })}
+              </div>
+              <div className="linkActions">
+                <button className="soft" disabled={!size} onClick={() => parity(true)}>
+                  {tr('홀수 단')}
+                </button>
+                <button className="soft" disabled={size < 2} onClick={() => parity(false)}>
+                  {tr('짝수 단')}
+                </button>
+                <button className="soft" disabled={!size} onClick={() => setTarget('1-' + size)}>
+                  {tr('모든 단')}
+                </button>
+                <button className="soft" disabled={!input} onClick={() => setTarget('')}>
+                  {tr('선택 해제')}
+                </button>
+              </div>
+              <label className="linkInput">
+                {tr('연결할 단')}
+                <input
+                  value={input}
+                  placeholder={complete ? tr('선택 사항') : '1, 5 / 2-4'}
+                  aria-invalid={invalid}
+                  onFocus={(e) => e.target.select()}
+                  onChange={(e) => setTarget(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') e.currentTarget.blur()
                   }}
                 />
+              </label>
+              {!instruction && partner && (
+                <label className="linkPartner">
+                  <input
+                    type="checkbox"
+                    checked={paired}
+                    onChange={(e) => {
+                      pair(e.target.checked)
+                      switchSide(e.target.checked)
+                    }}
+                  />
+                  {tr('참고 창의 설명도 연결하기')}
+                </label>
               )}
-            </div>
-          )}
-          {!valid && partial && <small className="danger">{tr('반복할 단의 범위를 확인하세요.')}</small>}
-          <div className="spread linkStatus">
-            {nextRow ? (
-              <button
-                className="link"
-                onClick={() => {
-                  setTarget(String(nextRow))
-                  setOffset(Math.floor((nextRow - 1) / 48))
-                }}
-              >
-                {tr('남은 단 {0}개', missing)} →
-              </button>
-            ) : (
-              <b aria-live="polite">{tr('원문 지정 {0}단', size)}</b>
-            )}
-            {size > 48 && (
-              <div className="row">
-                <button disabled={!page} onClick={() => setOffset(page - 1)}>
-                  ‹ {tr('이전')}
-                </button>
-                <button disabled={(page + 1) * 48 >= size} onClick={() => setOffset(page + 1)}>
-                  {tr('다음')} ›
-                </button>
-              </div>
-            )}
-          </div>
-          <div className="linkRows" role="group" aria-label={tr('단별 원문 지정')}>
-            {Array.from({ length: Math.min(48, size - page * 48) }, (_, i) => {
-              const n = page * 48 + i + 1
-              const key = areas[n - 1]?.join(',')
-              const group = key ? groups.get(key) : undefined
-              return (
-                <button
-                  key={n}
-                  className={group ? 'mapped' : target === undefined && nextRow === n ? 'suggestedRow' : ''}
-                  data-tone={group?.tone}
-                  data-large={n >= 1000 ? '' : undefined}
-                  aria-description={group ? groupName(group.rows) : undefined}
-                  aria-pressed={chosen.has(n)}
-                  aria-label={tr('{0}단', n)}
-                  onClick={() => toggle(n)}
-                >
-                  {n}
-                  {chosen.has(n) && <Check aria-hidden="true" />}
-                </button>
-              )
-            })}
-          </div>
-          <div className="linkActions">
-            <button className="soft" disabled={!size} onClick={() => parity(true)}>
-              {tr('홀수 단')}
-            </button>
-            <button className="soft" disabled={size < 2} onClick={() => parity(false)}>
-              {tr('짝수 단')}
-            </button>
-            <button className="soft" disabled={!size} onClick={() => setTarget('1-' + size)}>
-              {tr('모든 단')}
-            </button>
-            <button className="soft" disabled={!input} onClick={() => setTarget('')}>
-              {tr('선택 해제')}
-            </button>
-          </div>
-          <label className="linkInput">
-            {tr('원문을 지정할 단')}
-            <input
-              value={input}
-              placeholder={complete ? tr('선택 사항') : '1, 5 / 2-4'}
-              aria-invalid={invalid}
-              onFocus={(e) => e.target.select()}
-              onChange={(e) => setTarget(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') e.currentTarget.blur()
-              }}
-            />
-          </label>
-          {partner && (
-            <label className="linkPartner">
-              <input
-                type="checkbox"
-                checked={paired}
-                onChange={(e) => {
-                  pair(e.target.checked)
-                  switchSide(e.target.checked)
-                }}
-              />
-              {tr('참고 창에도 단별 원문 지정')}
-            </label>
-          )}
-          {!partner && (
-            <small>{tr('다른 무늬도 함께 보려면 먼저 작업 관리에서 참고 고정을 해 주세요.')}</small>
+            </>
           )}
         </div>
         <footer className="regionFooter">
-          <button onClick={cancel}>{tr('취소')}</button>
-          <button
-            className="primary"
-            disabled={!valid || !complete || invalid || pendingRepeat}
-            onClick={() =>
-              apply(
-                {
-                  rows: primary.slice(0, size) as Box[],
-                  last,
-                  partner:
-                    paired && partner
-                      ? { page: partner.page, rect: partner.rect, rows: secondary.slice(0, size) as Box[] }
-                      : undefined,
-                },
-                spec.times,
-                spec.repeatRanges,
-              )
-            }
-          >
-            {tr('선택 적용')}
-          </button>
+          {instruction ? (
+            <>
+              <button onClick={closeInstruction}>{tr('선택 취소')}</button>
+              <button
+                className="primary"
+                disabled={invalid || !selected.length}
+                onClick={() => (changed ? connect(instruction.box) : closeInstruction())}
+              >
+                {original.length && !changed ? tr('확인') : tr('적용')}
+              </button>
+            </>
+          ) : (
+            <>
+              <button onClick={cancel}>{tr('취소')}</button>
+              <button
+                className="primary"
+                disabled={!valid || !complete || invalid || pendingRepeat}
+                onClick={() =>
+                  apply(
+                    {
+                      rows: primary.slice(0, size) as Box[],
+                      last,
+                      partner:
+                        paired && partner
+                          ? {
+                              page: partner.page,
+                              rect: partner.rect,
+                              rows: secondary.slice(0, size) as Box[],
+                            }
+                          : undefined,
+                    },
+                    spec.times,
+                    spec.repeatRanges,
+                  )
+                }
+              >
+                {tr('선택 적용')}
+              </button>
+            </>
+          )}
         </footer>
       </aside>
     </>
