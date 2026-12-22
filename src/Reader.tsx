@@ -1,6 +1,7 @@
 import { flushSync } from 'react-dom'
 import { usePdfLayout, useReaderPages } from './PdfLayout'
 import { PdfSide } from './PdfSide'
+import { Toolbox } from './Toolbox'
 import { CreatePortal, PortalList, PortalPins, opposite, pointBox, type Destination } from './Portals'
 import { AcrossBand } from './ChartTools'
 import { SelectionLens } from './ChartInspection'
@@ -59,6 +60,7 @@ import {
 } from 'lucide-react'
 import {
   useCallback,
+  useImperativeHandle,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -114,6 +116,8 @@ type ToolbarTool = keyof typeof tools
 export type Tool = ToolbarTool | 'select' | 'reference' | 'portal'
 type Action = Tool | 'column'
 type Props = Base & {
+  highlighted?: () => void
+  readerPicker?: RefObject<((target: 'split' | 'pages') => void) | null>
   screen?: ReaderScreen
   symbols?: boolean
   toggleSymbols?: () => void
@@ -424,6 +428,10 @@ export function Reader(props: Props) {
   const pages = useReaderPages(b, layout, scroll)
   const { canvas, error, sideSheet } = pages
   const [browsing, setBrowsing] = useState(false)
+  useImperativeHandle(props.readerPicker, () => (target: 'split' | 'pages') => {
+    if (target === 'split') layout.chooseSide()
+    else setBrowsing(true)
+  })
   const [portalDialog, showPortal] = useState<'list' | PortalEnd>()
   const portalTap = useRef<Point | undefined>(undefined)
   const [arrival, arrive] = useState<Destination>()
@@ -1315,7 +1323,10 @@ export function Reader(props: Props) {
     } else if (['check', 'pen', 'eraser', 'highlight'].includes(d.action)) {
       if (d.items !== inks) {
         commit(d.items)
-        if (d.action === 'highlight' && b.kind !== 'demo') countFeature('highlight')
+        if (d.action === 'highlight' && b.kind !== 'demo') {
+          props.highlighted?.()
+          countFeature('highlight')
+        }
       }
     } else if (d.action === 'sticky' && tap && stickyMode) {
       if (b.hideStickies) return
@@ -1955,7 +1966,7 @@ export function Reader(props: Props) {
           />
         )}
         {!editing && (!full || showTools) && (
-          <div className="toolbox" inert={!!props.practiceStep && props.practiceStep !== 4}>
+          <Toolbox inert={!!props.practiceStep && props.practiceStep !== 4}>
             {(Object.keys(tools) as ToolbarTool[]).flatMap((t) => [
               <Icon
                 key={t}
@@ -2022,7 +2033,7 @@ export function Reader(props: Props) {
                 />
               </>
             )}
-          </div>
+          </Toolbox>
         )}
         {drawing && (
           <div className="palette row">

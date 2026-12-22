@@ -576,6 +576,13 @@ export const topics: HelpTopic[] = [
     examples: ['단 완료', '단별 작업', '카운터'],
     entries: [
       {
+        name: '최근 단 기록',
+        path: ['작업 패널'],
+        icon: Check,
+        details: ['마지막으로 단을 완료한 시각과 간격을 확인하고, 한 단을 더 눌렀다면 되돌릴 수 있어요.'],
+        aliases: '잘못 눌렀어 중복 두 번 몇 분 전 되돌림 실수 단수 확인',
+      },
+      {
         name: '단 완료',
         path: ['작업 패널'],
         icon: Check,

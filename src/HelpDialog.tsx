@@ -3,7 +3,11 @@ import { ArrowLeft, ChevronRight, CirclePlay, Search, X } from 'lucide-react'
 import { guidePath, tr } from './i18n'
 import { Modal } from './ui'
 import { topics, type HelpTopic } from './helpTopics'
+import { goals, findGoal, shortcut, unavailable, lessonFor, type Feature, type Lesson } from './features'
+import type { Book } from './model'
+import { FeaturePractice, lessonTitles } from './FeaturePractice'
 import './help.css'
+import './features.css'
 
 const normalize = (s: string) =>
   s
@@ -11,9 +15,37 @@ const normalize = (s: string) =>
     .toLowerCase()
     .replace(/[\s·↑↓]/g, '')
 
-function searchTopics(query: string) {
+const byName = new Map(topics.flatMap((t) => t.entries.map((e) => [e.name, e] as const)))
+function searchTopics(query: string, book: Book) {
   const words = query.trim().split(/\s+/).map(normalize)
   const key = normalize(query)
+  const group = findGoal(query, normalize)
+  if (group && !byName.has(query)) {
+    const results = group[1].map((name) => byName.get(name)!)
+    const disabled = (name: string) => {
+      const action = shortcut(name)
+      return Number(!action || !!unavailable(book, action))
+    }
+    return [
+      {
+        title: group[0],
+        examples: [],
+        icon: results[0].icon,
+        entries: results
+          .sort((a, b) => disabled(a.name) - disabled(b.name))
+          .map((e) => ({
+            ...e,
+            details: [
+              e.name === '포탈'
+                ? '두 위치를 연결하는 양방향 책갈피예요.'
+                : e.name === '페이지 보기 방식'
+                  ? '서술과 차트를 나란히 볼 수 있어요.'
+                  : e.details[0],
+            ],
+          })),
+      },
+    ]
+  }
   const titleMatch = (name: string) => Number(normalize(tr(name)).includes(key))
   return topics
     .map((topic) => ({
@@ -30,7 +62,32 @@ function searchTopics(query: string) {
     .filter((topic) => topic.entries.length)
 }
 
-function Entries({ topic }: { topic: HelpTopic }) {
+type Access = { book: Book; launch: (action: Feature) => void; learn: (lesson: Lesson) => void }
+function Actions({ name, book, launch, learn }: Access & { name: string }) {
+  const action = shortcut(name)
+  if (!action) return null
+  const reason = unavailable(book, action)
+  const lesson = lessonFor(action)
+  return (
+    <div className="featureActions">
+      {reason ? (
+        <small>{reason}</small>
+      ) : (
+        <button className="soft" onClick={() => launch(action)}>
+          {action === 'split' ? tr('다른 쪽 함께 보기') : tr('바로 사용하기')}
+          <ChevronRight size={15} />
+        </button>
+      )}
+      {lesson && (
+        <button className="link" onClick={() => learn(lesson)}>
+          <CirclePlay size={16} />
+          {tr('예시로 체험하기')}
+        </button>
+      )}
+    </div>
+  )
+}
+function Entries({ topic, ...access }: { topic: HelpTopic } & Access) {
   return (
     <section className="helpEntries">
       <h3>{tr(topic.title)}</h3>
@@ -45,6 +102,7 @@ function Entries({ topic }: { topic: HelpTopic }) {
             {details.map((line) => (
               <p key={line}>{tr(line)}</p>
             ))}
+            <Actions name={name} {...access} />
           </div>
         </article>
       ))}
@@ -52,7 +110,14 @@ function Entries({ topic }: { topic: HelpTopic }) {
   )
 }
 
-export function HelpDialog({ close, practice }: { close: () => void; practice: () => void }) {
+export function HelpDialog({
+  close,
+  practice,
+  book,
+  launch,
+}: { close: () => void; practice: () => void } & Omit<Access, 'learn'>) {
+  const [lesson, learn] = useState<Lesson>()
+  const access = { book, launch, learn }
   const [topic, select] = useState<HelpTopic>()
   const [query, setQuery] = useState('')
   const input = useRef<HTMLInputElement>(null)
@@ -60,9 +125,10 @@ export function HelpDialog({ close, practice }: { close: () => void; practice: (
   const back = useRef<HTMLButtonElement>(null)
   const lastTopic = useRef<HelpTopic | undefined>(undefined)
   const homeButton = useRef<HTMLButtonElement>(null)
-  const results = query.trim() ? searchTopics(query) : null
+  const results = query.trim() ? searchTopics(query, book) : null
   const count = results?.reduce((n, t) => n + t.entries.length, 0) ?? 0
   const home = !topic && !results
+  if (lesson) return <FeaturePractice lesson={lesson} back={() => learn(undefined)} close={close} />
   return (
     <Modal title={tr('단갈피 사용법')} close={close} wide>
       <div className="helpSearch">
@@ -71,7 +137,7 @@ export function HelpDialog({ close, practice }: { close: () => void; practice: (
           type="search"
           ref={input}
           aria-label={tr('버튼 이름이나 기능 검색')}
-          placeholder={tr('버튼 이름이나 기능 검색')}
+          placeholder={tr('무엇을 하고 싶으세요?')}
           value={query}
           onChange={(e) => {
             setQuery(e.target.value)
@@ -116,6 +182,35 @@ export function HelpDialog({ close, practice }: { close: () => void; practice: (
       <div className="helpBody" key={results ? 'search' : (topic?.title ?? 'home')} ref={body}>
         {home && (
           <>
+            <section className="featureGoals">
+              <h3>{tr('기능 찾기')}</h3>
+              {goals.map(([title, names]) => {
+                const Glyph = byName.get(names[0])!.icon
+                return (
+                  <button
+                    key={title}
+                    onClick={() => {
+                      setQuery(tr(title))
+                      requestAnimationFrame(() => back.current?.focus())
+                    }}
+                  >
+                    <Glyph size={17} />
+                    {tr(title)}
+                  </button>
+                )
+              })}
+            </section>
+            <details className="featureLessons">
+              <summary>{tr('기능별 체험')}</summary>
+              <div className="featureActions">
+                {(Object.keys(lessonTitles) as Lesson[]).map((key) => (
+                  <button className="soft" key={key} onClick={() => learn(key)}>
+                    <CirclePlay size={15} />
+                    {tr(lessonTitles[key])}
+                  </button>
+                ))}
+              </div>
+            </details>
             <div className="helpStart">
               <strong>{tr('처음이신가요?')}</strong>
               <p>
@@ -123,6 +218,7 @@ export function HelpDialog({ close, practice }: { close: () => void; practice: (
                   '도안을 열고 읽을 줄을 누르세요. 단 완료로 단수를 세고, 표시도 함께 옮기려면 구간을 지정하세요.',
                 )}
               </p>
+              <p>{tr('도구 모음을 길게 누르면 이름이 보여요. PC에서는 마우스를 올려 보세요.')}</p>
               <div className="helpStartActions">
                 <button onClick={practice}>
                   <CirclePlay />
@@ -156,7 +252,7 @@ export function HelpDialog({ close, practice }: { close: () => void; practice: (
         )}
         {results ? (
           results.length ? (
-            results.map((item) => <Entries key={item.title} topic={item} />)
+            results.map((item) => <Entries key={item.title} topic={item} {...access} />)
           ) : (
             <div className="helpEmpty" role="status">
               <Search size={24} />
@@ -164,7 +260,7 @@ export function HelpDialog({ close, practice }: { close: () => void; practice: (
             </div>
           )
         ) : (
-          topic && <Entries topic={topic} />
+          topic && <Entries topic={topic} {...access} />
         )}
       </div>
     </Modal>

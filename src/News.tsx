@@ -6,6 +6,7 @@ import {
   Columns2,
   Maximize,
   Orbit,
+  Search,
   ScanLine,
   Scan,
   Timer,
@@ -13,9 +14,14 @@ import {
 import { language, tr } from './i18n'
 
 // Bump this only when publishing new notes. A background app rebuild isn't news.
-const edition = '2026-12-22.1'
+const edition = '2026-12-22.2'
 const seenKey = 'dangalpi.news.seen'
 const highlights = [
+  [
+    Search,
+    '기능 찾기',
+    '상단의 물음표를 눌러 하고 싶은 일을 고르세요. 바로 사용하거나 ‘기능별 체험’에서 내 도안을 바꾸지 않고 연습할 수 있어요.',
+  ],
   [
     Orbit,
     '서술과 차트를 한 번에 오가세요',

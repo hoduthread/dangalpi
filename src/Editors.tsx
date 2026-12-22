@@ -337,6 +337,7 @@ function RegionModes({
 }
 
 function RepeatSetup({
+  showGroups,
   book,
   selectionSize,
   showRepeats,
@@ -350,6 +351,7 @@ function RepeatSetup({
 }: {
   book: Book
   pending: (v: boolean) => void
+  showGroups?: boolean
   selectionSize?: Point
   showRepeats?: boolean
   connect: () => void
@@ -409,6 +411,8 @@ function RepeatSetup({
       )}
       {!chart && !r.links && !expanded && (
         <LineGroups
+          showGroups={showGroups}
+          fresh={!!selectionSize}
           book={book}
           r={r}
           change={(patch) => {
@@ -761,6 +765,7 @@ function StitchSetup({
 }
 
 export function RegionEditor({
+  guide,
   showRepeats,
   book,
   initial,
@@ -781,6 +786,7 @@ export function RegionEditor({
   book: Book
   showChart: (chart?: Region) => void
   showRepeats?: boolean
+  guide?: import('./features').Feature
   initial: Region
   selectionSize?: Point
   bands?: Point[]
@@ -804,6 +810,28 @@ export function RegionEditor({
   const titleRef = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
     titleRef.current?.focus({ preventScroll: true })
+    if (!guide) return
+    const root = titleRef.current?.closest('.regionEditor')
+    const target =
+      guide === 'repeat'
+        ? root?.querySelector('[aria-label="' + tr('반복 횟수') + '"]')
+        : guide === 'group'
+          ? root?.querySelector('.lineHeading')
+          : guide === 'length'
+            ? root?.querySelector(
+                '.editorFields input[type="number"],.editorFields input[inputmode="decimal"]',
+              )
+            : guide === 'shape'
+              ? root?.querySelector('.stitchSetup')
+              : guide === 'grid'
+                ? root?.querySelector('.repeatBox')
+                : null
+    if (!target) return
+    const frame = requestAnimationFrame(() => {
+      target.scrollIntoView({ block: 'center' })
+      target.classList.add('featureTarget')
+    })
+    return () => cancelAnimationFrame(frame)
   }, [])
   const [remove, ask] = useState(false)
   const [advanced, showAdvanced] = useState(tasks || initial.mode === 4)
@@ -1095,6 +1123,7 @@ export function RegionEditor({
             {goal === 1 && <FirstFace r={r} change={change} />}
             {repeatable && (
               <RepeatSetup
+                showGroups={guide === 'group'}
                 key={goal}
                 selectionSize={selectionSize}
                 book={book}

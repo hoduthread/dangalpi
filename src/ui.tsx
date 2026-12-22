@@ -48,6 +48,7 @@ export type Dialog =
       bands?: Point[]
       preview?: string
       showRepeats?: boolean
+      guide?: import('./features').Feature
     }
   | { name: 'completed'; index: number }
   | { name: 'advance'; keyboard: boolean; recentRow?: string }

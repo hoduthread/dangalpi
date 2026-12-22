@@ -1,6 +1,8 @@
 import { canAskAboutChart, countFeature } from './visits'
 import { ChartFeedback, chartArea } from './ChartFeedback'
 import { HelpDialog } from './HelpDialog'
+import { FeatureTip, useFeatureTips } from './FeatureTip'
+import { unavailable, type Feature } from './features'
 import { acrossProgress, setChartRow } from './chart'
 import { pathRun } from './chartPath'
 import { PathPicker } from './PathPicker'
@@ -146,6 +148,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
   const [b, set] = useState(initial),
     latest = useRef(b)
   const since = b.workTime?.since
+  const tips = useFeatureTips(b)
   useLayoutEffect(() => watchTimer(b.id, since), [b.id, since])
   const [estimate, setEstimate] = useState<Estimate>()
   useEffect(() => {
@@ -156,6 +159,11 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
   const [dialog, show] = useState<Dialog | undefined>(firstVisit ? { name: 'welcome' } : undefined),
     [tool, setTool] = useState<Tool>('pan')
   const [chartPreview, setChartPreview] = useState<Region>()
+  const readerPicker = useRef<((target: 'split' | 'pages') => void) | null>(null)
+  const selectionGoal = useRef<Feature | undefined>(undefined)
+  useEffect(() => {
+    if (tool !== 'select') selectionGoal.current = undefined
+  }, [tool, b.id])
   const [feedbackArea, offerFeedback] = useState<string>()
   const [editorLeft, setEditorLeft] = useState(true)
   const [editView, setEditView] = useState({ page: 0, zoom: 100, contrast: false })
@@ -291,6 +299,21 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
     }
   }
   function open(d: Dialog) {
+    if (d.name === 'region' && d.index < 0 && selectionGoal.current) {
+      const goal = selectionGoal.current
+      selectionGoal.current = undefined
+      d = {
+        ...d,
+        showRepeats: goal === 'partial',
+        guide: goal,
+        draft:
+          goal === 'length'
+            ? { ...d.draft, mode: 3, rows: 1, bands: [] }
+            : goal === 'grid'
+              ? { ...d.draft, mode: 5, face: 1, bands: [] }
+              : d.draft,
+      }
+    }
     if (d.name === 'tour') countFeature('tour')
     if (d.name === 'region' || d.name === 'tasks') {
       screen.leave()
@@ -497,6 +520,55 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
       v.focus = false
     })
   }
+  function launch(action: Feature) {
+    if (locked || editing || unavailable(b, action)) return
+    close()
+    showSymbols(false)
+    switch (action) {
+      case 'backup':
+      case 'screen':
+        return open({ name: 'settings', section: action })
+      case 'shape':
+        if (r) return open({ name: 'tasks' })
+        selectionGoal.current = action
+        return select()
+      case 'stitchCount':
+        return open({ name: r?.parts ? 'tasks' : 'stitchCount' })
+      case 'recentRows':
+      case 'size':
+      case 'library':
+      case 'add':
+      case 'log':
+      case 'kit':
+      case 'manage':
+        return open({ name: action })
+      case 'symbols':
+        return showSymbols(true)
+      case 'repeat':
+      case 'partial':
+      case 'group':
+      case 'length':
+      case 'grid':
+      case 'section':
+        selectionGoal.current = action
+        return select()
+      case 'split':
+      case 'pages':
+        if (b.focus)
+          edit((v) => {
+            v.focus = false
+          })
+        setTool('pan')
+        return readerPicker.current?.(action)
+      default:
+        if (b.focus || (action === 'sticky' && b.hideStickies))
+          edit((v) => {
+            v.focus = false
+            if (action === 'sticky') v.hideStickies = false
+          })
+        setTool(action)
+    }
+  }
   function applyStep(action: 1 | 0 | -1) {
     edit((v) => {
       const label = action === 1 ? advanceLabel(v)! : action === 0 ? '구간 종료' : '되돌림'
@@ -521,6 +593,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
       const label = advanceLabel(latest.current)
       if (!label) return
       const rapid = advanceCheck !== 'off' ? repeatPress(latest.current, label) : undefined
+      if (rapid) tips.rapid()
       if (rapid === 'ignore') return
       if (r && partCounts(r).some((p) => p.after < 0)) {
         notice(tr('부위별 코 수를 확인하세요.'))
@@ -1310,6 +1383,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             initial={draft}
             selectionSize={d.name === 'region' ? d.selectionSize : undefined}
             showRepeats={d.name === 'region' && d.showRepeats}
+            guide={d.name === 'region' ? d.guide : undefined}
             preview={d.name === 'region' ? d.preview : undefined}
             bands={d.name === 'region' ? d.bands : undefined}
             index={index}
@@ -1482,7 +1556,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
         )
       }
       case 'help':
-        return <HelpDialog close={close} practice={() => open({ name: 'tour' })} />
+        return <HelpDialog book={b} launch={launch} close={close} practice={() => open({ name: 'tour' })} />
     }
   }
   const expandedText = useRef(false)
@@ -1606,11 +1680,12 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
               className="openHelp"
               disabled={locked}
               aria-label={tr('도움말')}
-              title={tr('도움말')}
+              title={tr('기능 찾기')}
               aria-haspopup="dialog"
               onClick={() => open({ name: 'help' })}
             >
               <CircleHelp size={20} />
+              <span>{tr('기능 찾기')}</span>
             </button>
           )}
         </div>
@@ -1724,6 +1799,8 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             locked={locked}
             tool={tool}
             setTool={changeTool}
+            readerPicker={readerPicker}
+            highlighted={tips.highlighted}
             follow={follow}
             b={readerBook}
             edit={editing ? editReader : edit}
@@ -1751,16 +1828,22 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
               tool === 'pan' && <ChartFeedback key={feedbackArea} area={feedbackArea} />
             }
             intro={
-              !locked &&
-              b.kind !== 'demo' && (
-                <WorkHints
-                  key={b.id}
-                  b={b}
-                  open={open}
-                  go={go}
-                  synced={sync?.synced(b.id)}
-                  syncing={!!sync?.enabled(b.id)}
-                />
+              !locked && (
+                <>
+                  {tips.tip && !symbols && !screen.full && (tool === 'pan' || tool === 'highlight') && (
+                    <FeatureTip key={tips.tip} tip={tips.tip} hide={tips.hide} launch={launch} />
+                  )}
+                  {b.kind !== 'demo' && (
+                    <WorkHints
+                      key={b.id}
+                      b={b}
+                      open={open}
+                      go={go}
+                      synced={sync?.synced(b.id)}
+                      syncing={!!sync?.enabled(b.id)}
+                    />
+                  )}
+                </>
               )
             }
           />

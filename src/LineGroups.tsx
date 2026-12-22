@@ -5,15 +5,35 @@ import { canJoin, lineRows, sourceLines, toggleBoundary } from './groupBands'
 import type { Book, Point, Region } from './model'
 import { useCanvas } from './render'
 import './lineGroups.css'
+import { FeatureTip } from './FeatureTip'
 
 type Props = { book: Book; r: Region; change: (patch: Partial<Region>) => void }
 
-export function LineGroups({ book, r, change }: Props) {
+export function LineGroups({
+  book,
+  r,
+  change,
+  fresh,
+  showGroups,
+}: Props & { fresh?: boolean; showGroups?: boolean }) {
   const lines = sourceLines(r)
-  const [open, expand] = useState(() => !!r.bands.length && window.matchMedia('(min-width: 886px)').matches)
+  const [open, expand] = useState(
+    () => !!showGroups || (!!r.bands.length && window.matchMedia('(min-width: 886px)').matches),
+  )
   if (lines.length < 2) return null
   return (
     <div className="lineGroups">
+      {fresh && !showGroups && !r.sourceBands && (
+        <FeatureTip
+          tip="group"
+          launch={() => {
+            expand(true)
+            requestAnimationFrame(() =>
+              document.querySelector('.regionEditor .lineHeading')?.scrollIntoView({ block: 'start' }),
+            )
+          }}
+        />
+      )}
       <button
         className="lineHeading"
         type="button"
