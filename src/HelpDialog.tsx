@@ -218,7 +218,7 @@ export function HelpDialog({
                   '도안을 열고 읽을 줄을 누르세요. 단 완료로 단수를 세고, 표시도 함께 옮기려면 구간을 지정하세요.',
                 )}
               </p>
-              <p>{tr('도구 모음을 길게 누르면 이름이 보여요. PC에서는 마우스를 올려 보세요.')}</p>
+              <p>{tr('휴대폰에서는 더보기에서 펜과 포탈을, 보기에서 확대와 전체화면을 찾을 수 있어요.')}</p>
               <div className="helpStartActions">
                 <button onClick={practice}>
                   <CirclePlay />

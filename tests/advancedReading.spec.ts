@@ -151,6 +151,7 @@ test('multiple cropped PDF strips follow separate cycles in one section', async 
   await expect(p.locator('.chartStack small')).toHaveText(['2쪽 · 1단', '1쪽 · 6단'])
   await p.setViewportSize({ width: 375, height: 812 })
   await p.locator('.meter').screenshot({ path: info.outputPath('charts.png') })
+  await click('페이지 보기 방식')
   await click('전체화면')
   await click('모든 차트')
   await expect(p.locator('.fullDock .motifGuide')).toHaveCount(2)

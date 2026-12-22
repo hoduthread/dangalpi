@@ -352,6 +352,7 @@ function RepeatSetup({
   showGroups,
   book,
   selectionSize,
+  showAlignment,
   showRepeats,
   r,
   change,
@@ -365,6 +366,7 @@ function RepeatSetup({
   pending: (v: boolean) => void
   showGroups?: boolean
   selectionSize?: Point
+  showAlignment?: boolean
   showRepeats?: boolean
   connect: () => void
   at?: number
@@ -374,7 +376,7 @@ function RepeatSetup({
   perRow: boolean
 }) {
   const chart = r.mode === 5
-  const [align, aligning] = useState<'auto' | 'manual' | false>(false)
+  const [align, aligning] = useState<'auto' | 'manual' | false>(showAlignment && chart ? 'manual' : false)
   const [expanded, expand] = useState(!!showRepeats)
   const plan = repeatPlan(r)
   const partial = hasPartial(r)
@@ -788,6 +790,7 @@ function StitchSetup({
 
 export function RegionEditor({
   guide,
+  showAlignment,
   showRepeats,
   book,
   initial,
@@ -807,6 +810,7 @@ export function RegionEditor({
 }: {
   book: Book
   showChart: (chart?: Region) => void
+  showAlignment?: boolean
   showRepeats?: boolean
   guide?: import('./features').Feature
   initial: Region
@@ -1160,6 +1164,7 @@ export function RegionEditor({
                 key={goal}
                 selectionSize={selectionSize}
                 book={book}
+                showAlignment={showAlignment}
                 showRepeats={showRepeats}
                 pending={setPendingRepeat}
                 r={r}

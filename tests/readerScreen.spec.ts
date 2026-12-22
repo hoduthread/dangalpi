@@ -157,6 +157,7 @@ test('small photo reader with lock, pages and tools remains operable in every la
   await openWorkspace(p, '/')
   await p.getByLabel('도안 사진').setInputFiles(['public/icon-192.png', 'public/icon-512.png'])
   await click(p, '도안 열기')
+  await click(p, '페이지 보기 방식')
   await click(p, '전체화면')
   await click(p, '다음 쪽')
   await expect(p.locator('.page canvas')).toHaveAttribute('width', '512')
@@ -170,8 +171,11 @@ test('small photo reader with lock, pages and tools remains operable in every la
   for (const lang of ['ko', 'ja', 'zh-Hans', 'es', 'en']) {
     await p.evaluate((lang) => localStorage.setItem('dangalpi.language', lang), lang)
     await p.reload()
-    const toggle = p.locator('.readerBar .screenToggle')
-    await toggle.click()
+    const toggle = p.locator('.readerBar > .readerActions > .screenToggle')
+    if ((p.viewportSize()?.width ?? 0) <= 660) {
+      await p.locator('.pdfLayout > button').click()
+      await p.locator('.viewExtras .screenToggle').click()
+    } else await toggle.click()
     for (const width of [320, 390, 820, 1024, 1180]) {
       await p.setViewportSize({ width, height: 700 })
       await expect(toggle).toBeInViewport({ ratio: 0.98 })

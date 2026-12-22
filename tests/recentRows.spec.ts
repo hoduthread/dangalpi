@@ -90,6 +90,7 @@ test.describe('phone', () => {
     const end = (await primary.boundingBox())!
     expect(Math.abs(end.y - start!.y)).toBeLessThanOrEqual(1)
     expect(end.x).toEqual(start!.x)
+    await tap('페이지 보기 방식')
     await tap('전체화면')
     await page.clock.setFixedTime(at(5))
     await primary.tap()

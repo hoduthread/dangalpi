@@ -236,6 +236,7 @@ export function advanceLabel(b: Book) {
 }
 export function Progress(props: Props) {
   const { b, edit, open, advance, select, go, locked } = props
+  const [settings, showSettings] = useState(false)
   const r = current(b),
     p = b.pieces[b.active],
     state = p ? phase(p) : ''
@@ -289,6 +290,7 @@ export function Progress(props: Props) {
   ) : est ? (
     <span className="liveStitches">{est}</span>
   ) : null
+  const readingSection = !!r && !props.practiceStep && !props.full
   const prevDisabled = p ? !step(p) : !b.index && !done
   const hasSections = !p && b.regions.length > 0
   const manageButton = !locked && (
@@ -461,10 +463,73 @@ export function Progress(props: Props) {
     )
   return (
     <aside
-      className="progressPane"
+      className={'progressPane' + (readingSection ? ' activeSection' : '')}
       aria-label={tr('현재 작업')}
       inert={!!props.practiceStep && props.practiceStep !== 2}
     >
+      {settings && r && !locked && (
+        <Modal title={tr('구간 설정')} close={() => showSettings(false)}>
+          <div
+            className="sectionSettings"
+            onClick={(e) => {
+              if ((e.target as Element).closest('button')) showSettings(false)
+            }}
+          >
+            <h3>
+              {r.title} · {tr('{0}쪽', r.page + 1)}
+            </h3>
+            <button className="menuItem" onClick={() => open({ name: 'region', index: b.index, draft: r })}>
+              <SlidersHorizontal />
+              {tr('단수와 반복 설정')}
+              <ChevronRight />
+            </button>
+            {[0, 2, 5].includes(r.mode) && (r.rows > 1 || part) && (
+              <button
+                className="menuItem"
+                onClick={() => open({ name: 'region', index: b.index, draft: r, showRepeats: true })}
+              >
+                <Repeat2 />
+                {tr('부분 반복')}
+                <ChevronRight />
+              </button>
+            )}
+            <button className="menuItem" onClick={() => open({ name: r.parts ? 'tasks' : 'stitchCount' })}>
+              <Layers />
+              {tr('코 수 설정')}
+              <ChevronRight />
+            </button>
+            {r.mode === 5 && !!r.rows && (
+              <>
+                <h3>{tr('차트 조정')}</h3>
+                <button
+                  className="menuItem"
+                  onClick={() => open({ name: 'region', index: b.index, draft: r, showAlignment: true })}
+                >
+                  <Scan />
+                  <span>
+                    {tr('차트 회전')} · {tr('네 모서리 맞춤')}
+                  </span>
+                  <ChevronRight />
+                </button>
+              </>
+            )}
+            <h3>
+              {tr('전체 단')} {overall.row}
+              {overall.goal != null && ' / ' + overall.goal} · {tr('누적 {0}단 완료', overall.done)}
+            </h3>
+            <button className="menuItem" onClick={() => open({ name: 'manage' })}>
+              <PanelsTopLeft />
+              {tr('작업 관리')}
+              <ChevronRight />
+            </button>
+            <button className="menuItem" onClick={select}>
+              <Plus />
+              {tr('구간 추가')}
+              <ChevronRight />
+            </button>
+          </div>
+        </Modal>
+      )}
       {props.intro}
       <div className={free ? 'meter freeMeter' : 'meter'}>
         {hasSections && !locked && (
@@ -495,11 +560,13 @@ export function Progress(props: Props) {
                 <span>{p ? p.name : complete ? tr('모두 완료') : r?.title}</span>
                 {p ? <ChevronDown size={17} /> : r && <Target size={16} />}
               </button>
-              {r && <ChartArrow r={r} />}
-              {side && !complete && <em className="tinySide">{side.split(' ')[0]}</em>}
+              {readingSection && <div className="headStitches">{stitchCount}</div>}
+              {r && !readingSection && <ChartArrow r={r} />}
+              {side && !complete && !readingSection && <em className="tinySide">{side.split(' ')[0]}</em>}
               {r && (
                 <button
                   className="mode"
+                  data-simple={(r.mode === 5 && !part) || undefined}
                   title={tr('구간 목표와 진행 방식 수정')}
                   onClick={() => open({ name: 'region', index: b.index, draft: r })}
                 >
@@ -528,6 +595,12 @@ export function Progress(props: Props) {
                     tr(modes[r.mode])
                   )}
                   <SlidersHorizontal size={14} />
+                </button>
+              )}
+              {readingSection && (
+                <button className="sectionGear" aria-haspopup="dialog" onClick={() => showSettings(true)}>
+                  <SlidersHorizontal size={15} />
+                  {tr('구간 설정')}
                 </button>
               )}
             </div>
@@ -568,10 +641,17 @@ export function Progress(props: Props) {
               {!complete && (
                 <div className="sideLabel">
                   {side && <em>{side}</em>}
+                  {readingSection && <ChartArrow r={r} />}
                   {stitchCount}
                 </div>
               )}
             </div>
+            {readingSection && (
+              <div className="row mobileFace">
+                {side && <em>{side.split(' ')[0]}</em>}
+                <ChartArrow r={r} />
+              </div>
+            )}
             {!complete && max > 0 && (
               <div className="bar">
                 <span style={{ width: (done / max) * 100 + '%' }} />
@@ -738,6 +818,24 @@ export function Progress(props: Props) {
         {!hasSections && !free && manageButton}
       </div>
       {props.feedback}
+      {readingSection && !locked && b.regions.length > 0 && (
+        <div className="readerSections">
+          <h3>
+            {tr('구간 목록')} <small>{b.regions.length}</small>
+          </h3>
+          {b.regions.map((region, index) => (
+            <button
+              key={index}
+              aria-current={index === b.index ? 'step' : undefined}
+              onClick={() => (index === b.index ? go() : open({ name: 'region', index, draft: region }))}
+            >
+              <b>{index + 1}</b>
+              <span>{region.title}</span>
+              <small>{tr('{0}쪽', region.page + 1)}</small>
+            </button>
+          ))}
+        </div>
+      )}
       <Counters b={b} open={open} edit={edit} locked={locked} />
     </aside>
   )

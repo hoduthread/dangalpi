@@ -48,6 +48,7 @@ export type Dialog =
       bands?: Point[]
       preview?: string
       showRepeats?: boolean
+      showAlignment?: boolean
       guide?: import('./features').Feature
     }
   | { name: 'completed'; index: number }

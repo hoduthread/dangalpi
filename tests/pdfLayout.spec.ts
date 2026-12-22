@@ -33,6 +33,7 @@ async function mode(p: Page, label: string) {
 }
 
 async function portal(p: Page, name: string, target: number, another = false) {
+  if (await button(p, '포탈').isHidden()) await button(p, '더보기').click()
   await button(p, '포탈').click()
   if (another) await button(p, '포탈 추가').click()
   await expect(p.locator('.page.portal')).toBeVisible()
@@ -541,11 +542,13 @@ test('continuous scroll updates the page, lazily releases canvases and restores 
   await p.getByRole('spinbutton', { name: '쪽 번호' }).fill('17')
   await button(p, '쪽 이동').click()
   await expect(sheet(p, 17).locator('.image canvas')).toBeInViewport()
+  await button(p, '페이지 보기 방식').click()
   await button(p, '확대').click()
   await expect(sheet(p, 17)).toBeInViewport()
   await p.reload()
   await expect(sheet(p, 17).locator('.image canvas')).toBeInViewport()
   await expect(button(p, '쪽 선택')).toHaveText('17 / 32')
+  await button(p, '페이지 보기 방식').click()
   await button(p, '전체화면').click()
   await expect(sheet(p, 17)).toBeInViewport()
   await button(p, '다음 쪽').click()

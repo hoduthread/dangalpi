@@ -1,5 +1,5 @@
 import { BookOpen, Check, File, PanelRight, Rows2 } from 'lucide-react'
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { tr } from './i18n'
 import type { Book, Box } from './model'
 import { acquire } from './PdfDetail'
@@ -71,10 +71,17 @@ export function usePdfLayout(b: Book, temporarySingle: boolean) {
     : first === last
       ? [first]
       : [first, last]
-  const picker =
-    enabled && !temporarySingle ? (
-      <LayoutPicker layout={layout} change={change} chooseSide={chooseSide} allowCover={b.pages > 2} />
-    ) : null
+  const picker = (extras?: ReactNode) => (
+    <LayoutPicker
+      available={enabled && !temporarySingle}
+      layout={layout}
+      change={change}
+      chooseSide={chooseSide}
+      allowCover={b.pages > 2}
+    >
+      {extras}
+    </LayoutPicker>
+  )
   return {
     enabled,
     mode,
@@ -93,11 +100,15 @@ export function usePdfLayout(b: Book, temporarySingle: boolean) {
 }
 
 function LayoutPicker({
+  children,
+  available,
   layout,
   change,
   chooseSide,
   allowCover,
 }: {
+  children?: ReactNode
+  available: boolean
   layout: Layout
   change: (value: Layout) => void
   chooseSide: () => void
@@ -129,7 +140,7 @@ function LayoutPicker({
   }, [open])
   const [name, Glyph] = modes[layout.mode]
   return (
-    <div ref={box} className="pdfLayout">
+    <div ref={box} className={available ? 'pdfLayout' : 'pdfLayout viewOnly'}>
       <button
         ref={button}
         className="ico"
@@ -144,26 +155,27 @@ function LayoutPicker({
       </button>
       {open && (
         <div className="layoutChoices" role="group" aria-label={tr('페이지 보기 방식')}>
-          {(Object.keys(modes) as Mode[]).map((mode) => {
-            const [label, Symbol] = modes[mode]
-            return (
-              <button
-                key={mode}
-                aria-pressed={layout.mode === mode}
-                onClick={() => {
-                  if (mode === 'split') chooseSide()
-                  else change({ ...layout, mode })
-                  show(false)
-                  button.current?.focus()
-                }}
-              >
-                <Symbol size={18} />
-                {tr(label)}
-                {layout.mode === mode && <Check size={16} />}
-              </button>
-            )
-          })}
-          {allowCover && (
+          {available &&
+            (Object.keys(modes) as Mode[]).map((mode) => {
+              const [label, Symbol] = modes[mode]
+              return (
+                <button
+                  key={mode}
+                  aria-pressed={layout.mode === mode}
+                  onClick={() => {
+                    if (mode === 'split') chooseSide()
+                    else change({ ...layout, mode })
+                    show(false)
+                    button.current?.focus()
+                  }}
+                >
+                  <Symbol size={18} />
+                  {tr(label)}
+                  {layout.mode === mode && <Check size={16} />}
+                </button>
+              )
+            })}
+          {available && allowCover && (
             <label>
               <input
                 type="checkbox"
@@ -174,6 +186,16 @@ function LayoutPicker({
               />
               {tr('표지 따로 보기')}
             </label>
+          )}
+          {children && (
+            <div
+              className="viewExtras"
+              onClick={(e) => {
+                if ((e.target as Element).closest('button:not(.zoom button)')) show(false)
+              }}
+            >
+              {children}
+            </div>
           )}
         </div>
       )}

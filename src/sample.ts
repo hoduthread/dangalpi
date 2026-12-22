@@ -98,7 +98,7 @@ export function sheet(page: number) {
     }
   }
   parts.push(`</g><path d="M72 876H768" stroke="#c8cdbf"/><text x="72" y="914" font-size="20" font-weight="bold">${tr('기호 설명')}</text>
- <text x="72" y="956" font-size="18">${tr('□  겉뜨기　　 −  안뜨기　　 ○  바늘비우기　　 ╱  오른쪽 기울임 줄이기　　 ╲  왼쪽 기울임 줄이기')}</text>
+ <text x="72" y="956" font-size="18" textLength="696" lengthAdjust="spacingAndGlyphs">${tr('□  겉뜨기　　 −  안뜨기　　 ○  바늘비우기　　 ╱  오른쪽 기울임 줄이기　　 ╲  왼쪽 기울임 줄이기')}</text>
  <text x="72" y="1015" font-size="16" fill="#767e6b">${tr('단갈피 사용을 위한 예시 차트입니다.')}</text><text x="768" y="1015" text-anchor="end" font-size="16">${page + 1} / 3</text></g></svg>`)
   return new Blob(parts, { type: 'image/svg+xml' })
 }

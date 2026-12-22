@@ -20,7 +20,7 @@ import {
 } from './chartGeometry'
 import { pathRange, cellAt } from './chartPath'
 import { acrossProgress, chartDirection } from './chart'
-import { tr } from './i18n.ts'
+import { tr, language } from './i18n.ts'
 import { inPassage } from './links'
 import {
   BookmarkCheck,
@@ -34,11 +34,12 @@ import {
   CircleCheck,
   Columns2,
   Eraser,
+  Ellipsis,
+  Focus,
   Eye,
   EyeOff,
   Hand,
   Highlighter,
-  Rows3,
   FileText,
   Minus,
   Orbit,
@@ -119,6 +120,7 @@ type ToolbarTool = keyof typeof tools
 export type Tool = ToolbarTool | 'select' | 'rotateSelection' | 'reference' | 'portal'
 type Action = Tool | 'column'
 type Props = Base & {
+  addSection?: () => void
   highlighted?: () => void
   readerPicker?: RefObject<((target: 'split' | 'pages' | 'rotate') => void) | null>
   screen?: ReaderScreen
@@ -458,6 +460,8 @@ export function Reader(props: Props) {
   const pages = useReaderPages(b, layout, scroll)
   const { canvas, error, sideSheet } = pages
   const [browsing, setBrowsing] = useState(false)
+  const [more, setMore] = useState(false)
+  const shortLabels = ['en', 'es'].includes(language())
   const [rotating, setRotating] = useState(false)
   const sideTurn = side === undefined ? 0 : (b.pageTurns?.[side] ?? 0)
   const pageTurn = b.pageTurns?.[b.page] ?? 0
@@ -564,7 +568,7 @@ export function Reader(props: Props) {
   const ratio = pages.ratio(b.page)
   const mobile = window.matchMedia('(max-width:660px)').matches
   const mobileSplit = mobile && side !== undefined
-  const gutter = full ? (mobile ? 12 : 24) : mobile ? 16 : editing ? 24 : 105
+  const gutter = full ? (mobile ? 12 : 24) : mobile ? 18 : editing ? 24 : 50
   const focusTurn = fitted(here) ? (here.chartTurn ?? pageTurn) : pageTurn
   const turn = focus ? focusTurn : pageTurn
   const sideways = turn % 2 === 1
@@ -582,7 +586,7 @@ export function Reader(props: Props) {
       ? (space.w - gutter - 12) / 2
       : full
         ? space.w - gutter
-        : Math.min(space.w - (mobile ? 16 : editing ? 24 : 146), 790)
+        : Math.min(space.w - (mobile ? 18 : editing ? 24 : 50), 790)
   // Fit each sheet to the same display width, including mixed orientations.
   const displayWidth = (Math.max(80, base) * percent) / 100
   const width = sideways && !focus ? displayWidth / ratio : displayWidth,
@@ -1057,7 +1061,7 @@ export function Reader(props: Props) {
     const x = Math.max(0, (frame.left - paper.left) / paper.width)
     const y = Math.max(0, (frame.top - paper.top) / paper.height)
     const right = Math.min(1, (frame.right - paper.left) / paper.width)
-    const bottom = Math.min(1, (frame.bottom - paper.top - (mobile ? 62 : 0)) / paper.height)
+    const bottom = Math.min(1, (frame.bottom - paper.top - (mobile && full ? 62 : 0)) / paper.height)
     if (right <= x || bottom <= y) return
     const note = makeSticky(b.page, p, width, height, turnBox([x, y, right - x, bottom - y], -turn))
     edit((v) => {
@@ -1574,6 +1578,165 @@ export function Reader(props: Props) {
       />
     )
   }
+  const zoomButtons = (
+    <div className="row zoom">
+      <Icon
+        label={tr('축소')}
+        icon={Minus}
+        disabled={percent <= 50}
+        onClick={() => zoom(percent - zoomStep(false))}
+      />
+      <button title={tr('너비에 맞추기')} onClick={() => zoom(100)}>
+        {percent}%
+      </button>
+      <Icon
+        label={tr('확대')}
+        icon={Plus}
+        disabled={percent >= maxZoom}
+        onClick={() => zoom(percent + zoomStep(true))}
+      />
+    </div>
+  )
+  const extraButtons = (
+    <div className="row readerExtras">
+      {b.kind === 'image' && !editing && (
+        <Icon
+          className="scanButton"
+          icon={ScanLine}
+          label={tr('사진 스캔 보정')}
+          aria-haspopup="dialog"
+          aria-pressed={!!b.scans?.[b.page]}
+          onClick={() => {
+            setTool('pan')
+            open({ name: 'scan' })
+          }}
+        />
+      )}
+      {b.kind === 'image' && (
+        <Icon
+          icon={SunMedium}
+          label={tr('사진 대비 보정')}
+          aria-pressed={b.contrast}
+          onClick={() => edit((d) => (d.contrast = !d.contrast))}
+        />
+      )}
+      {!editing && (b.pin || b.reference) && (
+        <Icon
+          label={tr(b.pin ? '책갈피 관리' : '참고 자료 관리')}
+          title={tr('책갈피와 참고 자료')}
+          aria-haspopup="dialog"
+          icon={BookmarkCheck}
+          onClick={() => {
+            setTool('pan')
+            setManaging('list')
+          }}
+          aria-pressed={!!guide}
+        />
+      )}
+      {partner && (
+        <Icon
+          label={tr('참고 창')}
+          icon={PanelRightOpen}
+          aria-pressed={!hidePartner}
+          onClick={() => setHidePartner(!hidePartner)}
+        />
+      )}
+      {!editing && !partner && b.reference && (
+        <Icon
+          label={tr('참고 창')}
+          icon={PanelRightOpen}
+          aria-pressed={!mobileSplit && b.reference.expanded}
+          onClick={() => {
+            if (mobileSplit) layout.closeSide()
+            edit((d) => (d.reference!.expanded = mobileSplit || !d.reference!.expanded))
+          }}
+        />
+      )}
+    </div>
+  )
+  const portalButton = canPortal && (
+    <Icon
+      key="portal"
+      data-tool="portal"
+      label={tr('포탈')}
+      icon={Orbit}
+      aria-pressed={tool === 'portal'}
+      onClick={() => {
+        if (tool === 'portal') setTool('pan')
+        else if (b.portals?.length) {
+          setTool('pan')
+          showPortal('list')
+        } else startPortal()
+      }}
+    />
+  )
+  const symbolButton = props.toggleSymbols && !props.practiceStep && (
+    <Icon
+      key="symbols"
+      icon={BookOpen}
+      className="symbolButton"
+      label={tr('기호 사전')}
+      aria-haspopup="dialog"
+      aria-expanded={props.symbols}
+      onClick={props.toggleSymbols}
+    />
+  )
+  const visibilityButton = !!b.stickies?.length && !focus && (stickyMode || tool === 'pan') && (
+    <Icon
+      key="visibility"
+      label={b.hideStickies ? tr('붙임 메모 모두 보기') : tr('붙임 메모 모두 숨기기')}
+      icon={b.hideStickies ? Eye : EyeOff}
+      onClick={() => {
+        edit((d) => (d.hideStickies = !b.hideStickies))
+        if (!b.hideStickies && stickyMode) closeNote()
+      }}
+    />
+  )
+  const historyButtons = (hist.undo.length > 0 || hist.redo.length > 0) && (
+    <>
+      <Icon
+        label={tr('필기 취소')}
+        className="split"
+        icon={Undo2}
+        onClick={() => undo()}
+        disabled={!hist.undo.length}
+      />
+      <Icon
+        label={tr('필기 다시 실행')}
+        icon={Redo2}
+        onClick={() => undo(true)}
+        disabled={!hist.redo.length}
+      />
+    </>
+  )
+  const toolButton = (t: ToolbarTool) => (
+    <Icon
+      key={t}
+      data-tool={t}
+      data-caption={
+        t === 'sticky' ? tr('메모') : t === 'highlight' && shortLabels ? tr('표시') : tr(tools[t][0])
+      }
+      disabled={!!props.practiceStep && !['pan', 'highlight', 'sticky'].includes(t)}
+      icon={tools[t][1]}
+      label={tr(tools[t][0])}
+      className={t === 'highlight' ? 'split' : ''}
+      aria-pressed={tool === t || (t === 'stitch' && b.stitch)}
+      onClick={() => choose(t)}
+    />
+  )
+  // Leave the chart itself clear when the margin is narrower than the row badge.
+  function rowTag(region: Region, pageWidth: number) {
+    if (editing || region.mode !== 5 || region.across) return null
+    const [left, , width] = region.rect
+    const margin = chartDirection(region) === 'rtl' ? 1 - left - width : left
+    const label = region.first + region.done
+    if (margin * pageWidth < (mobile ? 13 : 18) + String(label).length * (mobile ? 5.5 : 8)) return null
+    return (
+      <span className="activeRowTag" aria-hidden>
+        {label}
+      </span>
+    )
+  }
   const clip: Box = strip ?? [0, 0, 1, 1]
   return (
     <section
@@ -1583,6 +1746,35 @@ export function Reader(props: Props) {
       }}
     >
       {menu && canMenu && paperMenu(menu)}
+      {more && (
+        <Modal title={tr('도구 모음')} close={() => setMore(false)}>
+          <div
+            className="readerMenu"
+            onClick={(e) => {
+              if ((e.target as Element).closest('button')) setMore(false)
+            }}
+          >
+            <h3>{tr('다른 쪽 참고하기')}</h3>
+            <div>
+              {toolButton('bookmark')}
+              {portalButton}
+              <Icon icon={Crop} label={tr('참고 고정')} onClick={() => addPlace('reference')} />
+              {symbolButton}
+            </div>
+            <h3>{tr('도안에 표시하기')}</h3>
+            <div>
+              {(['highlight', 'pen', 'sticky', 'check', 'eraser', 'stitch'] as const).map(toolButton)}
+              {visibilityButton}
+              {historyButtons}
+            </div>
+            <h3>{tr('작업 관리')}</h3>
+            <div>
+              <Icon icon={PencilRuler} label={tr('작업 관리')} onClick={() => open({ name: 'manage' })} />
+              <Icon icon={BookOpen} label={tr('기능 찾기')} onClick={() => open({ name: 'help' })} />
+            </div>
+          </div>
+        </Modal>
+      )}
       {rotating && (
         <Modal title={tr('페이지 회전')} close={() => setRotating(false)}>
           <div className="turnOptions">
@@ -1681,81 +1873,33 @@ export function Reader(props: Props) {
             disabled={lastPage === b.pages - 1}
             onClick={() => pageTo(lastPage + 1)}
           />
-          {layout.picker}
+          {!props.practiceStep && (editing || full) && layout.enabled && !focus && layout.picker()}
         </div>
-        <div className="row zoom">
-          <Icon
-            label={tr('축소')}
-            icon={Minus}
-            disabled={percent <= 50}
-            onClick={() => zoom(percent - zoomStep(false))}
-          />
-          <button title={tr('너비에 맞추기')} onClick={() => zoom(100)}>
-            {percent}%
-          </button>
-          <Icon
-            label={tr('확대')}
-            icon={Plus}
-            disabled={percent >= maxZoom}
-            onClick={() => zoom(percent + zoomStep(true))}
-          />
-        </div>
+        {zoomButtons}
         <div className="row readerActions">
-          <div className="row readerExtras">
-            {b.kind === 'image' && !editing && (
-              <Icon
-                className="scanButton"
-                icon={ScanLine}
-                label={tr('사진 스캔 보정')}
+          {extraButtons}
+          {!props.practiceStep && !editing && !full && (
+            <>
+              {layout.picker(
+                <>
+                  {zoomButtons}
+                  {extraButtons}
+                  {props.screen && <ScreenButton screen={props.screen} />}
+                </>,
+              )}
+              <button
+                className="rotatePage"
+                aria-label={tr('페이지 회전')}
+                title={tr('페이지 회전')}
                 aria-haspopup="dialog"
-                aria-pressed={!!b.scans?.[b.page]}
-                onClick={() => {
-                  setTool('pan')
-                  open({ name: 'scan' })
-                }}
-              />
-            )}
-            {b.kind === 'image' && (
-              <Icon
-                icon={SunMedium}
-                label={tr('사진 대비 보정')}
-                aria-pressed={b.contrast}
-                onClick={() => edit((d) => (d.contrast = !d.contrast))}
-              />
-            )}
-            {!editing && (b.pin || b.reference) && (
-              <Icon
-                label={tr(b.pin ? '책갈피 관리' : '참고 자료 관리')}
-                title={tr('책갈피와 참고 자료')}
-                aria-haspopup="dialog"
-                icon={BookmarkCheck}
-                onClick={() => {
-                  setTool('pan')
-                  setManaging('list')
-                }}
-                aria-pressed={!!guide}
-              />
-            )}
-            {partner && (
-              <Icon
-                label={tr('참고 창')}
-                icon={PanelRightOpen}
-                aria-pressed={!hidePartner}
-                onClick={() => setHidePartner(!hidePartner)}
-              />
-            )}
-            {!editing && !partner && b.reference && (
-              <Icon
-                label={tr('참고 창')}
-                icon={PanelRightOpen}
-                aria-pressed={!mobileSplit && b.reference.expanded}
-                onClick={() => {
-                  if (mobileSplit) layout.closeSide()
-                  edit((d) => (d.reference!.expanded = mobileSplit || !d.reference!.expanded))
-                }}
-              />
-            )}
-          </div>
+                aria-pressed={!!pageTurn}
+                onClick={() => setRotating(true)}
+              >
+                <RotateCw size={17} />
+                <span>{tr('회전')}</span>
+              </button>
+            </>
+          )}
           {editing ? (
             <button
               className="focusBtn"
@@ -1797,8 +1941,8 @@ export function Reader(props: Props) {
                 setTool('pan')
               }}
             >
-              {focus ? <FileText /> : <Rows3 />}
-              <span>{focus ? tr('원문 보기') : tr('집중 모드')}</span>
+              {focus ? <FileText /> : <Focus />}
+              <span>{focus ? tr('원문 보기') : tr('집중')}</span>
             </button>
           )}
           {full && (
@@ -1976,6 +2120,7 @@ export function Reader(props: Props) {
                               style={rect(readingBand(visibleRow))}
                               data-testid="active-row"
                             >
+                              {rowTag(visibleRow, width)}
                               {visibleRow.across && <AcrossBand r={visibleRow} />}
                             </div>
                           )
@@ -2095,79 +2240,28 @@ export function Reader(props: Props) {
         )}
         {!editing && (!full || showTools) && (
           <Toolbox inert={!!props.practiceStep && props.practiceStep !== 4}>
-            {(Object.keys(tools) as ToolbarTool[]).flatMap((t) => [
-              <Icon
-                key={t}
-                data-tool={t}
-                disabled={!!props.practiceStep && !['pan', 'highlight', 'sticky'].includes(t)}
-                icon={tools[t][1]}
-                label={tr(tools[t][0])}
-                className={t === 'highlight' ? 'split' : ''}
-                aria-pressed={tool === t || (t === 'stitch' && b.stitch)}
-                onClick={() => choose(t)}
-              />,
-              t === 'pan' && !props.practiceStep && (
-                <Icon
-                  key="rotate"
-                  label={tr('페이지 회전')}
-                  icon={RotateCw}
-                  aria-haspopup="dialog"
-                  aria-pressed={!!pageTurn}
-                  onClick={() => setRotating(true)}
-                />
-              ),
-              t === 'bookmark' && canPortal && (
-                <Icon
-                  key="portal"
-                  label={tr('포탈')}
-                  icon={Orbit}
-                  aria-pressed={tool === 'portal'}
-                  onClick={() => {
-                    if (tool === 'portal') setTool('pan')
-                    else if (b.portals?.length) {
-                      setTool('pan')
-                      showPortal('list')
-                    } else startPortal()
-                  }}
-                />
-              ),
-              t === 'stitch' && props.toggleSymbols && !props.practiceStep && (
-                <Icon
-                  key="symbols"
-                  icon={BookOpen}
-                  className="symbolButton"
-                  label={tr('기호 사전')}
-                  aria-haspopup="dialog"
-                  aria-expanded={props.symbols}
-                  onClick={props.toggleSymbols}
-                />
-              ),
-              t === 'sticky' && !!b.stickies?.length && !focus && (stickyMode || tool === 'pan') && (
-                <Icon
-                  key="visibility"
-                  label={b.hideStickies ? tr('붙임 메모 모두 보기') : tr('붙임 메모 모두 숨기기')}
-                  icon={b.hideStickies ? Eye : EyeOff}
-                  onClick={() => {
-                    edit((d) => (d.hideStickies = !b.hideStickies))
-                    if (!b.hideStickies && stickyMode) closeNote()
-                  }}
-                />
-              ),
-            ])}
-            {(hist.undo.length > 0 || hist.redo.length > 0) && (
+            {(Object.keys(tools) as ToolbarTool[]).map(toolButton)}
+            {portalButton}
+            {symbolButton}
+            {visibilityButton}
+            {historyButtons}
+            {!props.practiceStep && !full && (
               <>
+                {props.addSection && b.regions.length > 0 && (
+                  <Icon
+                    className="barAdd"
+                    data-caption={shortLabels ? tr('구간') : tr('구간 추가')}
+                    label={tr('구간 추가')}
+                    icon={Crop}
+                    onClick={props.addSection}
+                  />
+                )}
                 <Icon
-                  label={tr('필기 취소')}
-                  className="split"
-                  icon={Undo2}
-                  onClick={() => undo()}
-                  disabled={!hist.undo.length}
-                />
-                <Icon
-                  label={tr('필기 다시 실행')}
-                  icon={Redo2}
-                  onClick={() => undo(true)}
-                  disabled={!hist.redo.length}
+                  className="barMore"
+                  icon={Ellipsis}
+                  label={tr('더보기')}
+                  aria-haspopup="dialog"
+                  onClick={() => setMore(true)}
                 />
               </>
             )}

@@ -22,6 +22,8 @@ import {
   ChevronDown,
   ChevronRight,
   CircleHelp,
+  Ellipsis,
+  Search,
   FolderOpen,
   FileText,
   HardDrive,
@@ -129,6 +131,7 @@ import {
 import './style.css'
 import './saveStatus.css'
 import './header.css'
+import './readerLayout.css'
 import { Welcome, Tour } from './Tour'
 import { BrowserHint, WorkHints } from './WorkHints'
 import { Modal, type Dialog, type Edit } from './ui'
@@ -170,6 +173,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
   const [advanceCheck, setAdvanceCheck] = useState(readAdvanceCheck)
   const [font, setFont] = useState(readAppFont)
   const [panelLeft, setPanelLeft] = useState(readPanelLeft)
+  const [expandedHeader, expandHeader] = useState(false)
   const [locked, setLocked] = useState(false)
   const [symbols, showSymbols] = useState(false)
   useEffect(() => showSymbols(false), [b.id, locked])
@@ -262,6 +266,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
     },
   })
   function toggleLock() {
+    expandHeader(false)
     if (!locked) {
       workspace.current?.querySelector('.progressPane')?.scrollTo(0, 0)
       changeTool('pan')
@@ -299,6 +304,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
     }
   }
   function open(d: Dialog) {
+    expandHeader(false)
     if (d.name === 'region' && d.index < 0 && selectionGoal.current) {
       const goal = selectionGoal.current
       selectionGoal.current = undefined
@@ -649,6 +655,11 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
         /INPUT|TEXTAREA|SELECT/.test((e.target as Element)?.tagName)
       )
         return
+      if (e.key === '/' && !locked && !e.repeat) {
+        e.preventDefault()
+        open({ name: 'help' })
+        return
+      }
       if (e.key === ' ' || e.key === 'Backspace') {
         e.preventDefault()
         if (!e.repeat) advance(e.key === ' ' ? 1 : -1, true)
@@ -1385,6 +1396,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             startNow={index < 0 && b.index === b.regions.length}
             initial={draft}
             selectionSize={d.name === 'region' ? d.selectionSize : undefined}
+            showAlignment={d.name === 'region' && d.showAlignment}
             showRepeats={d.name === 'region' && d.showRepeats}
             guide={d.name === 'region' ? d.guide : undefined}
             preview={d.name === 'region' ? d.preview : undefined}
@@ -1622,7 +1634,13 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
           e.target.value = ''
         }}
       />
-      <header className={editing ? 'editingHeader' : undefined}>
+      <header
+        className={editing ? 'editingHeader' : 'readerHeader'}
+        data-expanded={(expandedHeader && !locked) || undefined}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') expandHeader(false)
+        }}
+      >
         <div className="headerIdentity" inert={locked}>
           <button className="brand" disabled={!!editing} title={tr('내 도안')} onClick={libraryOpen}>
             <img src="./icon.svg" alt="" />
@@ -1681,18 +1699,35 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
           {!editing && (
             <button
               className="openHelp"
+              aria-keyshortcuts="/"
               disabled={locked}
               aria-label={tr('도움말')}
               title={tr('기능 찾기')}
               aria-haspopup="dialog"
               onClick={() => open({ name: 'help' })}
             >
-              <CircleHelp size={20} />
-              <span>{tr('기능 찾기')}</span>
+              <Search size={19} />
+              <span className="searchLong">{tr('기능 찾기')}</span>
+              <span className="searchShort">{tr('찾기')}</span>
+              <kbd aria-hidden="true">/</kbd>
             </button>
           )}
         </div>
         <div className="headerActions">
+          {!editing && (
+            <button
+              className="headerMore"
+              disabled={locked}
+              aria-label={tr(expandedHeader ? '닫기' : '상단 메뉴')}
+              aria-expanded={expandedHeader && !locked}
+              onClick={() => expandHeader(!expandedHeader)}
+            >
+              <Ellipsis size={21} />
+              {!expandedHeader && (news.unread || sync?.error || update.available) && (
+                <i className="newsDot" aria-hidden="true" />
+              )}
+            </button>
+          )}
           {!editing && (
             <div className="workShortcuts" inert={locked}>
               <LogControls
@@ -1791,7 +1826,14 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
           {error}
         </button>
       )}
-      <main ref={workspace} className={[left ? 'panelLeft' : '', editing ? 'editing' : ''].join(' ')}>
+      <main
+        ref={workspace}
+        className={[
+          left ? 'panelLeft' : '',
+          editing ? 'editing' : '',
+          !p && !editing && !screen.full ? 'readerMain' : '',
+        ].join(' ')}
+      >
         {p ? (
           <TextReader {...props} screen={screen} locked={locked} />
         ) : (
@@ -1801,6 +1843,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             key={b.id}
             locked={locked}
             tool={tool}
+            addSection={select}
             setTool={changeTool}
             readerPicker={readerPicker}
             highlighted={tips.highlighted}

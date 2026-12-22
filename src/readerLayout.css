@@ -1,0 +1,927 @@
+/* Reading layout. Editing, the tutorial and the full-screen dock have their own geometry. */
+.mobileFace.row,
+.headerMore,
+.barAdd,
+.headStitches,
+.viewExtras,
+.readerSections {
+  display: none;
+}
+.readerHeader .openHelp {
+  margin-inline-start: auto;
+}
+.readerHeader .openHelp span {
+  display: inline;
+}
+@media (min-width: 661px) and (max-width: 1099px) {
+  .readerHeader .headerIdentity .openHelp span {
+    display: none;
+  }
+}
+.readerHeader .openHelp .searchShort {
+  display: none;
+}
+@media (max-width: 460px) {
+  html:is(:lang(es), :lang(en), :lang(ja)) .app > .readerHeader .headerIdentity .openHelp .searchShort {
+    display: inline;
+  }
+  html:is(:lang(es), :lang(en), :lang(ja)) .app > .readerHeader .headerIdentity .openHelp .searchLong {
+    display: none;
+  }
+}
+.app .readerMain {
+  padding: 0;
+  gap: 0;
+  max-width: none;
+}
+.readerMain .workspace,
+.readerMain .meter {
+  border-radius: 0;
+  box-shadow: none;
+  border: 0;
+}
+.readerMain .desk {
+  background-color: #f0f0e9;
+}
+.readerMain .progressPane {
+  background: white;
+  gap: 0;
+}
+.readerMain .readerBar {
+  height: 55px;
+}
+.readerMain .readerBar .readerActions {
+  gap: 5px;
+}
+.readerMain .readerBar :is(.rotatePage, .focusBtn, .pdfLayout > .ico) {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  width: auto;
+  border: 0;
+  font-size: 14px;
+  font-weight: 620;
+  white-space: nowrap;
+  padding: 0 9px;
+  height: 37px;
+  border-radius: 9px;
+}
+.readerMain .readerBar .focusBtn,
+.rotatePage[aria-pressed='true'],
+.sectionGear {
+  background: var(--mint);
+  color: var(--green);
+}
+.readerMain .readerBar :is(.focusBtn, .pdfLayout > .ico) span {
+  display: inline;
+}
+.readerMain .readerBar .layoutChoices {
+  left: auto;
+  right: 10px;
+  max-height: min(65dvh, 430px);
+  overflow-y: auto;
+  z-index: 8;
+}
+.readerMain .viewExtras {
+  display: grid;
+  gap: 5px;
+}
+.readerMain .viewExtras .zoom {
+  position: static;
+  transform: none;
+  justify-content: space-evenly;
+  display: flex;
+}
+.readerMain .viewExtras .zoom button {
+  justify-content: center;
+}
+.readerMain .viewExtras .readerExtras {
+  display: grid;
+  max-width: none;
+  gap: 4px;
+}
+.readerMain .viewExtras .readerExtras .ico {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 8px;
+}
+.readerMain .viewExtras .readerExtras .ico:after,
+.readerMenu .ico:after,
+.readerMain .toolbox:not([data-labels]) button:after {
+  content: attr(aria-label);
+}
+.readerMain .readerBar .viewExtras .screenToggle {
+  margin: 0;
+  width: 100%;
+  padding: 0 10px;
+  gap: 8px;
+}
+.readerMain .readerBar .viewExtras .readerExtras:empty {
+  display: none;
+}
+.readerMain .readerBar .viewExtras .readerExtras:not(:empty) {
+  display: grid;
+  width: 100%;
+  max-width: none;
+  overflow: visible;
+}
+.readerMain .readerBar .viewExtras .readerExtras .ico {
+  width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+.readerMain .readerBar .readerActions .layoutChoices .zoom {
+  position: static;
+  transform: none;
+}
+.readerMain .activeSection .meter .bar > span {
+  background: #50836a;
+}
+.readerMain .activeSection .counterHead .mode[data-simple] {
+  padding: 0 6px;
+  height: 26px;
+  font-size: 12px;
+}
+.readerMain .activeSection .counterHead .mode[data-simple] svg {
+  display: none;
+}
+.readerMain .readerBar .viewExtras .zoom button {
+  position: static;
+}
+
+@media (min-width: 1081px) {
+  .readerMain .pdfLayout:not(.viewOnly) .viewExtras {
+    display: none;
+  }
+}
+@media (min-width: 661px) {
+  .readerMain .pdfLayout:not(.viewOnly) .viewExtras :is(.zoom, .screenToggle) {
+    display: none;
+  }
+}
+.readerHeader .openHelp kbd {
+  display: none;
+}
+@media (min-width: 1200px) {
+  .readerHeader .openHelp kbd {
+    font: 500 12px system-ui;
+    display: inline-block;
+    border: 1px solid var(--edge);
+    background: white;
+    border-radius: 4px;
+    padding: 0 5px;
+  }
+}
+
+.readerMain .activeSection .counterHead .mode:not([data-simple]) {
+  white-space: normal;
+  height: auto;
+  min-height: 29px;
+}
+.readerMain .activeSection .meter .sideLabel .chartArrow {
+  align-self: flex-end;
+}
+.readerMain .sectionGear svg {
+  color: inherit;
+}
+.sectionSettings .menuItem {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  justify-content: flex-start;
+  text-align: start;
+}
+.sectionSettings .menuItem svg:last-child {
+  margin-inline-start: auto;
+}
+@media (max-width: 660px) {
+  .app .readerHeader .headerIdentity .openHelp {
+    width: auto;
+    max-width: 34vw;
+  }
+  .readerHeader .headerMore .newsDot {
+    position: absolute;
+    top: 5px;
+    right: 3px;
+  }
+  .readerMain .activeSection .meter > .mobileFace {
+    grid-area: 2/3/3/4;
+    display: flex;
+    gap: 3px;
+    background: var(--mint);
+    border-radius: 18px;
+    padding: 3px 7px;
+  }
+  .readerMain .activeSection .meter > .mobileFace:empty,
+  .readerMain .activeSection .countWrap .sideLabel {
+    display: none;
+  }
+  .mobileFace em,
+  .mobileFace .chartArrow {
+    padding: 0;
+    background: none;
+  }
+  .readerMain .readerBar:has(.pdfLayout) .pagePick span {
+    display: inline;
+  }
+  .readerMain .readerBar:has(.pdfLayout) .pagePick {
+    width: auto;
+    gap: 3px;
+    padding: 0;
+  }
+  .readerMain .readerBar:has(.pdfLayout) .pagePick svg {
+    display: block;
+    width: 12px;
+  }
+  .readerMain .activeSection .counterHead .headStitches .liveStitches {
+    white-space: normal;
+    height: auto;
+    min-height: 30px;
+  }
+  .readerMain .activeSection .meter .alertsSlot .alerts {
+    width: 100%;
+    font-size: 12px;
+    padding: 5px 8px;
+  }
+  .readerMain .activeSection .meter .counterHead .headStitches button svg {
+    display: none;
+  }
+  .readerMain dialog:has(.readerMenu, .sectionSettings, .turnOptions) {
+    width: 100%;
+    max-width: 100%;
+    max-height: 90dvh;
+    margin: auto 0 0;
+    border-radius: 20px 20px 0 0;
+  }
+  .readerMain dialog:has(.readerMenu, .sectionSettings, .turnOptions) .modal {
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 365px) {
+  .readerMain .readerBar:has(.pdfLayout) .pagePick svg {
+    display: none;
+  }
+  .readerMain .activeSection .meter .headStitches .liveStitches {
+    font-size: 12px;
+  }
+  .readerMain .activeSection .meter .sectionGear {
+    padding-inline: 6px;
+  }
+}
+
+.readerMain .viewExtras .screenToggle span {
+  display: inline;
+}
+.readerMenu h3,
+.sectionSettings h3 {
+  font-size: 14px;
+  color: var(--muted);
+  margin: 13px 0 9px;
+  overflow-wrap: anywhere;
+}
+.readerMenu > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.readerMenu .ico {
+  width: 100%;
+  height: auto;
+  min-height: 48px;
+  background: var(--tint);
+  color: var(--green);
+  font-weight: 620;
+  justify-content: start;
+  text-align: start;
+  padding: 8px 10px;
+  gap: 8px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.readerMenu .ico[aria-pressed='true'] {
+  background: var(--mint);
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+.sectionSettings .menuItem {
+  font-size: 15px;
+  line-height: 1.35;
+  min-height: 46px;
+}
+.sectionGear {
+  font-size: 13px;
+  font-weight: 650;
+  min-height: 34px;
+  border-radius: 9px;
+  padding: 5px 9px;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.sectionGear svg {
+  color: inherit;
+}
+.readerMain .toolbox:not([data-labels]) {
+  border-radius: 0;
+  border: 0;
+  background: #fff;
+  box-shadow: none;
+  gap: 3px;
+}
+.readerMain .toolbox:not([data-labels]) .ico {
+  flex-direction: column;
+  gap: 4px;
+  flex-shrink: 0;
+  line-height: 1.15;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  border-radius: 10px;
+}
+.readerMain .toolbox:not([data-labels]) .ico[aria-pressed='true'] {
+  background: var(--mint);
+  color: var(--green);
+}
+.readerMain .toolbox [data-tool='pan'] {
+  order: -6;
+}
+.readerMain .toolbox [data-tool='bookmark'] {
+  order: -5;
+}
+.readerMain .toolbox [data-tool='portal'] {
+  order: -4;
+}
+.readerMain .toolbox .symbolButton {
+  order: -3;
+}
+.readerMain .toolbox [data-tool='highlight'] {
+  order: -2;
+}
+.readerMain .toolbox [data-tool='pen'] {
+  order: -1;
+}
+.readerMain .toolbox .barMore {
+  order: 4;
+}
+@media (min-width: 661px) {
+  .readerMain .desk .toolbox:not([data-labels]) {
+    inset: 0 auto 0 0;
+    width: 86px;
+    max-height: none;
+    padding: 10px 7px;
+    border-right: 1px solid var(--edge);
+  }
+  .readerMain .toolbox:not([data-labels]) .ico {
+    width: 100%;
+    min-height: 55px;
+    height: auto;
+    padding: 5px 2px;
+  }
+  .readerMain .toolbox .barAdd {
+    display: none;
+  }
+  .readerMain .toolbox:not([data-labels]) .split {
+    margin-top: 5px;
+  }
+  .readerMain .toolbox .split:before {
+    display: none;
+  }
+  .readerMain .desk:has(> .toolbox) > .paperScroll {
+    left: 86px;
+  }
+  .readerMain .desk > .paperScroll > .centering {
+    padding-inline: 24px;
+  }
+  .readerMain .desk > .paperScroll > .centering:has(.crop:only-child):not(.focused) {
+    padding-top: 22px;
+  }
+  .readerMain .desk :is(.palette, .floatHint) {
+    left: 96px;
+  }
+}
+@media (min-width: 886px) {
+  .readerMain .progressPane {
+    border-inline-start: 1px solid var(--edge);
+  }
+  .readerMain.panelLeft .progressPane {
+    border-inline-start: 0;
+    border-inline-end: 1px solid var(--edge);
+  }
+  .readerMain .meter {
+    padding: 18px 20px 12px;
+  }
+  .readerMain .meter .counterHead {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .readerMain .counterHead > button:first-child {
+    flex: 1;
+    min-width: 75px;
+    justify-content: flex-start;
+  }
+  .readerMain .activeSection .countWrap .sideLabel {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 4px;
+  }
+  .readerMain .activeSection .countWrap .sideLabel em {
+    justify-self: end;
+  }
+  .readerMain .activeSection .countWrap .sideLabel .liveStitches {
+    grid-column: 1/-1;
+    justify-self: end;
+  }
+  .readerMain .numeric button {
+    font-size: 50px;
+  }
+  .readerMain .countWrap {
+    margin: 15px 0 9px;
+  }
+  .readerMain .rowSummary {
+    margin-top: 8px;
+    padding-top: 8px;
+  }
+  .readerMain .readerSections {
+    display: grid;
+    border-top: 1px solid var(--edge);
+    padding: 18px 20px;
+    gap: 6px;
+    order: 3;
+  }
+  .readerSections h3 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 16px;
+    margin: 0 0 6px;
+  }
+  .readerSections h3 small,
+  .readerSections button small {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .readerSections button {
+    justify-content: start;
+    text-align: start;
+    border-radius: 10px;
+    padding: 9px 10px;
+    gap: 10px;
+    font-size: 15px;
+    font-weight: 640;
+    min-height: 48px;
+  }
+  .readerSections button b {
+    border-radius: 7px;
+    background: var(--tint);
+    min-width: 30px;
+    line-height: 30px;
+    text-align: center;
+  }
+  .readerSections button span {
+    overflow-wrap: anywhere;
+  }
+  .readerSections button small {
+    margin-inline-start: auto;
+    white-space: nowrap;
+  }
+  .readerSections button[aria-current] {
+    background: var(--mint);
+    color: var(--green);
+  }
+  .readerSections button[aria-current] b {
+    background: white;
+  }
+}
+@media (max-width: 1080px) {
+  .readerMain .readerBar > .readerActions > .readerExtras {
+    display: none;
+  }
+}
+
+@media (max-width: 660px) {
+  .app > header.readerHeader {
+    min-height: 52px;
+    gap: 2px;
+    padding: 5px 10px;
+  }
+  .readerHeader .headerMore {
+    display: flex;
+    position: relative;
+    min-width: 34px;
+    min-height: 38px;
+    border-radius: 10px;
+  }
+  .readerHeader[data-expanded] .headerMore {
+    background: var(--mint);
+  }
+  .app > header.readerHeader:not([data-expanded]) {
+    flex-direction: row;
+    align-items: center;
+    gap: 5px;
+  }
+  .readerHeader:not([data-expanded]) .headerIdentity {
+    flex: 1;
+    min-width: 0;
+  }
+  .readerHeader:not([data-expanded]) .headerActions {
+    flex: none;
+    gap: 1px;
+  }
+  .readerHeader:not([data-expanded]) .headerActions > :not(.headerMore, .viewControls),
+  .readerHeader:not([data-expanded]) .viewControls > :not(.screenTools),
+  .readerHeader:not([data-expanded]) .viewControls:before,
+  .readerHeader:not([data-expanded]) .lightSwitch {
+    display: none;
+  }
+  .readerHeader:not([data-expanded]) .headerIdentity .saveStatus {
+    padding: 0;
+    width: 22px;
+    min-width: 22px;
+    margin-left: 0;
+  }
+  .readerHeader:not([data-expanded]) .headerIdentity .saveStatus span,
+  .readerHeader:not([data-expanded]) .headerIdentity .saveStatus:after {
+    display: none;
+  }
+  .app > .readerHeader .headerIdentity {
+    gap: 4px;
+  }
+  .readerHeader:not([data-expanded]) .headerIdentity .libraryBtn {
+    min-width: 30px;
+    padding: 0;
+  }
+  .readerHeader:not([data-expanded]) .headerIdentity .bookIdentity {
+    flex: 1;
+  }
+  .readerHeader .headerIdentity .openHelp span {
+    font-size: 12px;
+  }
+  .readerHeader[data-expanded] .headerActions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+    padding-block: 4px;
+    max-height: 38dvh;
+    overflow: auto;
+  }
+  .readerHeader[data-expanded] :is(.workShortcuts, .viewControls, .screenTools) {
+    display: contents;
+  }
+  .readerHeader[data-expanded] .headerActions button:not(.timerToggle) {
+    width: 100%;
+    height: auto;
+    min-height: 40px;
+    white-space: normal;
+    line-height: 1.2;
+    font-size: 13px;
+    gap: 6px;
+    background: var(--tint);
+    color: var(--green);
+  }
+  .readerHeader[data-expanded] .headerActions button svg {
+    width: 17px;
+  }
+  .readerHeader[data-expanded] .headerActions :is(.toolsButton, .add, .logButton) span {
+    display: inline;
+  }
+  .readerHeader[data-expanded]
+    .headerActions
+    :is(.headerMore, .openNews, .openSettings, .patternLock, .lightSwitch):after {
+    content: attr(aria-label);
+  }
+  .readerHeader[data-expanded] .headerActions .logControls {
+    width: 100%;
+  }
+  .readerHeader[data-expanded] .headerActions .headerMore {
+    background: var(--mint);
+  }
+  .readerHeader[data-expanded] .headerActions .lightSwitch[aria-pressed='true'] {
+    background: #ffe5b7;
+  }
+  .readerHeader[data-expanded] .headerActions .viewControls:before {
+    display: none;
+  }
+  .readerHeader[data-expanded] .headerActions .openNews .newsDot {
+    right: 4px;
+    top: 4px;
+  }
+  .readerHeader[data-expanded] .headerActions .logButton.timing {
+    min-width: 0;
+  }
+  .readerHeader[data-expanded] .headerActions .swapLayout {
+    display: none;
+  }
+  .readerHeader .headerMore {
+    order: 4;
+  }
+  .readerHeader .headerIdentity .openHelp {
+    display: flex;
+    gap: 4px;
+    padding: 0 4px;
+    background: transparent;
+    color: var(--green);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .readerHeader .headerIdentity .openHelp .searchLong {
+    display: inline;
+  }
+  .readerHeader .headerIdentity .openHelp svg {
+    width: 17px;
+  }
+  .readerHeader .headerIdentity .bookName {
+    font-size: 15px;
+  }
+  .readerHeader .headerActions .patternLock {
+    min-width: 34px;
+  }
+  .readerHeader[data-expanded] .headerActions {
+    gap: 3px;
+    flex-wrap: wrap;
+  }
+  .readerHeader[data-expanded] .headerActions button {
+    min-width: 32px;
+    padding-inline: 6px;
+  }
+  .readerMain .readerBar {
+    height: 46px;
+    gap: 2px;
+    padding: 0 8px;
+  }
+  .readerMain .readerBar > .zoom,
+  .readerMain .readerBar > .readerActions > .screenToggle {
+    display: none;
+  }
+
+  .readerMain .readerBar .readerActions {
+    gap: 2px;
+  }
+  .readerMain .readerBar .readerActions :is(.rotatePage, .focusBtn, .pdfLayout > .ico) {
+    padding: 0 6px;
+    font-size: 13px;
+    gap: 4px;
+    margin: 0;
+    min-width: 0;
+    width: auto;
+  }
+  .readerMain .readerBar .readerActions .pdfLayout {
+    margin: 0;
+  }
+  .readerMain .readerBar .readerActions .pdfLayout > .ico span {
+    display: inline;
+  }
+  .readerMain .readerBar > .row:first-child {
+    gap: 1px;
+  }
+  .readerMain .readerBar .pagePick span {
+    width: auto;
+  }
+  .readerMain .readerBar .pagePick {
+    white-space: nowrap;
+  }
+
+  .readerMain .activeSection .meter .headStitches .liveStitches {
+    font-weight: 650;
+  }
+  .readerMain .activeSection .meter .liveStitches[data-empty] {
+    font-size: 12px;
+  }
+  .readerMain .activeSection .counterHead .mode[data-simple] {
+    display: flex;
+  }
+  .readerMain .desk:has(> .reference) > .paperScroll {
+    bottom: auto;
+  }
+  .readerMain .desk .activeRowTag {
+    font-size: 10px;
+    line-height: 1;
+    padding: 3px;
+    border-radius: 4px;
+  }
+  .readerMain .toolbox:not([data-labels]) .ico[data-tool='bookmark'] {
+    flex-grow: 1.35;
+  }
+  .readerMain .readerBar > .row:first-child .ico {
+    width: 29px;
+  }
+  .readerMain .desk:not(:has(> .reference)) > .paperScroll {
+    bottom: 62px;
+  }
+  .readerMain .desk > .paperScroll > .centering {
+    padding: 10px 9px 28px;
+  }
+  .readerMain .desk > .paperScroll > .centering.focused {
+    padding-block: 36px 54px;
+  }
+  .readerMain .desk .toolbox:not([data-labels]) {
+    top: auto;
+    inset-inline: 0;
+    bottom: 0;
+    transform: none;
+    max-width: none;
+    width: 100%;
+    padding: 4px 6px;
+    border-top: 1px solid var(--edge);
+    height: 62px;
+    gap: 1px;
+  }
+  .readerMain .toolbox:not([data-labels]) .ico {
+    display: none;
+    min-width: 0;
+    width: auto;
+    height: 100%;
+    min-height: 0;
+    flex: 1 1 0;
+    gap: 4px;
+    line-height: 1.1;
+    font-size: 12px;
+    padding: 0 1px;
+  }
+  .readerMain
+    .toolbox:not([data-labels])
+    .ico:is(
+      [data-tool='pan'],
+      [data-tool='bookmark'],
+      [data-tool='highlight'],
+      [data-tool='sticky'],
+      .barMore,
+      .barAdd
+    ) {
+    display: flex;
+  }
+  .readerMain .toolbox:not([data-labels]) .ico[data-tool]:after {
+    content: attr(data-caption);
+  }
+  .readerMain .toolbox:not([data-labels]) .ico.barAdd:after {
+    content: attr(data-caption);
+  }
+  .readerMain .toolbox:not([data-labels]) .ico svg {
+    width: 20px;
+    height: 20px;
+  }
+  .readerMain .toolbox:not([data-labels]) .ico[aria-pressed='true'][data-tool] {
+    display: flex;
+  }
+  .readerMain
+    .toolbox:not([data-labels]):has(
+      [aria-pressed='true'][data-tool]:not(
+          [data-tool='pan'],
+          [data-tool='bookmark'],
+          [data-tool='highlight'],
+          [data-tool='sticky']
+        )
+    )
+    .barAdd {
+    display: none;
+  }
+  .readerMain .toolbox:not([data-labels]) .ico[data-tool='portal']:after {
+    content: attr(aria-label);
+  }
+  .readerMain .toolbox .barAdd {
+    color: var(--green);
+  }
+  .readerMain .activeSection .meter {
+    padding: 9px 15px calc(12px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--edge);
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 6px 7px;
+  }
+  .readerMain .activeSection .meter > * {
+    grid-column: 1/-1;
+    grid-row: auto;
+  }
+  .readerMain .activeSection .meter > .counterHead {
+    grid-area: 1/1/2/-1;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .readerMain .activeSection .meter > .sectionBar,
+  .readerMain .activeSection .meter > .rowDetails:not(:has(.hasLocalRow)),
+  .readerMain .activeSection .meter > .alertsSlot .mobileStitches,
+  .readerMain .activeSection .numeric small {
+    display: none;
+  }
+  .readerMain .activeSection .headStitches {
+    display: flex;
+    min-width: 0;
+  }
+  .readerMain .activeSection .headStitches .liveStitches {
+    display: flex;
+    background: none;
+    padding: 0 3px;
+    font-size: 14px;
+  }
+  .readerMain .activeSection .counterHead > button:first-child {
+    max-width: 45%;
+    font-size: 15px;
+    min-width: 52px;
+  }
+  .readerMain .activeSection .counterHead:has(.mode[data-simple]) {
+    gap: 4px;
+  }
+  .readerMain .activeSection .counterHead > button:first-child svg {
+    display: none;
+  }
+  .readerMain .activeSection .sectionGear {
+    margin-inline-start: auto;
+  }
+  .readerMain .activeSection .meter > .countWrap {
+    grid-area: 2/1/3/2;
+    margin: 0;
+  }
+  .readerMain .activeSection .meter > .alertsSlot {
+    grid-area: 2/2/3/3;
+    justify-self: center;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .readerMain .activeSection .meter > .alertsSlot .alerts span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .readerMain .activeSection .meter > .alertsSlot .alerts {
+    max-height: 64px;
+    overflow: auto;
+  }
+  .readerMain .activeSection .meter > .bar {
+    grid-area: 3/1/4/-1;
+    margin: 0 0 4px;
+  }
+  .readerMain .activeSection .meter > .actions {
+    grid-area: 4/1/5/-1;
+    gap: 7px;
+    padding-inline-end: 50px;
+  }
+  .readerMain .activeSection .meter > .recentButton {
+    grid-area: 4/1/5/-1;
+    justify-self: end;
+    border-radius: 10px;
+    background: var(--tint);
+    width: 42px;
+    height: 45px;
+    margin: 0;
+    padding: 0;
+    justify-content: center;
+  }
+  .readerMain .activeSection .meter > .recentButton > :not(:first-child) {
+    display: none;
+  }
+  .readerMain .activeSection .meter > .recentButton svg {
+    width: 19px;
+    height: 19px;
+  }
+  .readerMain .activeSection .meter .actions .primary {
+    flex: 1;
+    height: 49px;
+  }
+  .readerMain .activeSection .meter .actions .ico {
+    width: 53px;
+  }
+
+  .readerMain .activeSection .meter > .rowDetails {
+    margin: 0;
+  }
+}
+@media (max-width: 380px) {
+  .readerMain .activeSection .meter {
+    padding-inline: 9px;
+  }
+  .readerMain .readerBar .readerActions :is(.rotatePage, .focusBtn, .pdfLayout > .ico) {
+    padding-inline: 4px;
+    gap: 2px;
+    font-size: 12px;
+  }
+  .readerMain .readerBar > .row:first-child .ico {
+    width: 25px;
+  }
+  .readerMain .readerBar:has(.pdfLayout) .pagePick span {
+    display: none;
+  }
+  .readerMain .toolbox:not([data-labels]) .ico {
+    font-size: 11px;
+  }
+}
+
+.readerMain .activeRowTag {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 7px);
+  transform: translateY(-50%);
+  background: var(--orange, #c74e2a);
+  color: white;
+  border-radius: 5px;
+  padding: 3px 5px;
+  line-height: 1;
+  font-size: 12px;
+  font-weight: 700;
+  pointer-events: none;
+}
+.readerMain .rowBand[data-direction='rtl'] .activeRowTag {
+  left: calc(100% + 7px);
+  right: auto;
+}

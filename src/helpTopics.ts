@@ -174,7 +174,7 @@ export const topics: HelpTopic[] = [
       },
       {
         name: '사진 스캔 보정',
-        path: ['도안 상단'],
+        path: ['도안 상단', '보기'],
         icon: ScanLine,
         details: [
           '사진을 연 뒤 햇빛 왼쪽의 스캔 버튼을 눌러요. 네 모서리를 맞추고 밝기와 선명도를 조절하세요. 원본으로 → 적용을 누르면 이 쪽의 보정을 지울 수 있어요.',
@@ -191,7 +191,7 @@ export const topics: HelpTopic[] = [
       {
         name: '페이지 회전',
         icon: RotateCcw,
-        path: ['도구 모음','페이지 회전'],
+        path: ['도안 상단', '회전'],
         aliases: '가로로 된 도안 가로 페이지 돌리기 돌려서 보기 가로 도안 가로로 보기 세로 방향 회전 sideways landscape rotate page 横向き 回転 旋转 横向 girar página',
         details: ['현재 쪽만 왼쪽이나 오른쪽으로 90° 돌려요. 방향은 쪽마다 저장돼요.'],
       },
@@ -243,7 +243,7 @@ export const topics: HelpTopic[] = [
       },
       {
         name: '전체화면',
-        path: ['도안 상단'],
+        path: ['도안 상단', '보기'],
         icon: Maximize,
         details: [
           '전체화면 버튼을 누르면 브라우저 탭과 주소창은 그대로 두고 도안을 창 너비로 넓혀요. 단갈피 화면은 전체화면 종료 또는 Esc로 되돌려요. Windows에서는 F11로 브라우저 전체화면을 켜고 끌 수 있어요.',
@@ -301,7 +301,7 @@ export const topics: HelpTopic[] = [
       },
       {
         name: '포탈',
-        path: ['도구 모음'],
+        path: ['도구 모음', '더보기'],
         icon: Orbit,
         details: [
           '여러 쪽인 도안에서 포탈을 누르고 출발 위치를 찍으세요. 연결할 쪽을 고른 뒤 도착할 곳을 누르거나 차트를 드래그해 저장하세요.',
@@ -311,7 +311,7 @@ export const topics: HelpTopic[] = [
       },
       {
         name: '책갈피와 참고 자료',
-        path: ['도안 상단'],
+        path: ['도안 상단', '보기'],
         icon: BookmarkCheck,
         details: [
           '책갈피 도구에서 ＋ 추가를 누르면 기존 위치를 남긴 채 새 책갈피를 놓을 수 있어요. 도안 상단의 책갈피 아이콘에서 이름을 바꾸거나 저장한 위치로 이동하세요.',
@@ -320,7 +320,7 @@ export const topics: HelpTopic[] = [
       },
       {
         name: '코 마커',
-        path: ['도구 모음'],
+        path: ['도구 모음', '더보기'],
         icon: Columns2,
         details: ['멈춘 코를 눌러 세로로 표시하세요. 코 마커를 다시 누르면 세로선이 사라져요.'],
         aliases: '세로줄 세로선',
@@ -338,7 +338,7 @@ export const topics: HelpTopic[] = [
       },
       {
         name: '붙임 메모 모두 숨기기',
-        path: ['도구 모음'],
+        path: ['도구 모음', '더보기'],
         icon: EyeOff,
         details: [
           '편집 도구는 메모 옆에, 휴대폰에서는 도안 아래쪽에 나타나요. 완료를 누르거나 도안의 다른 곳을 누르면 편집이 끝나요. 도구 모음의 눈 아이콘으로 메모를 모두 숨기거나 다시 볼 수 있어요.',
@@ -356,7 +356,7 @@ export const topics: HelpTopic[] = [
       },
       {
         name: '펜',
-        path: ['도구 모음'],
+        path: ['도구 모음', '더보기'],
         icon: PenLine,
         details: [
           '원하는 굵기와 색을 고르고 도안 위에 그리세요. 굽은 화살표로 필기를 취소하거나 다시 실행해요.',
@@ -365,7 +365,7 @@ export const topics: HelpTopic[] = [
       },
       {
         name: '체크',
-        path: ['도구 모음'],
+        path: ['도구 모음', '더보기'],
         icon: CircleCheck,
         details: [
           '체크는 다시 누르면 지워져요. 코 마커로 멈춘 코를, 작업 관리의 참고 고정으로 범례를 표시하세요.',
@@ -383,7 +383,7 @@ export const topics: HelpTopic[] = [
       },
       {
         name: '지우개',
-        path: ['도구 모음'],
+        path: ['도구 모음', '더보기'],
         icon: Eraser,
         details: ['굵기를 고르고 필기 위를 문지르세요. 초록줄은 책갈피 도구에서 ‘지우기’로 지워요.'],
         aliases: '초록줄 지우기 삭제 굵기',
@@ -450,7 +450,7 @@ export const topics: HelpTopic[] = [
       },
       {
         name: '부분 반복',
-        path: ['구간 지정'],
+        path: ['구간 설정', '부분 반복'],
         icon: Repeat2,
         details: [
           '반복할 첫 단과 끝 단을 차례로 누르고 첫 번째를 포함한 총 횟수를 정해 적용하세요. 다른 구간도 같은 방법으로 추가할 수 있어요.',
@@ -544,13 +544,13 @@ export const topics: HelpTopic[] = [
       {
         name: '차트 회전',
         icon: Grid2X2,
-        path: ['차트 ↑','차트 회전'],
+        path: ['구간 설정', '차트 조정'],
         details: ['도안이 옆으로 누워 있으면 회전 버튼을 누르고 적용하세요. 단수를 확인하고 저장하면 집중 모드에서 이 구간만 돌아가요.'],
       },
       {
         name: '네 모서리 맞춤',
         icon: Grid2X2,
-        path: ['구간 지정', '차트 ↑'],
+        path: ['구간 설정', '차트 조정'],
         details: ['차트 격자에 맞춰 네 모서리를 각각 움직이면 기울어진 차트도 단에 맞춰 표시돼요.'],
       },
       {
@@ -757,7 +757,7 @@ export const topics: HelpTopic[] = [
     entries: [
       {
         name: '기호 사전',
-        path: ['도구 모음'],
+        path: ['도구 모음', '더보기'],
         icon: BookOpen,
         details: ['도구 모음에서 책 아이콘을 눌러 M1L과 M1R의 차이를 그림으로 비교해 보세요.'],
         aliases: '영문 약어 뜨개 기호',
