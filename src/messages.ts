@@ -2989,6 +2989,8 @@ export const messages: Record<string, readonly [string, string, string, string]>
   단: [' rows', '段', '行', ' vtas.'],
   수정: ['Edit', '編集', '编辑', 'Editar'],
   '구간 목록': ['Sections', '区間一覧', '区段列表', 'Secciones'],
+  '구간 목록 접기': ['Collapse sections', '区間一覧を折りたたむ', '收起区段列表', 'Contraer secciones'],
+  '구간 목록 펼치기': ['Expand sections', '区間一覧を開く', '展开区段列表', 'Expandir secciones'],
   '구간 추가': ['Add section', '区間追加', '添加区段', 'Añadir sección'],
   '구간 복제': ['Duplicate section', '区間を複製', '复制区段', 'Duplicar sección'],
   '{0} 사본': ['{0} copy', '{0} のコピー', '{0} 副本', 'Copia de {0}'],

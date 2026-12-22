@@ -129,16 +129,56 @@ function SectionBar({ b, open, children }: Pick<Base, 'b' | 'open'> & { children
   )
 }
 
+function SectionList({ count, add, children }: { count: number; add?: () => void; children: ReactNode }) {
+  const listId = useId()
+  const key = 'dangalpi.sections.collapsed.' + (add ? 'manager' : 'reader')
+  const [expanded, setExpanded] = useState(() => {
+    try {
+      return localStorage.getItem(key) !== '1'
+    } catch {
+      return true
+    }
+  })
+  function toggle() {
+    setExpanded(!expanded)
+    try {
+      if (expanded) localStorage.setItem(key, '1')
+      else localStorage.removeItem(key)
+    } catch {
+      // The toggle also works when device storage is unavailable.
+    }
+  }
+  const label = tr(expanded ? '구간 목록 접기' : '구간 목록 펼치기')
+  return (
+    <div className={add ? 'sections' : 'readerSections'}>
+      <div className="spread">
+        <h3 className="grow">
+          <button
+            type="button"
+            className="sectionListToggle"
+            aria-label={label}
+            title={label}
+            aria-expanded={expanded}
+            aria-controls={listId}
+            onClick={toggle}
+          >
+            {add && <Layers />}
+            {tr('구간 목록')} <small>{count}</small>
+            {expanded ? <ChevronDown /> : <ChevronRight />}
+          </button>
+        </h3>
+        {add && <Icon icon={Plus} label={tr('구간 추가')} onClick={add} />}
+      </div>
+      <div className="sectionListItems" hidden={!expanded} id={listId}>
+        {children}
+      </div>
+    </div>
+  )
+}
+
 export function Sections({ b, open, select, go }: Props) {
   return (
-    <div className="sections">
-      <div className="spread">
-        <h3>
-          <Layers />
-          {tr('구간 목록')} <small>{b.regions.length}</small>
-        </h3>
-        <Icon icon={Plus} label={tr('구간 추가')} onClick={select} />
-      </div>
+    <SectionList count={b.regions.length} add={select}>
       {b.index > 0 && <SectionBar b={b} open={open} />}
       {b.regions.slice(b.index).map((s, offset) => {
         const i = b.index + offset
@@ -158,7 +198,7 @@ export function Sections({ b, open, select, go }: Props) {
         )
       })}
       {!b.regions.length && <p>{tr('도안을 드래그해 첫 구간을 지정하세요.')}</p>}
-    </div>
+    </SectionList>
   )
 }
 export function Tasks({ r, open }: { r: Region; open: Base['open'] }) {
@@ -819,10 +859,7 @@ export function Progress(props: Props) {
       </div>
       {props.feedback}
       {readingSection && !locked && b.regions.length > 0 && (
-        <div className="readerSections">
-          <h3>
-            {tr('구간 목록')} <small>{b.regions.length}</small>
-          </h3>
+        <SectionList count={b.regions.length}>
           {b.regions.map((region, index) => (
             <button
               key={index}
@@ -834,7 +871,7 @@ export function Progress(props: Props) {
               <small>{tr('{0}쪽', region.page + 1)}</small>
             </button>
           ))}
-        </div>
+        </SectionList>
       )}
       <Counters b={b} open={open} edit={edit} locked={locked} />
     </aside>

@@ -1,6 +1,41 @@
 import { test, expect } from '@playwright/test'
 import { openWorkspace } from './openWorkspace'
 
+test('section lists collapse independently without changing progress or hiding add', async ({ page }) => {
+  await openWorkspace(page, '/')
+  const reader = page.locator('.readerSections')
+  const active = reader.locator('[aria-current="step"]')
+  const toggle = reader.locator('.sectionListToggle')
+  await expect(active).toBeVisible()
+  const title = await active.innerText()
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(active).toBeHidden()
+  await expect(page.getByTestId('active-row')).toBeVisible()
+  await page.reload()
+  await expect(toggle).toHaveAccessibleName('구간 목록 펼치기')
+  await expect(active).toBeHidden()
+  await toggle.press('Enter')
+  await expect(active).toHaveText(title, { useInnerText: true })
+  await page.setViewportSize({ width: 375, height: 812 })
+  const manage = async () => {
+    await page.getByRole('button', { name: '구간 설정', exact: true }).click()
+    await page.getByRole('button', { name: '작업 관리', exact: true }).click()
+  }
+  const dialog = page.getByRole('dialog')
+  await manage()
+  await dialog.getByRole('button', { name: '구간 목록 접기' }).click()
+  await expect(dialog.locator('.sectionRow.active')).toBeHidden()
+  await expect(dialog.getByRole('button', { name: '구간 추가', exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await manage()
+  await dialog.getByRole('button', { name: '구간 목록 펼치기' }).click()
+  await expect(dialog.locator('.sectionRow.active')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await expect(active).toBeVisible()
+})
+
 test('phone surfaces page rotation and section controls without covering the active row', async ({
   page,
 }) => {

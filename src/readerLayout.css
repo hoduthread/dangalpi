@@ -7,6 +7,18 @@
 .readerSections {
   display: none;
 }
+.sectionListToggle {
+  width: 100%;
+  min-height: 44px;
+  justify-content: flex-start;
+  font: inherit;
+  text-align: start;
+  border-radius: 8px;
+}
+.sectionListToggle svg:last-child {
+  margin-inline-start: auto;
+  color: inherit;
+}
 .readerHeader .openHelp {
   margin-inline-start: auto;
 }
@@ -448,23 +460,19 @@
   .readerMain .readerSections {
     display: grid;
     border-top: 1px solid var(--edge);
-    padding: 18px 20px;
-    gap: 6px;
+    padding: 8px 20px;
     order: 3;
   }
-  .readerSections h3 {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 16px;
-    margin: 0 0 6px;
+  .readerSections .sectionListItems:not([hidden]) {
+    display: grid;
+    gap: 6px;
+    padding: 2px 0 10px;
   }
-  .readerSections h3 small,
   .readerSections button small {
     font-size: 13px;
     color: var(--muted);
   }
-  .readerSections button {
+  .readerSections .sectionListItems button {
     justify-content: start;
     text-align: start;
     border-radius: 10px;
@@ -484,7 +492,7 @@
   .readerSections button span {
     overflow-wrap: anywhere;
   }
-  .readerSections button small {
+  .readerSections .sectionListItems button small {
     margin-inline-start: auto;
     white-space: nowrap;
   }
