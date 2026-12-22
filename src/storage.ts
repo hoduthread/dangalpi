@@ -502,6 +502,13 @@ export function checkBook(b: Book) {
   }
   if (
     !['pdf', 'image', 'demo', 'text'].includes(b.kind) ||
+    (b.pageTurns !== undefined &&
+      (!b.pageTurns ||
+        typeof b.pageTurns !== 'object' ||
+        Array.isArray(b.pageTurns) ||
+        Object.entries(b.pageTurns).some(
+          ([key, turn]) => String(Number(key)) !== key || !page(Number(key)) || ![1, 2, 3].includes(turn),
+        ))) ||
     (b.scans !== undefined && (b.kind !== 'image' || !validScans(b.scans, b.pages))) ||
     (b.gauge !== undefined && !validGauge(b.gauge)) ||
     (b.materials !== undefined && !validMaterials(b.materials)) ||

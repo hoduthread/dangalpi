@@ -36,11 +36,13 @@ type Tab = 'news' | 'feedback'
 export function NewsDialog({
   close,
   direct,
+  rotate,
   unread,
   read,
 }: {
   close: () => void
   direct: boolean
+  rotate?: () => void
   unread: boolean
   read: () => void
 }) {
@@ -179,7 +181,11 @@ export function NewsDialog({
         tabIndex={0}
       >
         {tab === 'news' && (
-          <ReleaseNotes read={read} feedback={feedbackEnabled ? () => switchTab('feedback') : undefined} />
+          <ReleaseNotes
+            read={read}
+            rotate={message || email || sending ? undefined : rotate}
+            feedback={feedbackEnabled ? () => switchTab('feedback') : undefined}
+          />
         )}
       </div>
       {feedbackEnabled && (

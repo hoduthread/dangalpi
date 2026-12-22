@@ -189,6 +189,20 @@ export const topics: HelpTopic[] = [
     examples: ['확대', '집중 모드', '전체화면'],
     entries: [
       {
+        name: '페이지 회전',
+        icon: RotateCcw,
+        path: ['도구 모음','페이지 회전'],
+        aliases: '가로로 된 도안 가로 페이지 돌리기 돌려서 보기 가로 도안 가로로 보기 세로 방향 회전 sideways landscape rotate page 横向き 回転 旋转 横向 girar página',
+        details: ['현재 쪽만 왼쪽이나 오른쪽으로 90° 돌려요. 방향은 쪽마다 저장돼요.'],
+      },
+      {
+        name: '선택 영역만 회전',
+        icon: RotateCcw,
+        path: ['페이지 회전','선택 영역만 회전'],
+        aliases: '차트 돌리기 차트 회전 가로 차트 가로 도안 부분 회전 rotate selection rotate chart',
+        details: ['돌려 볼 부분을 드래그하면 참고 창에 90° 돌려서 보여 줘요. 참고 창에서 방향을 바꿀 수 있어요.'],
+      },
+      {
         name: '페이지 미리보기',
         path: ['도안 상단'],
         icon: ChevronDown,
@@ -530,7 +544,7 @@ export const topics: HelpTopic[] = [
       {
         name: '차트 회전',
         icon: Grid2X2,
-        path: ['차트 ↑','네 모서리 맞춤'],
+        path: ['차트 ↑','차트 회전'],
         details: ['도안이 옆으로 누워 있으면 회전 버튼을 누르고 적용하세요. 단수를 확인하고 저장하면 집중 모드에서 이 구간만 돌아가요.'],
       },
       {

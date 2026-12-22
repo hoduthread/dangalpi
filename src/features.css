@@ -98,7 +98,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .featureGoals h3,
-  .featureGoals button:first-of-type {
+  .featureGoals button:nth-of-type(-n + 2) {
     grid-column: 1/-1;
   }
   .featureGoals button {

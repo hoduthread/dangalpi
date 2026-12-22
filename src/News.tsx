@@ -4,6 +4,8 @@ import {
   BookOpen,
   CalendarDays,
   Columns2,
+  Crop,
+  RotateCw,
   Maximize,
   Orbit,
   Search,
@@ -14,9 +16,25 @@ import {
 import { language, tr } from './i18n'
 
 // Bump this only when publishing new notes. A background app rebuild isn't news.
-const edition = '2026-12-22.2'
+const edition = '2026-12-22.3'
 const seenKey = 'dangalpi.news.seen'
 const highlights = [
+  [
+    RotateCw,
+    '페이지 회전',
+    '가로 도안에 대한 의견 고마워요! 도구 모음에서 둥근 화살표를 누르면 현재 쪽만 90°씩 돌릴 수 있어요. 쪽마다 방향을 기억해요.',
+    '의견 반영',
+  ],
+  [
+    Crop,
+    '선택 영역만 회전',
+    '설명은 그대로 두고 차트만 돌려 보세요. 페이지 회전에서 ‘선택 영역만 회전’을 누르고 차트를 드래그하면 참고 창에 떠요.',
+  ],
+  [
+    Scan,
+    '차트 회전',
+    '구간 지정에서 ‘차트 ↑’를 고르면 차트 회전, 네 모서리 맞춤, 부분 반복이 한 줄씩 보여요. 돌린 차트는 집중 모드에서 확인하세요.',
+  ],
   [
     Search,
     '기능 찾기',
@@ -87,7 +105,15 @@ export function useNews() {
   return { unread, read }
 }
 
-export function ReleaseNotes({ read, feedback }: { read: () => void; feedback?: () => void }) {
+export function ReleaseNotes({
+  read,
+  feedback,
+  rotate,
+}: {
+  read: () => void
+  feedback?: () => void
+  rotate?: () => void
+}) {
   useEffect(read, [read])
   const date = edition.split('.')[0]
   return (
@@ -107,6 +133,11 @@ export function ReleaseNotes({ read, feedback }: { read: () => void; feedback?: 
                 {badge && <small>{tr(badge)}</small>}
               </h3>
               <p>{tr(detail)}</p>
+              {title === '페이지 회전' && rotate && (
+                <button type="button" className="link newsRotate" onClick={rotate}>
+                  {tr('바로 사용하기')} <ArrowRight size={15} />
+                </button>
+              )}
             </div>
           </li>
         ))}

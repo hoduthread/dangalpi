@@ -48,6 +48,9 @@ import {
   PencilRuler,
   Plus,
   Redo2,
+  RotateCcw,
+  RotateCw,
+  Crop,
   Square,
   SquareCheck,
   StickyNote,
@@ -96,7 +99,7 @@ import {
 } from './model'
 import { detect, nearbyRow, useCanvas } from './render'
 import { PdfDetail } from './PdfDetail'
-import { Icon, type Base } from './ui'
+import { Icon, Modal, type Base } from './ui'
 import { PageNote, StickyBar, updateSticky } from './StickyNotes'
 import { makeSticky } from './stickies'
 import { PageBrowser } from './PageBrowser'
@@ -113,11 +116,11 @@ const tools = {
   eraser: ['지우개', Eraser],
 } as const
 type ToolbarTool = keyof typeof tools
-export type Tool = ToolbarTool | 'select' | 'reference' | 'portal'
+export type Tool = ToolbarTool | 'select' | 'rotateSelection' | 'reference' | 'portal'
 type Action = Tool | 'column'
 type Props = Base & {
   highlighted?: () => void
-  readerPicker?: RefObject<((target: 'split' | 'pages') => void) | null>
+  readerPicker?: RefObject<((target: 'split' | 'pages' | 'rotate') => void) | null>
   screen?: ReaderScreen
   symbols?: boolean
   toggleSymbols?: () => void
@@ -286,6 +289,20 @@ function Surface({
     </>
   )
 }
+// Fit the unrotated surface inside a turned viewport without re-rendering
+// the PDF or changing the coordinate system used by marks and size labels.
+function excerptStyle(canvas: HTMLCanvasElement, [x, y, w, h]: Box, turn: number) {
+  const aspect = canvas.width / canvas.height
+  const width = turn % 2 ? aspect / h : 1 / w
+  const height = turn % 2 ? 1 / (w * aspect) : 1 / h
+  const u = x + w / 2,
+    v = y + h / 2
+  return {
+    ...rect([0.5 - u * width, 0.5 - v * height, width, height]),
+    transformOrigin: u * 100 + '% ' + v * 100 + '%',
+    transform: 'rotate(' + turn * 90 + 'deg)',
+  }
+}
 function Reference({
   b,
   edit,
@@ -320,8 +337,10 @@ function Reference({
       bookmark.current = undefined
     }
   }
-  const [x, y, w, h] = ref.rect
-  const aspect = canvas ? (canvas.width * w) / (canvas.height * h) : 1
+  const [, , w, h] = ref.rect
+  const turn = (!linked ? b.reference?.turn : undefined) ?? b.pageTurns?.[ref.page] ?? 0
+  const raw = canvas ? (canvas.width * w) / (canvas.height * h) : 1
+  const aspect = turn % 2 ? 1 / raw : raw
   return (
     <aside className={linked ? 'linkedRef' : 'reference'} data-folded={folded || undefined}>
       <div className="spread">
@@ -361,6 +380,17 @@ function Reference({
               onClick={toggleFold}
             />
           )}
+          {!linked && (
+            <Icon
+              label={tr('참고 영역 회전')}
+              icon={RotateCw}
+              onClick={() =>
+                edit((d) => {
+                  d.reference!.turn = (turn + 1) % 4
+                })
+              }
+            />
+          )}
           <Icon label={tr('참고 축소')} icon={Minus} onClick={() => set(Math.max(1, zoom - 0.5))} />
           <button onClick={() => set(1)}>{zoom * 100}%</button>
           <Icon label={tr('참고 확대')} icon={Plus} onClick={() => set(Math.min(6, zoom + 0.5))} />
@@ -388,8 +418,8 @@ function Reference({
               aspectRatio: String(aspect),
             }}
           >
-            <div style={{ position: 'absolute', ...rect([-x / w, -y / h, 1 / w, 1 / h]) }}>
-              <Surface image={canvas} sizeMarks={sizeMarks} book={b} page={ref.page} />
+            <div style={{ position: 'absolute', ...excerptStyle(canvas, ref.rect, turn) }}>
+              <Surface image={canvas} sizeMarks={sizeMarks} book={b} page={ref.page} turn={turn} />
               <Marks items={b.ink[ref.page] || []} ratio={canvas.height / canvas.width} />
             </div>
           </div>
@@ -428,8 +458,24 @@ export function Reader(props: Props) {
   const pages = useReaderPages(b, layout, scroll)
   const { canvas, error, sideSheet } = pages
   const [browsing, setBrowsing] = useState(false)
-  useImperativeHandle(props.readerPicker, () => (target: 'split' | 'pages') => {
+  const [rotating, setRotating] = useState(false)
+  const sideTurn = side === undefined ? 0 : (b.pageTurns?.[side] ?? 0)
+  const pageTurn = b.pageTurns?.[b.page] ?? 0
+  function rotatePage(by: number) {
+    setRotating(false)
+    setTool('pan')
+    edit((d) => {
+      d.focus = false
+      const turns = (d.pageTurns ??= {})
+      const value = (pageTurn + by + 4) % 4
+      if (value) turns[b.page] = value
+      else delete turns[b.page]
+      if (!Object.keys(turns).length) delete d.pageTurns
+    })
+  }
+  useImperativeHandle(props.readerPicker, () => (target: 'split' | 'pages' | 'rotate') => {
     if (target === 'split') layout.chooseSide()
+    else if (target === 'rotate') setRotating(true)
     else setBrowsing(true)
   })
   const [portalDialog, showPortal] = useState<'list' | PortalEnd>()
@@ -519,7 +565,8 @@ export function Reader(props: Props) {
   const mobile = window.matchMedia('(max-width:660px)').matches
   const mobileSplit = mobile && side !== undefined
   const gutter = full ? (mobile ? 12 : 24) : mobile ? 16 : editing ? 24 : 105
-  const turn = focus && fitted(here) ? (here.chartTurn ?? 0) : 0
+  const focusTurn = fitted(here) ? (here.chartTurn ?? pageTurn) : pageTurn
+  const turn = focus ? focusTurn : pageTurn
   const sideways = turn % 2 === 1
   const base = focus
     ? sideways
@@ -536,7 +583,9 @@ export function Reader(props: Props) {
       : full
         ? space.w - gutter
         : Math.min(space.w - (mobile ? 16 : editing ? 24 : 146), 790)
-  const width = (Math.max(80, base) * percent) / 100,
+  // Fit each sheet to the same display width, including mixed orientations.
+  const displayWidth = (Math.max(80, base) * percent) / 100
+  const width = sideways && !focus ? displayWidth / ratio : displayWidth,
     height = width * ratio
   const pagePoint = (event: PointerEvent): Point => {
     const p = page.current!.getBoundingClientRect()
@@ -576,6 +625,7 @@ export function Reader(props: Props) {
     return {
       page: b.page,
       layout: layout.mode,
+      turn,
       regionCount: b.regions.length,
       focus,
       full,
@@ -664,7 +714,7 @@ export function Reader(props: Props) {
   function onScroll(afterPan = false) {
     remember()
     const view = scroll.current!
-    if (!continuous || (!afterPan && view.scrollTop === settled.current)) return
+    if (rotating || !continuous || (!afterPan && view.scrollTop === settled.current)) return
     window.clearTimeout(scrollTimer.current)
     scrollTimer.current = window.setTimeout(() => {
       if (pointers.current.size || selectedNote || menu || !view.isConnected) return
@@ -688,7 +738,7 @@ export function Reader(props: Props) {
   }
   useEffect(
     () => () => window.clearTimeout(scrollTimer.current),
-    [layout.mode, b.page, props.locked, selectedNote?.id, menu],
+    [layout.mode, b.page, props.locked, selectedNote?.id, menu, rotating],
   )
   function selectPreview(area: Box) {
     if (!canvas) return
@@ -823,9 +873,14 @@ export function Reader(props: Props) {
       const original = beforeFocus.current
       beforeFocus.current = undefined
       if (original.page === b.page) {
-        if (original.width === p.width && original.w === v.width && original.h === v.height)
+        if (
+          original.turn === turn &&
+          original.width === p.width &&
+          original.w === v.width &&
+          original.h === v.height
+        )
           view.scrollTo(original.left, original.top)
-        else center(original.x, original.y)
+        else center(...turnPoint([original.x, original.y], turn - original.turn))
         // Row visibility below must use the restored original position, not the focused strip.
         p = page.current.getBoundingClientRect()
       }
@@ -835,10 +890,10 @@ export function Reader(props: Props) {
     if (destination && destination.link[destination.end].page === b.page && !editing && !focus) {
       const { link, end } = destination
       const prior = portalViews.current.get(link.id + end)
-      if (prior) center(prior.x, prior.y)
+      if (prior) center(...turnPoint([prior.x, prior.y], turn - prior.turn))
       else {
         const [x, y, w, h] = link[end].rect
-        center(x + w / 2, y + h / 2)
+        center(...turnPoint([x + w / 2, y + h / 2], turn))
       }
       last.current = key
       lastFollow.current = follow
@@ -866,7 +921,7 @@ export function Reader(props: Props) {
       last.current = key
       if (previous.focusedRow && !restoringFocus) {
         const [x, y, w, h] = band(previous.focusedRow)
-        center(x + w / 2, y + h / 2)
+        center(...turnPoint([x + w / 2, y + h / 2], turn))
       }
     } else if (zoomAnchor.current) {
       center(...zoomAnchor.current)
@@ -888,7 +943,8 @@ export function Reader(props: Props) {
       let centerY = saved.y
       let keepTop = !focus && saved.top === 0
       if (!focus && target) {
-        const y = target[1] + target[3] / 2
+        const [, top, , h] = turnBox(target, turn)
+        const y = top + h / 2
         const fromCenter = ((y - saved.y) * saved.height) / saved.h
         // A visible guide can move offscreen when the page grows to the width of a tablet.
         // Preserve the same relative height, without pulling back someone reading elsewhere.
@@ -904,9 +960,9 @@ export function Reader(props: Props) {
       last.current = key
       if (editing && editing.page === b.page) {
         // Keep both ends of a short chart visible. At high zoom follow the active row.
-        const outline = gridBounds(visibleRow ?? editing)
+        const outline = turnBox(gridBounds(visibleRow ?? editing), turn)
         const fits = outline[3] * p.height + 32 <= v.height
-        const [x, y, w, h] = visibleRow && !fits ? band(visibleRow) : outline
+        const [x, y, w, h] = visibleRow && !fits ? turnBox(band(visibleRow), turn) : outline
         center(x + w / 2, y + (fits ? h / 2 : Math.min(h / 2, (v.height * 0.38) / p.height)))
       } else if (focus) {
         const [x, y, w, h] = turnBox(here ? band(here) : strip, turn)
@@ -917,26 +973,26 @@ export function Reader(props: Props) {
         here &&
         (!isFirst || b.kind !== 'demo' || here.done !== 11 || band(here)[1] * height > space.h - 40)
       ) {
-        const [x, y, w, h] = band(here)
+        const [x, y, w, h] = turnBox(band(here), turn)
         const pos = p.y + (y + h / 2) * p.height - v.y
         const left = p.x + x * p.width - v.x
         if (
           lastFollow.current !== follow ||
           isFirst ||
-          ((here.links || here.chartTurn) && (left < 0 || left + w * p.width > v.width))
+          ((here.links || here.chartTurn || turn) && (left < 0 || left + w * p.width > v.width))
         )
           center(x + w / 2, y + h / 2)
         else if (pos < 55 || pos > v.height - (mobile ? 88 : 55)) view.scrollTop += pos - v.height / 2
       } else if (reading) {
-        const [, y, , h] = reading.rect
+        const [x, y, w, h] = turnBox(reading.rect, turn)
         if (
           isFirst ||
           lastFollow.current !== follow ||
           p.y + y * p.height < v.y ||
           p.y + (y + h) * p.height > v.bottom
         )
-          center(0.5, y + h / 2)
-      } else if (guide && !here) center(guide.x, guide.rect[1])
+          center(x + w / 2, y + h / 2)
+      } else if (guide && !here) center(...turnPoint([guide.x, guide.rect[1]], turn))
       else if (continuous) view.scrollTo(0, Math.max(0, top - 10))
       else if (spread) view.scrollTo(b.page === first ? 0 : p.x - v.x + view.scrollLeft - 12, 0)
       else view.scrollTo(0, 0)
@@ -974,6 +1030,7 @@ export function Reader(props: Props) {
     layout.mode,
     first,
     pages.sheets,
+    turn,
     full,
     canvas,
     width,
@@ -997,12 +1054,12 @@ export function Reader(props: Props) {
   function createNote(p: Point) {
     const paper = page.current!.getBoundingClientRect(),
       frame = scroll.current!.getBoundingClientRect()
-    const x = Math.max(0, (frame.left - paper.left) / width)
-    const y = Math.max(0, (frame.top - paper.top) / height)
-    const right = Math.min(1, (frame.right - paper.left) / width)
-    const bottom = Math.min(1, (frame.bottom - paper.top - (mobile ? 62 : 0)) / height)
+    const x = Math.max(0, (frame.left - paper.left) / paper.width)
+    const y = Math.max(0, (frame.top - paper.top) / paper.height)
+    const right = Math.min(1, (frame.right - paper.left) / paper.width)
+    const bottom = Math.min(1, (frame.bottom - paper.top - (mobile ? 62 : 0)) / paper.height)
     if (right <= x || bottom <= y) return
-    const note = makeSticky(b.page, p, width, height, [x, y, right - x, bottom - y])
+    const note = makeSticky(b.page, p, width, height, turnBox([x, y, right - x, bottom - y], -turn))
     edit((v) => {
       if (v.hideStickies) v.hideStickies = false
       ;(v.stickies ??= []).push(note)
@@ -1121,7 +1178,7 @@ export function Reader(props: Props) {
     const p = pagePoint(e),
       view = scroll.current!
     let action: Action = e.button > 0 ? 'pan' : tool
-    if (action === 'select') setLens({ point: p, at, origin: at })
+    if (action === 'select' || action === 'rotateSelection') setLens({ point: p, at, origin: at })
     const vertical = !!((here?.chartTurn ?? 0) % 2)
     const axis = vertical ? 1 : 0
     if (
@@ -1139,8 +1196,9 @@ export function Reader(props: Props) {
       Math.abs(p[1 - axis] - guide.rect[1 - axis]) * (vertical ? width : height) > 18
     )
       action = 'column'
-    const verticalMarker = action === 'highlight' && vertical && fitted(here) && gridContains(here, p)
-    const markerBand = verticalMarker && here ? band(here, locate(here, p[1], p[0])) : undefined
+    const inChart = fitted(here) && gridContains(here, p)
+    const verticalMarker = action === 'highlight' && (inChart ? vertical : sideways)
+    const markerBand = verticalMarker && inChart ? band(here, locate(here, p[1], p[0])) : undefined
     drag.current = {
       id: e.pointerId,
       action,
@@ -1153,7 +1211,9 @@ export function Reader(props: Props) {
       markerRow: markerBand
         ? [markerBand[0], markerBand[0] + markerBand[2]]
         : action === 'highlight'
-          ? (markedRow(b, p) ?? nearbyRow(canvas, p))
+          ? verticalMarker
+            ? nearbyRow(canvas, p, true)
+            : (markedRow(b, p) ?? nearbyRow(canvas, p))
           : undefined,
     }
     if (canMenu && action === 'pan' && e.pointerType === 'touch') {
@@ -1255,16 +1315,20 @@ export function Reader(props: Props) {
     }
     if (d.action === 'pan')
       scroll.current!.scrollTo(d.scroll[0] + d.at[0] - e.clientX, d.scroll[1] + d.at[1] - e.clientY)
-    else if (['select', 'reference'].includes(d.action)) {
+    else if (['select', 'reference', 'rotateSelection'].includes(d.action)) {
       setSelection(box(d.start, p))
-      if (d.action === 'select') {
+      if (d.action === 'select' || d.action === 'rotateSelection') {
         // Pointer capture continues beyond the sheet. Follow the actual selection corners.
         const sheet = e.currentTarget.getBoundingClientRect()
         const screenPoint = ([x, y]: Point): Point => [
           sheet.x + x * sheet.width,
           sheet.y + y * sheet.height,
         ]
-        setLens({ point: p, at: screenPoint(p), origin: screenPoint(d.start) })
+        setLens({
+          point: p,
+          at: screenPoint(turnPoint(p, turn)),
+          origin: screenPoint(turnPoint(d.start, turn)),
+        })
       }
     } else if (['pen', 'highlight', 'eraser'].includes(d.action)) paint(d, p)
   }
@@ -1279,15 +1343,22 @@ export function Reader(props: Props) {
     if (d.markerRow) paint(d, p)
     clearDrag()
     const area = box(d.start, p)
-    if (d.action === 'select' || d.action === 'reference') {
+    if (d.action === 'select' || d.action === 'reference' || d.action === 'rotateSelection') {
       if (area[2] * width < 8 || area[3] * height < 6) {
         notice(tr('원하는 범위를 사각형으로 드래그하세요.'))
         return
       }
-      if (d.action === 'reference') {
+      if (d.action === 'reference' || d.action === 'rotateSelection') {
+        const rotate = d.action === 'rotateSelection'
+        if (mobileSplit) layout.closeSide()
         edit((v) => {
-          addReference(v, { page: v.page, rect: area, expanded: true })
-          v.page = current(v)?.page ?? v.page
+          addReference(v, {
+            page: v.page,
+            rect: area,
+            expanded: true,
+            turn: rotate ? (pageTurn + 1) % 4 : undefined,
+          })
+          if (!rotate) v.page = current(v)?.page ?? v.page
         })
         setShowWithPartner(true)
         setTool('pan')
@@ -1365,7 +1436,7 @@ export function Reader(props: Props) {
         if (here?.mode === 4 && inside(p, here.rect))
           edit((v) => (v.regions[v.index].cursor = locate(here, p[1])))
         else if (freeReading(b)) {
-          const bounds = nearbyRow(canvas, p)
+          const bounds = nearbyRow(canvas, p, sideways)
           edit((v) => toggleReadingLine(v, p, bounds))
         }
       }
@@ -1382,13 +1453,18 @@ export function Reader(props: Props) {
     if (!canvas) return
     const inGrid = here && gridContains(here, p)
     const pair =
-      !inGrid && detect(canvas, [0, 0, 1, 1]).find(([a, z]) => p[1] >= a && p[1] <= z && z - a < 0.05)
+      !inGrid &&
+      !sideways &&
+      detect(canvas, [0, 0, 1, 1]).find(([a, z]) => p[1] >= a && p[1] <= z && z - a < 0.05)
     const i = here ? locate(here, p[1], p[0]) : 0
-    const target: Box = inGrid
-      ? band(here, i)
-      : pair
-        ? [0, pair[0], 1, pair[1] - pair[0]]
-        : [0, clamp(p[1] - 0.008, 0, 0.984), 1, 0.016]
+    const target: Box =
+      sideways && !inGrid
+        ? [clamp(p[0] - 0.008, 0, 0.984), 0, 0.016, 1]
+        : inGrid
+          ? band(here, i)
+          : pair
+            ? [0, pair[0], 1, pair[1] - pair[0]]
+            : [0, clamp(p[1] - 0.008, 0, 0.984), 1, 0.016]
     edit((v) => {
       const map = inGrid && fitted(here) ? gridMap(here.chartCorners, here.chartEdges) : null
       const x = map && here ? map.at(clamp(map.inverse(p)[0], 0, 1), (i + 0.5) / here.rows)[0] : p[0]
@@ -1400,6 +1476,7 @@ export function Reader(props: Props) {
     if (!stitch && b.kind !== 'demo') countFeature('bookmark')
   }
   const drawing = ['highlight', 'pen', 'check', 'eraser'].includes(tool)
+  const selecting = tool === 'select' || tool === 'rotateSelection' || tool === 'reference'
   const hints: Partial<Record<Tool, string>> = {
     portal: tr('포탈을 놓을 출발 위치를 누르세요'),
     sticky: !selectedNote
@@ -1414,6 +1491,7 @@ export function Reader(props: Props) {
         : tr('책갈피를 놓을 줄을 누르세요'),
     stitch: tr('멈춘 코를 누르세요'),
     select: tr('읽을 구간을 드래그하세요'),
+    rotateSelection: tr('돌려 볼 영역을 드래그하세요'),
     reference: tr('참고할 영역을 드래그하세요'),
   }
   const choose = (t: ToolbarTool) => {
@@ -1475,7 +1553,7 @@ export function Reader(props: Props) {
       } else if (action === 'note') {
         if (focus) {
           noteFromFocus.current = p
-          zoomAnchor.current = p
+          zoomAnchor.current = turnPoint(p, pageTurn)
           edit((d) => {
             d.focus = false
           })
@@ -1505,6 +1583,50 @@ export function Reader(props: Props) {
       }}
     >
       {menu && canMenu && paperMenu(menu)}
+      {rotating && (
+        <Modal title={tr('페이지 회전')} close={() => setRotating(false)}>
+          <div className="turnOptions">
+            <b>
+              {tr('{0}쪽', b.page + 1)} · {pageTurn * 90}°
+            </b>
+            <small>{tr('현재 쪽만 왼쪽이나 오른쪽으로 90° 돌려요. 방향은 쪽마다 저장돼요.')}</small>
+            <div>
+              <button className="soft" aria-label={tr('왼쪽으로 90° 회전')} onClick={() => rotatePage(-1)}>
+                <RotateCcw size={20} />
+                {tr('왼쪽으로')} 90°
+              </button>
+              <button className="soft" aria-label={tr('오른쪽으로 90° 회전')} onClick={() => rotatePage(1)}>
+                <RotateCw size={20} />
+                {tr('오른쪽으로')} 90°
+              </button>
+            </div>
+            {!!pageTurn && (
+              <button className="link" onClick={() => rotatePage(-pageTurn)}>
+                {tr('원래 방향으로')}
+              </button>
+            )}
+            <button
+              className="soft"
+              onClick={() => {
+                setRotating(false)
+                if (focus)
+                  edit((d) => {
+                    d.focus = false
+                  })
+                setTool('rotateSelection')
+              }}
+            >
+              <Crop size={18} />
+              {tr('선택 영역만 회전')}
+            </button>
+            <small>
+              {tr(
+                '돌려 볼 부분을 드래그하면 참고 창에 90° 돌려서 보여 줘요. 참고 창에서 방향을 바꿀 수 있어요.',
+              )}
+            </small>
+          </div>
+        </Modal>
+      )}
       {browsing && <PageBrowser book={b} close={() => setBrowsing(false)} go={pageTo} />}
       {layout.sidePicker}
       {portalDialog === 'list' ? (
@@ -1711,7 +1833,7 @@ export function Reader(props: Props) {
             style={{
               minWidth:
                 spread && first !== lastPage
-                  ? width * 2 + 12 + gutter
+                  ? displayWidth * 2 + 12 + gutter
                   : (sideways ? height * clip[3] : width * clip[2]) + gutter,
             }}
           >
@@ -1719,6 +1841,9 @@ export function Reader(props: Props) {
               const active = n === b.page
               const { canvas, sizeMarks, error } = pages.sheet(n)
               const ratio = pages.ratio(n)
+              const turn = focus ? focusTurn : (b.pageTurns?.[n] ?? 0)
+              const sideways = turn % 2 === 1
+              const width = sideways && !focus ? displayWidth / ratio : displayWidth
               const height = width * ratio
               const dimensions = sideways
                 ? { width: height * clip[3], height: width * clip[2] }
@@ -1749,7 +1874,7 @@ export function Reader(props: Props) {
                   style={dimensions}
                 >
                   <div
-                    className={'page ' + tool}
+                    className={'page ' + (tool === 'reference' ? 'select' : tool)}
                     ref={active ? page : undefined}
                     onPointerDownCapture={() => {
                       if (!active && canvas && !menu && !connecting) flushSync(() => activate(n))
@@ -1898,6 +2023,7 @@ export function Reader(props: Props) {
                           .map((note) => (
                             <PageNote
                               key={note.id}
+                              turn={turn}
                               note={note}
                               edit={edit}
                               width={width}
@@ -1941,7 +2067,9 @@ export function Reader(props: Props) {
             })}
           </div>
         </div>
-        {lens && canvas && tool === 'select' && <SelectionLens canvas={canvas} width={width} {...lens} />}
+        {lens && canvas && (tool === 'select' || tool === 'rotateSelection') && (
+          <SelectionLens turn={turn} canvas={canvas} width={width} {...lens} />
+        )}
         {canPortal && !focus && tool === 'pan' && arrived && (
           <button
             className="portalBack"
@@ -1978,6 +2106,16 @@ export function Reader(props: Props) {
                 aria-pressed={tool === t || (t === 'stitch' && b.stitch)}
                 onClick={() => choose(t)}
               />,
+              t === 'pan' && !props.practiceStep && (
+                <Icon
+                  key="rotate"
+                  label={tr('페이지 회전')}
+                  icon={RotateCw}
+                  aria-haspopup="dialog"
+                  aria-pressed={!!pageTurn}
+                  onClick={() => setRotating(true)}
+                />
+              ),
               t === 'bookmark' && canPortal && (
                 <Icon
                   key="portal"
@@ -2087,8 +2225,11 @@ export function Reader(props: Props) {
             <Icon label={tr('필기 끝')} icon={X} onClick={() => setTool('pan')} />
           </div>
         )}
-        {hints[tool] && (
-          <div className={stickyMode ? 'floatHint row noteHint' : 'floatHint row'}>
+        {hints[tool] && !(selecting && lens) && (
+          <div
+            data-selecting={selecting || undefined}
+            className={stickyMode ? 'floatHint row noteHint' : 'floatHint row'}
+          >
             {hints[tool]}
             {tool === 'bookmark' && b.pin && !addingPin && (
               <button
@@ -2120,6 +2261,7 @@ export function Reader(props: Props) {
         {!editing &&
           !stickyMode &&
           tool !== 'reference' &&
+          tool !== 'rotateSelection' &&
           tool !== 'bookmark' &&
           tool !== 'portal' &&
           !mobileSplit &&
@@ -2133,7 +2275,12 @@ export function Reader(props: Props) {
           page={side}
           count={b.pages}
           locked={props.locked}
-          ratio={sideSheet.canvas && sideSheet.canvas.height / sideSheet.canvas.width}
+          ratio={
+            sideSheet.canvas &&
+            (sideTurn % 2
+              ? sideSheet.canvas.width / sideSheet.canvas.height
+              : sideSheet.canvas.height / sideSheet.canvas.width)
+          }
           go={layout.setSide}
           choose={layout.chooseSide}
           close={layout.closeSide}
@@ -2141,7 +2288,9 @@ export function Reader(props: Props) {
             editing
               ? undefined
               : (area) => {
-                  edit((d) => addReference(d, { page: side, rect: area, expanded: true }))
+                  edit((d) =>
+                    addReference(d, { page: side, rect: turnBox(area, -sideTurn), expanded: true }),
+                  )
                   setShowWithPartner(true)
                   setTool('pan')
                   layout.closeSide()
@@ -2149,10 +2298,18 @@ export function Reader(props: Props) {
           }
         >
           {sideSheet.canvas ? (
-            <>
-              <Surface image={sideSheet.canvas} sizeMarks={sideSheet.sizeMarks} book={b} page={side} />
+            <div
+              style={{ position: 'absolute', ...excerptStyle(sideSheet.canvas, [0, 0, 1, 1], sideTurn) }}
+            >
+              <Surface
+                image={sideSheet.canvas}
+                sizeMarks={sideSheet.sizeMarks}
+                book={b}
+                page={side}
+                turn={sideTurn}
+              />
               <Marks items={b.ink[side] || []} ratio={sideSheet.canvas.height / sideSheet.canvas.width} />
-            </>
+            </div>
           ) : (
             sideSheet.error || tr('불러오는 중…')
           )}

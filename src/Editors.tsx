@@ -1,7 +1,7 @@
 import { ChartOptions, RowSuggestion } from './ChartTools'
 import { ChartCorners, ChartGrid } from './ChartCorners'
 import { PathSetup } from './PathPicker'
-import { fitted, inView } from './chartGeometry'
+import { cornersOf, fitted, inView } from './chartGeometry'
 import { LengthFields } from './GaugeControls'
 import { decimal } from './gauge'
 import { RowLinks } from './RowLinks'
@@ -10,7 +10,19 @@ import { MotifSetup } from './MotifPanel'
 import { OrderPreview, RepeatPicker, RepeatToggle } from './RepeatControls'
 import { hasPartial, repeatPlan, validRepeat } from './repeats'
 import { tr } from './i18n.ts'
-import { ArrowRight, Check, ChevronDown, Hand, ScanText, Plus, Ruler, Scan, Trash2, X } from 'lucide-react'
+import {
+  ArrowRight,
+  Check,
+  ChevronDown,
+  Hand,
+  RotateCw,
+  ScanText,
+  Plus,
+  Ruler,
+  Scan,
+  Trash2,
+  X,
+} from 'lucide-react'
 import { useRef, useState, useEffect } from 'react'
 import {
   band,
@@ -456,7 +468,17 @@ function RepeatSetup({
           </div>
         )}
         {chart && (
-          <div className="repeatTools">
+          <div className="repeatTools chartActions">
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              disabled={!r.rows}
+              onClick={() => aligning('manual')}
+            >
+              <RotateCw size={16} /> {tr('차트 회전')}
+              {!!r.chartTurn && <span aria-hidden="true">{r.chartTurn * 90}°</span>}
+              <ArrowRight size={16} />
+            </button>
             <button
               type="button"
               className="fitEntry"
@@ -801,7 +823,18 @@ export function RegionEditor({
   redrawing: boolean
   preview?: string
 }) {
-  const [r, set] = useState(initial)
+  // Save absolute chart orientation so focus never turns a chart twice.
+  function chartOrientation(page: number, rect: Region['rect']) {
+    const chartTurn = book.pageTurns?.[page]
+    if (!chartTurn) return { chartCorners: undefined, chartTurn: undefined }
+    const points = cornersOf(rect)
+    return { chartTurn, chartCorners: points.map((_, i) => points[(i + 4 - chartTurn) % 4]) }
+  }
+  const [r, set] = useState(() =>
+    initial.mode === 5 && index < 0 && !initial.chartCorners
+      ? { ...initial, ...chartOrientation(initial.page, initial.rect) }
+      : initial,
+  )
   const [pendingRepeat, setPendingRepeat] = useState(false)
   const [linking, connect] = useState(false)
   const [at, seek] = useState<number>()
@@ -869,8 +902,7 @@ export function RegionEditor({
       ...prev,
       page: initial.page,
       rect: initial.rect,
-      chartCorners: undefined,
-      chartTurn: undefined,
+      ...chartOrientation(initial.page, initial.rect),
       chartEdges: undefined,
       path: undefined,
       bands: [],
@@ -960,6 +992,7 @@ export function RegionEditor({
     const times = repeatable && !hasPartial(r) && [0, 5].includes(v) ? r.times : 1
     const lines = [0, 4].includes(v)
     const layout = {
+      ...(v === 5 && !r.chartCorners ? chartOrientation(r.page, r.rect) : {}),
       ...(v === 5 && !r.face ? { face: 1 } : {}),
       mode: v === 0 && times > 1 ? 2 : v,
       times,

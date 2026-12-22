@@ -564,3 +564,115 @@ test('continuous scroll updates the page, lazily releases canvases and restores 
     await expect(button(p, '전체화면 종료')).toBeInViewport()
   }
 })
+
+async function turnPage(p: Page, direction = '오른쪽으로 90° 회전') {
+  await button(p, '페이지 회전').click()
+  await button(p, direction).click()
+}
+test('page rotation preserves original ink, supports horizontal highlights and fits mixed spreads', async ({
+  page: p,
+}) => {
+  await open(p, 3)
+  const paper = sheet(p, 1).locator('.page')
+  await button(p, '펜').click()
+  await expect(sheet(p, 1).locator('.page.pen .image canvas')).toBeVisible()
+  const first = (await paper.boundingBox())!
+  await p.mouse.click(first.x + first.width * 0.3, first.y + first.height * 0.2)
+  const dot = paper.locator('.marks circle')
+  await expect(dot).toBeVisible()
+  await turnPage(p)
+  const rotated = (await paper.boundingBox())!
+  expect(rotated.width / rotated.height).toBeCloseTo(615 / 430, 2)
+  const ink = (await dot.boundingBox())!
+  expect((ink.x + ink.width / 2 - rotated.x) / rotated.width).toBeCloseTo(0.8, 2)
+  expect((ink.y + ink.height / 2 - rotated.y) / rotated.height).toBeCloseTo(0.3, 2)
+  await button(p, '형광펜').click()
+  await p.mouse.move(rotated.x + rotated.width * 0.24, rotated.y + rotated.height * 0.47)
+  await p.mouse.down()
+  await p.mouse.move(rotated.x + rotated.width * 0.66, rotated.y + rotated.height * 0.47)
+  await p.mouse.up()
+  const mark = (await paper.locator('.marks rect').boundingBox())!
+  expect(mark.width / rotated.width).toBeCloseTo(0.42, 2)
+  expect(mark.height).toBeLessThan(mark.width / 3)
+  await button(p, '필기 끝').click()
+  await button(p, '다음 쪽').click()
+  await expect(sheet(p, 2).locator('.page')).toHaveCSS('transform', 'none')
+  await mode(p, '두 쪽 펼쳐보기')
+  await expect(paper).toHaveCSS('transform', 'matrix(0, 1, -1, 0, 0, 0)')
+  await turnPage(p, '왼쪽으로 90° 회전')
+  await expect(sheet(p, 2).locator('.page')).toHaveCSS('transform', 'matrix(0, -1, 1, 0, 0, 0)')
+  await expect(p.locator('.saveStatus')).toHaveText('기기에 저장됨')
+  await p.reload()
+  await expect(paper).toHaveCSS('transform', 'matrix(0, 1, -1, 0, 0, 0)')
+  await expect(dot).toBeVisible()
+  await turnPage(p, '원래 방향으로')
+  await expect(sheet(p, 2).locator('.page')).toHaveCSS('transform', 'none')
+  await expect(paper).toHaveCSS('transform', 'matrix(0, 1, -1, 0, 0, 0)')
+})
+test('mobile rotation of an excerpt keeps the page upright and saves its own angle', async ({
+  page: p,
+}) => {
+  await p.setViewportSize({ width: 360, height: 760 })
+  await open(p, 3)
+  await turnPage(p, '선택 영역만 회전')
+  const page = sheet(p, 1).locator('.page')
+  const box = (await page.boundingBox())!
+  await p.mouse.move(box.x + box.width * 0.25, box.y + box.height * 0.09)
+  await p.mouse.down()
+  await p.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.44, { steps: 5 })
+  await p.mouse.up()
+  const ref = p.locator('aside.reference .refScroll > div')
+  await expect(ref).toBeInViewport()
+  const area = (await ref.boundingBox())!
+  expect(area.width / area.height).toBeCloseTo(2, 1)
+  await expect(page).toHaveCSS('transform', 'none')
+  await button(p, '참고 영역 회전').click()
+  await expect(ref.locator('> div')).toHaveCSS('transform', 'matrix(-1, 0, 0, -1, 0, 0)')
+  await expect(p.locator('.saveStatus')).toHaveText('기기에 저장됨')
+  await p.reload()
+  await expect(ref.locator('> div')).toHaveCSS('transform', 'matrix(-1, 0, 0, -1, 0, 0)')
+  await expect(page).toHaveCSS('transform', 'none')
+  expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+})
+test('a newly selected chart on a rotated sheet stays upright in focus', async ({ page: p }) => {
+  await open(p, 2)
+  await button(p, '도움말').click()
+  await p.getByRole('searchbox').fill('가로 도안')
+  await p
+    .getByRole('article')
+    .filter({ has: p.getByRole('heading', { name: '페이지 회전', exact: true }) })
+    .getByText('바로 사용하기')
+    .click()
+  await button(p, '왼쪽으로 90° 회전').click()
+  await button(p, '구간 지정').click()
+  await selectArea(p, 1)
+  await button(p, '차트 ↑').click()
+  await p.getByLabel('단수', { exact: true }).fill('12')
+  await p.setViewportSize({ width: 320, height: 740 })
+  const actions = p.locator('.chartActions button')
+  await expect(actions).toHaveCount(3)
+  const rows = await actions.evaluateAll((buttons) =>
+    buttons.map((el) => {
+      const range = document.createRange()
+      range.selectNodeContents(
+        Array.from(el.childNodes).find((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim())!,
+      )
+      return {
+        top: el.getBoundingClientRect().top,
+        lines: range.getClientRects().length,
+        overflow: el.scrollWidth - el.clientWidth,
+      }
+    }),
+  )
+  expect(
+    rows.every((row, i) => row.lines === 1 && row.overflow <= 1 && (!i || row.top > rows[i - 1].top)),
+  ).toBeTruthy()
+  await button(p, '차트 회전').click()
+  await expect(button(p, '오른쪽으로 90° 회전')).toBeEnabled()
+  await button(p, '적용').click()
+  await button(p, '뜨기 시작').click()
+  await button(p, '집중 모드').click()
+  await expect(p.locator('.page')).toHaveCSS('transform', 'matrix(0, -1, 1, 0, 0, 0)')
+  const row = (await p.getByTestId('active-row').boundingBox())!
+  expect(row.width).toBeGreaterThan(row.height * 3)
+})

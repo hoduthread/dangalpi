@@ -132,7 +132,11 @@ export function validPlaces(book: Book) {
         const u = (item as Bookmark).chartU
         if (u !== undefined && (!Number.isFinite(u) || u < 0 || u > 1)) return false
         if (!Number.isFinite(x) || x < 0 || x > 1) return false
-      } else if (typeof (item as ReferenceArea).expanded !== 'boolean') return false
+      } else {
+        const { expanded, turn } = item as ReferenceArea
+        if (typeof expanded !== 'boolean' || (turn !== undefined && ![0, 1, 2, 3].includes(turn)))
+          return false
+      }
     }
   }
   return true

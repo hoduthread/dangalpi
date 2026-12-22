@@ -8,6 +8,11 @@ export const goals = [
     '차트 왔다갔다 도안 왔다 갔다 페이지 왔다갔다 서술과 차트를 같이 보고 싶어요 차트 같이 보기 두 페이지 같이 보기 back and forth jump between pages side by side チャートを行き来 編み図と文章 同時に表示 来回切换 同时看两页 ir y volver ver dos páginas',
   ],
   [
+    '가로 도안 돌리기',
+    ['페이지 회전', '선택 영역만 회전', '차트 회전'],
+    '가로로 된 페이지를 돌려서 보고 싶어요 가로 도안 회전 차트만 돌리기 도안 방향 바꾸기 sideways chart rotate a page 横向きの編み図を回転 横向图解旋转 girar patrón horizontal',
+  ],
+  [
     '같은 구간 반복하기',
     ['반복 횟수', '부분 반복', '한 단으로 묶기'],
     '반복해서 뜨고 싶어요 반복 설정 구간 반복하기 여러번 뜨기',
@@ -66,6 +71,8 @@ const shortcuts = {
   지우개: 'eraser',
   체크: 'check',
   '페이지 미리보기': 'pages',
+  '페이지 회전': 'rotate',
+  '선택 영역만 회전': 'rotateSelection',
   '기호 사전': 'symbols',
   '내 도안': 'library',
   '도안 추가': 'add',

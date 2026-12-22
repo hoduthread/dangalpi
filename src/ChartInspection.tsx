@@ -7,12 +7,14 @@ import { clamp, type Point } from './model'
 import { lensPosition, lensSize } from './selectionLens'
 
 export function SelectionLens({
+  turn,
   canvas,
   point,
   width,
   at,
   origin,
 }: {
+  turn: number
   canvas: HTMLCanvasElement
   point: Point
   width: number
@@ -47,7 +49,12 @@ export function SelectionLens({
         ...lensPosition(origin, at, window.innerWidth, window.innerHeight),
       }}
     >
-      <canvas ref={target} width={lensSize * 2} height={lensSize * 2} />
+      <canvas
+        style={{ transform: 'rotate(' + turn * 90 + 'deg)' }}
+        ref={target}
+        width={lensSize * 2}
+        height={lensSize * 2}
+      />
     </div>,
     document.body,
   )

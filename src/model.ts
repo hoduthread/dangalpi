@@ -18,7 +18,7 @@ export type Box = [number, number, number, number]
 export type Point = [number, number]
 export type SavedPlace = { page: number; rect: Box; name?: string }
 export type Bookmark = SavedPlace & { x: number; chartU?: number }
-export type ReferenceArea = SavedPlace & { expanded: boolean }
+export type ReferenceArea = SavedPlace & { expanded: boolean; turn?: number }
 export type PortalEnd = { page: number; rect: Box }
 export type Portal = { id: string; name: string; color: number; from: PortalEnd; to: PortalEnd }
 export type Task = {
@@ -143,6 +143,8 @@ export type Book = {
   pieces: Piece[]
   active: number
   contrast: boolean
+  // Clockwise quarter turns. Annotations stay in source coordinates.
+  pageTurns?: Record<number, number>
   scans?: Record<number, import('./photoScan.ts').Scan>
 }
 export const clamp = (n: number, a: number, b: number) => Math.max(a, Math.min(b, n))
@@ -202,7 +204,8 @@ export function toggleReadingLine(b: Book, p: Point, bounds: Point) {
   }
   const top = Math.max(0, bounds[0] - 0.002)
   const bottom = Math.min(1, bounds[1] + 0.002)
-  b.readingLine = { page: b.page, rect: [0, top, 1, bottom - top] }
+  const rect: Box = (b.pageTurns?.[b.page] ?? 0) % 2 ? [top, 0, bottom - top, 1] : [0, top, 1, bottom - top]
+  b.readingLine = { page: b.page, rect }
 }
 export function duplicateRegion(r: Region): Region {
   const copy = structuredClone(r)
@@ -373,7 +376,11 @@ export function markerPoints(
 export function crop(b: Book): Box | undefined {
   const r = current(b)
   if (freeReading(b) && b.readingLine?.page === b.page) {
-    const [, y, , h] = b.readingLine.rect
+    const [x, y, w, h] = b.readingLine.rect
+    if (h === 1 && w < 1 && b.window !== 3) {
+      const left = Math.max(0, x - b.window * w)
+      return [left, 0, Math.min(1, x + (1 + b.window) * w) - left, 1]
+    }
     if (b.window === 3) return [0, 0, 1, 1]
     const top = Math.max(0, y - b.window * h)
     return [0, top, 1, Math.min(1, y + (1 + b.window) * h) - top]

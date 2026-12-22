@@ -224,7 +224,19 @@ dialog.wide:has(.chartFit) {
 .chartFit .scanHandle {
   background: none;
 }
-.repeatTools .fitEntry svg {
+.repeatBox > .chartActions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1px;
+}
+.repeatBox > .chartActions button {
+  gap: 9px;
+  font-size: 14px;
+  line-height: 1.35;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+.chartActions svg {
   flex: none;
 }
 @media (max-width: 480px) {
@@ -235,9 +247,6 @@ dialog.wide:has(.chartFit) {
     --scan-height: clamp(130px, calc(94dvh - 555px), 46dvh);
     height: auto;
     min-height: 170px;
-  }
-  .repeatBox > .repeatTools .fitEntry {
-    padding-inline: 8px;
   }
 }
 .chartFlow {

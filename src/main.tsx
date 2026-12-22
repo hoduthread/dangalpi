@@ -159,7 +159,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
   const [dialog, show] = useState<Dialog | undefined>(firstVisit ? { name: 'welcome' } : undefined),
     [tool, setTool] = useState<Tool>('pan')
   const [chartPreview, setChartPreview] = useState<Region>()
-  const readerPicker = useRef<((target: 'split' | 'pages') => void) | null>(null)
+  const readerPicker = useRef<((target: 'split' | 'pages' | 'rotate') => void) | null>(null)
   const selectionGoal = useRef<Feature | undefined>(undefined)
   useEffect(() => {
     if (tool !== 'select') selectionGoal.current = undefined
@@ -553,6 +553,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
         selectionGoal.current = action
         return select()
       case 'split':
+      case 'rotate':
       case 'pages':
         if (b.focus)
           edit((v) => {
@@ -904,6 +905,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
         return (
           <NewsDialog
             {...news}
+            rotate={locked || editing || unavailable(b, 'rotate') ? undefined : () => launch('rotate')}
             direct={d.name === 'feedback'}
             close={d.name === 'feedback' ? () => open({ name: 'settings' }) : close}
           />
@@ -1086,6 +1088,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
                   next.page = b.page
                   next.contrast = b.contrast
                   next.scans = structuredClone(b.scans)
+                  next.pageTurns = structuredClone(b.pageTurns)
                   setScan(next, scan)
                   await activate(next, file)
                   return

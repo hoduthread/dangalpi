@@ -108,6 +108,12 @@ dialog:has(.newsPanel) {
   font-size: 12px;
   font-weight: 650;
 }
+.releaseNotes .newsRotate {
+  min-height: 40px;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--green);
+}
 .releaseNotes p {
   margin-top: 4px;
   font-size: 14px;

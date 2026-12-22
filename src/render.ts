@@ -205,7 +205,10 @@ export function observePagePreviews(book: Book, grid: HTMLElement) {
       const doc = await task?.promise
       if (signal.aborted) return
       const result = await renderPage(book, Number(frame.dataset.page), signal, true, doc)
-      if (result && !signal.aborted) frame.replaceChildren(result.canvas)
+      if (result && !signal.aborted) {
+        const turn = book.pageTurns?.[Number(frame.dataset.page)]
+        frame.replaceChildren(turn ? turnedCanvas(result.canvas, turn) : result.canvas)
+      }
     } catch {
       if (!signal.aborted) frame.textContent = tr('미리보기 없음')
     }
@@ -347,7 +350,38 @@ export function enhance(canvas: HTMLCanvasElement) {
 }
 // Sample only the neighborhood of the initial contact. Wide dark runs indicate
 // printed grid rules, while shorter runs form the glyphs of a text line.
-export function nearbyRow(canvas: HTMLCanvasElement, [x, y]: Point): Point {
+function turnedCanvas(source: HTMLCanvasElement, turn: number) {
+  const canvas = document.createElement('canvas')
+  canvas.width = turn % 2 ? source.height : source.width
+  canvas.height = turn % 2 ? source.width : source.height
+  const ctx = canvas.getContext('2d')!
+  ctx.translate(canvas.width / 2, canvas.height / 2)
+  ctx.rotate((turn * Math.PI) / 2)
+  ctx.drawImage(source, -source.width / 2, -source.height / 2)
+  return canvas
+}
+
+// Only sample the neighborhood of the pointer. A horizontal line on a
+// sideways page runs along the source Y axis, with bounds on source X.
+export function nearbyRow(canvas: HTMLCanvasElement, [x, y]: Point, sideways = false): Point {
+  if (sideways) {
+    const sample = document.createElement('canvas')
+    sample.width = Math.min(480, canvas.height)
+    sample.height = Math.min(480, canvas.width)
+    const top = Math.round(clamp(x * canvas.width - sample.height / 2, 0, canvas.width - sample.height))
+    const left = Math.round(clamp(y * canvas.height - sample.width / 2, 0, canvas.height - sample.width))
+    const ctx = sample.getContext('2d')!
+    ctx.translate(sample.width, 0)
+    ctx.rotate(Math.PI / 2)
+    ctx.drawImage(canvas, -top, -left)
+    const [a, b] = nearbyRow(sample, [
+      1 - (y * canvas.height - left) / sample.width,
+      (x * canvas.width - top) / sample.height,
+    ])
+    const mid = (top + ((a + b) * sample.height) / 2) / canvas.width
+    const half = Math.max(0.008, ((b - a) * sample.height) / 2 / canvas.width)
+    return [mid - half, mid + half]
+  }
   const w = Math.min(canvas.width, Math.max(48, Math.round(canvas.width * 0.14)))
   const h = Math.min(canvas.height, Math.max(48, Math.round(canvas.height * 0.12)))
   const left = clamp(Math.round(x * canvas.width - w / 2), 0, canvas.width - w)

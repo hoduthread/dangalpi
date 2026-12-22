@@ -204,6 +204,7 @@ export function StickyBar({
 }
 
 type NoteProps = {
+  turn: number
   note: Sticky
   active: boolean
   interactive: boolean
@@ -223,7 +224,17 @@ type Drag = {
   start: number
 }
 
-export function PageNote({ note, active, interactive, width, height, edit, select, close }: NoteProps) {
+export function PageNote({
+  turn,
+  note,
+  active,
+  interactive,
+  width,
+  height,
+  edit,
+  select,
+  close,
+}: NoteProps) {
   const [draft, show] = useState<Partial<Sticky>>()
   const grab = useRef<Drag | null>(null)
   const skipClick = useRef(false)
@@ -234,6 +245,15 @@ export function PageNote({ note, active, interactive, width, height, edit, selec
   const change = (patch: Partial<Sticky>) => updateSticky(edit, n.id, patch)
   const enabled = interactive && !n.folded
   const label = n.text.trim().slice(0, 50)
+  function dragDelta(dx: number, dy: number) {
+    const [x, y] = [
+      [dx, dy],
+      [dy, -dx],
+      [-dx, -dy],
+      [-dy, dx],
+    ][turn]
+    return [x / width, y / height] as const
+  }
   function handle(action: StickyAction) {
     function moved(d: Drag, e: PointerEvent) {
       // Allow a little finger jitter. A drag returning to its start is still a drag.
@@ -245,8 +265,7 @@ export function PageNote({ note, active, interactive, width, height, edit, selec
       return shiftSticky(
         d.original,
         d.action,
-        (e.clientX - d.x) / width,
-        (e.clientY - d.y) / height,
+        ...dragDelta(e.clientX - d.x, e.clientY - d.y),
         width,
         height,
       )
@@ -303,7 +322,7 @@ export function PageNote({ note, active, interactive, width, height, edit, selec
         if (!step) return
         e.preventDefault()
         const size = e.shiftKey ? 12 : 3
-        change(shiftSticky(n, action, (step[0] * size) / width, (step[1] * size) / height, width, height))
+        change(shiftSticky(n, action, ...dragDelta(step[0] * size, step[1] * size), width, height))
       },
     }
   }
