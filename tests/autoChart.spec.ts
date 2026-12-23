@@ -1,6 +1,9 @@
 import { test, expect, type Page } from '@playwright/test'
 import { openWorkspace } from './openWorkspace'
 
+// Headless Chrome normally hides the scrollbars that affect chart fitting on desktop.
+test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } })
+
 async function select(
   p: Page,
   kind: 'straight' | 'bow' | 'ruled' | 'tall',
@@ -230,6 +233,32 @@ test('a grid cannot override a written selection', async ({ page: p }) => {
   await expect(p.locator('.cornerCheck,.chartGuess,.flatEditor')).toHaveCount(0)
   await click('편집 취소')
 })
+test('original preview stays still when a horizontal scrollbar appears near 100%', async ({ page: p }) => {
+  const click = await select(p, 'straight', 'manual')
+  await click('차트 펼치기')
+  await click('원본 보기')
+  const view = p.locator('.cornerCheck .gridScroll')
+  const sizes = await view.evaluate(async (el) => {
+    const pane = el.parentElement!
+    const sheet = el.querySelector('canvas')!
+    const frame = () => new Promise(requestAnimationFrame)
+    pane.style.height = '360px'
+    pane.style.width = '700px'
+    for (let i = 0; i < 5; i++) await frame()
+    // Leave the sheet just wider than the available space, including both margins.
+    const padding = parseFloat(getComputedStyle(el.querySelector('.gridPadding')!).paddingLeft)
+    pane.style.width = sheet.offsetWidth + padding * 2 + (el.offsetWidth - el.clientWidth) - 4 + 'px'
+    const samples = []
+    for (let i = 0; i < 16; i++) {
+      await frame()
+      if (i >= 6) samples.push([sheet.offsetWidth, sheet.offsetHeight, el.clientHeight].join('/'))
+    }
+    return [...new Set(samples)]
+  })
+  expect(sizes).toHaveLength(1)
+  expect(await view.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
+})
+
 test('adjusted corners are kept after fitting and after save', async ({ page: p }) => {
   const click = await select(p, 'straight', 'adjust')
   await expect(p.getByLabel('단수', { exact: true })).toHaveValue('18')

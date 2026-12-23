@@ -42,10 +42,12 @@ export function ChartViewport({
 
   useLayoutEffect(() => {
     const el = view.current!
-    const size = () => measure([Math.max(1, el.clientWidth - 48), Math.max(1, el.clientHeight - 48)])
+    // The vertical gutter is reserved in CSS. A horizontal scrollbar must not
+    // shrink the fit height, or the smaller sheet can remove its own scrollbar.
+    const size = () => measure([Math.max(1, el.clientWidth - 48), Math.max(1, el.offsetHeight - 48)])
     size()
     const observer = new ResizeObserver(size)
-    observer.observe(el)
+    observer.observe(el, { box: 'border-box' })
     return () => observer.disconnect()
   }, [])
   function scrollToPoint([x, y]: Point) {
@@ -72,8 +74,7 @@ export function ChartViewport({
     const c = mini.current
     if (c) c.getContext('2d')!.drawImage(source, 0, 0, c.width, c.height)
   }, [source])
-  // A scrollbar appearing after zoom can trigger a second resize.
-  // Keep the same anchor until the user requests a different row or the full view.
+  // Keep the same anchor across resizes until the user requests a different row or the full view.
   useLayoutEffect(() => {
     anchor.current = undefined
   }, [focus])
