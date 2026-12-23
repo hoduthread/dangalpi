@@ -1,3 +1,4 @@
+import { pinnedCurves } from '../src/pinnedCurves.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { autoChart } from '../src/autoChart.ts'
@@ -97,4 +98,30 @@ test('curved rows round trip through taps, pins and quarter turns even when box 
       assert.equal(pin.contains(m.at(0.47, (i + 1.5) / 20)), false)
     }
   }
+})
+
+test('refitting takes the four endpoints literally and removes a sharp tip near the row labels', () => {
+  const n = 32
+  const rough = Array.from({ length: 49 }, (_, i) =>
+    Array.from({ length: n + 1 }, (_, k) => {
+      const u = i / 48
+      return k / n - 0.1 * u * (1 - u) + 0.003 * u + (i === 46 ? 0.005 : 0)
+    }),
+  )
+  const fit = pinnedCurves(points, n, rough)
+  const edge = gridMap(points, undefined, fit).area(0, 1)
+  assert.ok(fit)
+  for (const [j, i] of [
+    [0, 0],
+    [48, 1],
+    [49, 2],
+    [97, 3],
+  ]) {
+    assert.ok(Math.hypot(edge[j][0] - points[i][0], edge[j][1] - points[i][1]) < 1e-10)
+  }
+  assert.ok(fit[24][0] < -0.02)
+  for (let i = 1; i < 48; i++) {
+    assert.ok(Math.abs(fit[i - 1][0] - 2 * fit[i][0] + fit[i + 1][0]) < 0.0003)
+  }
+  for (const col of fit) assert.ok(col.every((y, k) => !k || y > col[k - 1]))
 })

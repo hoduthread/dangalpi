@@ -12,8 +12,12 @@ export function CornerHandles({
   update,
   label,
   keyStep,
+  select,
+  selected,
 }: {
   label?: string
+  select?: (index: number) => void
+  selected?: number
   keyStep?: number
   canvas: RefObject<HTMLCanvasElement | null>
   corners: Point[]
@@ -68,6 +72,7 @@ export function CornerHandles({
       box: canvas.current!.getBoundingClientRect(),
       start: corners[index],
     }
+    select?.(index)
     focus(index)
   }
   return (
@@ -75,7 +80,10 @@ export function CornerHandles({
       {corners.map(([x, y], i) => (
         <button
           key={i}
+          type="button"
           className="scanHandle"
+          aria-pressed={select ? selected === i : undefined}
+          onClick={() => select?.(i)}
           aria-label={label ?? tr(labels[i])}
           style={{ left: percent(x), top: percent(y) }}
           onPointerDown={(e) => start(e, i)}
@@ -99,6 +107,7 @@ export function CornerHandles({
               dy = Number(e.key === 'ArrowDown') - Number(e.key === 'ArrowUp')
             if (dx || dy) {
               e.preventDefault()
+              select?.(i)
               const step = (keyStep ?? 0.01) * (e.shiftKey ? 0.2 : 1)
               change(i, x + step * dx, y + step * dy)
             }

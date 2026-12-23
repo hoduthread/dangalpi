@@ -1,4 +1,4 @@
-import { scanGrids } from './scanGrids'
+import { scanGrids, type PinnedGrid } from './scanGrids'
 import type { Point } from './model'
 
 self.onmessage = ({
@@ -8,7 +8,7 @@ self.onmessage = ({
   points: Point[]
   rising: boolean
   photo: boolean
-  pinned?: { previousRows?: number; rows?: number }
+  pinned?: PinnedGrid
 }>) => {
   const { bitmap, points, rising, photo } = data
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)

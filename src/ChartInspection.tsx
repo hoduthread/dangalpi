@@ -82,6 +82,8 @@ export function RowInspector({
   row,
   jump,
   nudge,
+  endpoint,
+  moveEnd,
 }: {
   canvas: HTMLCanvasElement
   points: Point[]
@@ -90,22 +92,35 @@ export function RowInspector({
   rows: number
   row: number
   jump: (row: number) => void
-  nudge: (index: number, offset: number) => void
+  endpoint?: number
+  moveEnd?: (p: Point) => void
+  nudge?: (index: number, offset: number) => void
 }) {
   const [u, pan] = useState(0.5)
   const target = useRef<HTMLCanvasElement>(null)
+  // A dialog starts hidden. Measure again when it opens or changes width.
+  const [width, measure] = useState(0)
+  useLayoutEffect(() => {
+    const el = target.current!
+    const observer = new ResizeObserver(() => measure(el.clientWidth))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
   const choices = [...new Set([1, Math.ceil(rows / 2), rows])]
   const i = rows - row
-  const anchor = useRef<{ x: number; u: number } | undefined>(undefined)
+  const anchor = useRef<{ x: number; u: number; y: number; start?: Point } | undefined>(undefined)
   const scale = useRef(1)
+  const pixelStep = useRef(1)
+  const point = endpoint === undefined ? undefined : points[endpoint]
   useLayoutEffect(() => {
     const el = target.current!,
       ctx = el.getContext('2d')!
     const map = gridMap(points, edges, curves)
-    const [cx, cy] = map.at(u, (i + 0.5) / rows)
+    const [cx, cy] = point ?? map.at(u, (i + 0.5) / rows)
     const pitch = Math.abs(map.at(u, i / rows)[1] - map.at(u, (i + 1) / rows)[1]) * canvas.height
-    const zoom = clamp(52 / Math.max(1, pitch), 0.06, 24)
-    el.width = Math.max(2, Math.round(el.clientWidth * 2))
+    const zoom = clamp((point ? 96 : 52) / Math.max(1, pitch), 0.06, 24)
+    pixelStep.current = 2 / zoom
+    el.width = Math.max(2, width * 2)
     el.height = 160
     const x = cx * canvas.width - el.width / (2 * zoom),
       y = cy * canvas.height - el.height / (2 * zoom)
@@ -122,7 +137,24 @@ export function RowInspector({
     ctx.lineWidth = 3
     ctx.strokeStyle = '#d55226'
     ctx.stroke()
-  }, [canvas, points, edges, curves, i, rows, u])
+    if (point) {
+      const x = el.width / 2,
+        y = el.height / 2
+      ctx.beginPath()
+      for (const sign of [-1, 1]) {
+        ctx.moveTo(x + sign * 5, y)
+        ctx.lineTo(x + sign * 61, y)
+        ctx.moveTo(x, y + sign * 5)
+        ctx.lineTo(x, y + sign * 61)
+      }
+      ctx.lineWidth = 5
+      ctx.strokeStyle = '#fff'
+      ctx.stroke()
+      ctx.lineWidth = 2
+      ctx.strokeStyle = '#b33013'
+      ctx.stroke()
+    }
+  }, [canvas, points, edges, curves, i, rows, u, point, width])
   const index = row === 1 ? rows : row === rows ? 0 : i
   return (
     <div className="rowInspector">
@@ -133,7 +165,7 @@ export function RowInspector({
           </button>
         ))}
       </div>
-      <div className="inspectWindow">
+      <div className="inspectWindow" style={nudge ? undefined : { gridTemplateColumns: '1fr' }}>
         <canvas
           ref={target}
           aria-label={tr('가로로 밀어 단 확인')}
@@ -141,28 +173,43 @@ export function RowInspector({
           tabIndex={0}
           onPointerDown={(e) => {
             e.currentTarget.setPointerCapture(e.pointerId)
-            anchor.current = { x: e.clientX, u }
+            anchor.current = { x: e.clientX, y: e.clientY, u, start: point }
           }}
           onLostPointerCapture={() => (anchor.current = undefined)}
           onPointerMove={(e) => {
             const a = anchor.current
+            if (a?.start && moveEnd)
+              return moveEnd([
+                a.start[0] + ((a.x - e.clientX) * pixelStep.current) / canvas.width,
+                a.start[1] + ((a.y - e.clientY) * pixelStep.current) / canvas.height,
+              ])
             if (a) pan(clamp(a.u + (a.x - e.clientX) * scale.current, 0, 1))
           }}
           onKeyDown={(e) => {
+            if (point && moveEnd && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) {
+              e.preventDefault()
+              moveEnd([
+                point[0] + (Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft')) / canvas.width,
+                point[1] + (Number(e.key === 'ArrowDown') - Number(e.key === 'ArrowUp')) / canvas.height,
+              ])
+              return
+            }
             if (['ArrowLeft', 'ArrowRight'].includes(e.key)) {
               e.preventDefault()
               pan(clamp(u + (e.key === 'ArrowLeft' ? -0.1 : 0.1), 0, 1))
             }
           }}
         />
-        <div>
-          <button type="button" aria-label={tr('경계 위로 조금')} onClick={() => nudge(index, -0.08)}>
-            <ArrowUp size={18} />
-          </button>
-          <button type="button" aria-label={tr('경계 아래로 조금')} onClick={() => nudge(index, 0.08)}>
-            <ArrowDown size={18} />
-          </button>
-        </div>
+        {nudge && (
+          <div>
+            <button type="button" aria-label={tr('경계 위로 조금')} onClick={() => nudge(index, -0.08)}>
+              <ArrowUp size={18} />
+            </button>
+            <button type="button" aria-label={tr('경계 아래로 조금')} onClick={() => nudge(index, 0.08)}>
+              <ArrowDown size={18} />
+            </button>
+          </div>
+        )}
       </div>
     </div>
   )

@@ -1,3 +1,4 @@
+import { pinnedCurves } from './pinnedCurves.ts'
 import { autoChart, type AutoFit } from './autoChart.ts'
 import { bounds, curvesInView, gridMap, validGrid } from './chartGeometry.ts'
 import { findGrids, type DetectedGrid } from './gridLocator.ts'
@@ -61,18 +62,29 @@ function photoPixels(canvas: Surface) {
   return ctx.getImageData(0, 0, w, h)
 }
 
+export type PinnedGrid = { previousRows?: number; rows?: number; prior?: AutoFit }
+
 export function scanGrids(
   canvas: Surface,
   points: Point[],
   flip: boolean,
   photo: boolean,
-  pinned?: { previousRows?: number; rows?: number },
+  pinned?: PinnedGrid,
 ): GridOption[] {
   const legacy = () => {
     const fit = autoChart(canvas, points, flip, photo, pinned)
     return fit ? [{ fit }] : []
   }
-  if (!photo || pinned) return legacy()
+  if (pinned) {
+    const detected = legacy()[0]?.fit
+    const rows = pinned.rows ?? detected?.rows
+    if (!rows) return []
+    const prior = pinned.prior?.rows === rows ? pinned.prior : undefined
+    const curves = pinnedCurves(points, rows, detected?.curves) ?? pinnedCurves(points, rows, prior?.curves)
+    return [
+      { fit: { corners: points, rows, curves, edges: curves ? undefined : prior?.edges, review: true } },
+    ]
+  }
   const pixels = photoPixels(canvas)
   const { width: w, height: h } = pixels
   const [x, y, width, height] = bounds(points)
@@ -140,7 +152,7 @@ export function scanGrids(
       }
       return { fit, trimmed, lightBottom: grid.lightBottom }
     }
-    const estimated = validGrid(corners) ? autoChart(canvas, corners, flip, true, {}) : undefined
+    const estimated = validGrid(corners) ? autoChart(canvas, corners, flip, photo, {}) : undefined
     return estimated ? { fit: estimated } : { fit: { corners, rows: 1, review: true }, unknown: true }
   })
 }

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Minus, Plus } from 'lucide-react'
 import { tr } from './i18n'
-import { clamp, type Point } from './model'
+import { clamp, type Point, type Box } from './model'
 import './chartViewport.css'
 
 // The photograph and its normalized overlays stay in the same sized sheet.
@@ -9,10 +9,12 @@ import './chartViewport.css'
 export function ChartViewport({
   source,
   focus,
+  frameBox,
   children,
 }: {
   source: HTMLCanvasElement
   focus?: { point: Point }
+  frameBox?: Box
   children: ReactNode
 }) {
   const view = useRef<HTMLDivElement>(null)
@@ -20,12 +22,21 @@ export function ChartViewport({
   const frame = useRef<HTMLSpanElement>(null)
   const aspect = source.height / source.width
   const tall = aspect > 1.6
-  const [mode, setMode] = useState<'whole' | 'width' | number>(tall && focus ? 'width' : 'whole')
+  // Keep the initial frame stable while the user moves a corner.
+  const [crop] = useState(frameBox)
+  const [mode, setMode] = useState<'whole' | 'width' | number>(tall && focus && !crop ? 'width' : 'whole')
   const [[w, h], measure] = useState([0, 0])
   const anchor = useRef<Point | undefined>(undefined)
   const drag = useRef<{ id: number; x: number; y: number } | undefined>(undefined)
   const fit = w ? Math.min(1, h / (w * aspect)) : 1
-  const scale = mode === 'whole' ? fit : mode === 'width' ? 1 : Math.max(fit, mode)
+  const framedScale =
+    crop && w ? Math.max(fit, Math.min(8, 0.96 / crop[2], (0.96 * h) / (w * aspect * crop[3]))) : fit
+  const scale =
+    mode === 'whole'
+      ? framedScale
+      : mode === 'width'
+        ? Math.min(8, 1 / (crop?.[2] ?? 1))
+        : Math.max(fit, mode)
   const sheetWidth = Math.floor(w * scale)
   const sheetHeight = Math.floor(sheetWidth * aspect)
 
@@ -68,11 +79,16 @@ export function ChartViewport({
   }, [focus])
   useLayoutEffect(() => {
     if (!sheetWidth) return
-    scrollToPoint(anchor.current ?? focus?.point ?? [0.5, 0.5])
+    const center: Point | undefined =
+      mode === 'whole' && crop ? [crop[0] + crop[2] / 2, crop[1] + crop[3] / 2] : undefined
+    scrollToPoint(center ?? anchor.current ?? focus?.point ?? [0.5, 0.5])
     updateFrame()
   }, [focus, sheetWidth, sheetHeight, w, h, mode])
   function zoom(next: typeof mode) {
-    if (next === mode) return
+    if (next === mode) {
+      if (crop && mode === 'whole') scrollToPoint([crop[0] + crop[2] / 2, crop[1] + crop[3] / 2])
+      return
+    }
     const el = view.current!
     if (next === 'whole' || scale <= fit) anchor.current = undefined
     else
@@ -100,7 +116,7 @@ export function ChartViewport({
           type="button"
           aria-label={tr('차트 축소')}
           disabled={scale <= fit}
-          onClick={() => zoom(scale / 1.5 <= fit ? 'whole' : scale / 1.5)}
+          onClick={() => zoom(scale / 1.5 <= fit && !crop ? 'whole' : Math.max(fit, scale / 1.5))}
         >
           <Minus size={16} />
         </button>
@@ -121,7 +137,11 @@ export function ChartViewport({
           tabIndex={0}
           onScroll={updateFrame}
           onPointerDown={(e) => {
-            if (e.button !== 0 || e.pointerType === 'touch' || (e.target as HTMLElement).closest('button'))
+            if (
+              e.button !== 0 ||
+              e.pointerType === 'touch' ||
+              (e.target as HTMLElement).closest('button, [data-grid-choice]')
+            )
               return
             const el = e.currentTarget
             if (el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight) return

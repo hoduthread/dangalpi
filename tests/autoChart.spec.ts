@@ -4,7 +4,7 @@ import { openWorkspace } from './openWorkspace'
 async function select(
   p: Page,
   kind: 'straight' | 'bow' | 'ruled' | 'tall',
-  action: 'confirm' | 'written' | 'adjust' = 'confirm',
+  action: 'confirm' | 'written' | 'adjust' | 'manual' = 'confirm',
 ) {
   await openWorkspace(p, '/')
   const click = (name: string) => p.getByRole('button', { name, exact: true }).click()
@@ -60,9 +60,16 @@ async function select(
     await click('되돌리기')
     expect((await corner.boundingBox())!.x).toBeCloseTo(x, 1)
     await corner.press('Shift+ArrowRight')
-    await expect(p.locator('.cornerCheck')).toContainText('단수를 다시')
+    await expect(p.locator('.cornerCheck')).toContainText('곡선을 다시')
   }
-  await click('차트 펼치기')
+  if (action === 'manual') return click
+  if (kind === 'ruled') await click('직접 설정')
+  else {
+    await click(action === 'adjust' ? '조정 완료' : '차트 펼치기')
+    await expect(p.getByRole('dialog', { name: '최종 확인' })).toBeVisible()
+    await expect(p.locator('.cornerCheck .scanSheet canvas')).toBeVisible()
+    await click('이대로 확인')
+  }
   return click
 }
 
@@ -235,4 +242,20 @@ test('adjusted corners are kept after fitting and after save', async ({ page: p 
   await click('구간 설정')
   await expect(outline).toHaveAttribute('points', points!)
   await expect(p.locator('.cornerCheck')).toHaveCount(0)
+})
+
+test('manual row count can be reviewed and revised when the locator misses', async ({ page: p }) => {
+  const click = await select(p, 'ruled', 'manual')
+  const review = p.locator('.cornerCheck')
+  const input = review.locator('.gridRowInput')
+  await input.fill('501')
+  await expect(review.locator('.primary')).toBeDisabled()
+  await input.fill('18')
+  await click('조정 완료')
+  await click('다시 조정')
+  await expect(input).toHaveValue('18')
+  await click('단수 줄이기')
+  await click('조정 완료')
+  await click('이대로 확인')
+  await expect(p.getByLabel('단수', { exact: true })).toHaveValue('17')
 })
