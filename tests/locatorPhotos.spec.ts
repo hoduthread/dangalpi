@@ -63,9 +63,11 @@ for (const { file, box, rows } of [
       await expect(review).toContainText('위 5단')
     } else {
       const field = review.locator('.gridRowInput')
-      if ((await field.inputValue()) === String(rows + 1) && (await review.locator('.gridTrim').count()))
+      // The front panel can include the empty strip below the first row.
+      // Verify the actual scan, without typing the expected answer.
+      if (rows === 134 && (await field.inputValue()) === '135')
         await review.locator('.gridTrim input').check()
-      if ((await field.inputValue()) !== String(rows)) await field.fill(String(rows))
+      await expect(field).toHaveValue(String(rows))
     }
     if (rows === 93) await click('위쪽 차트 조정')
     if (rows === 32) {
@@ -77,7 +79,9 @@ for (const { file, box, rows } of [
       const end = review.locator('.scanHandle').nth(1)
       await expect(end).toBeInViewport()
       await expect
-        .poll(() => review.locator('.inspectWindow canvas').evaluate((c:HTMLCanvasElement) => c.width > 500))
+        .poll(() =>
+          review.locator('.inspectWindow canvas').evaluate((c: HTMLCanvasElement) => c.width > 500),
+        )
         .toBe(true)
       const pos = (await end.boundingBox())!
       const left = pos.x + pos.width / 2,

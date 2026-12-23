@@ -1,4 +1,5 @@
 import { pinnedCurves } from './pinnedCurves.ts'
+import { straightPdfGrid } from './pdfGrid.ts'
 import { autoChart, type AutoFit } from './autoChart.ts'
 import { bounds, curvesInView, gridMap, validGrid } from './chartGeometry.ts'
 import { findGrids, type DetectedGrid } from './gridLocator.ts'
@@ -84,6 +85,12 @@ export function scanGrids(
     return [
       { fit: { corners: points, rows, curves, edges: curves ? undefined : prior?.edges, review: true } },
     ]
+  }
+  // Preserve native PDF resolution for straight rules, including very thin
+  // and stepped grids. Scans without a regular lattice use the photo search.
+  if (!photo) {
+    const fit = straightPdfGrid(canvas, points)
+    if (fit) return [{ fit }]
   }
   const pixels = photoPixels(canvas)
   const { width: w, height: h } = pixels
