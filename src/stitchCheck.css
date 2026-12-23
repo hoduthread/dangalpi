@@ -1,0 +1,123 @@
+.stitchCheck {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--green);
+  font-variant-numeric: tabular-nums;
+}
+.stitchButtons,
+.stitchButtons label,
+.modal .stitchReminder label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+.stitchButtons label,
+.stitchBell {
+  flex: none;
+  min-width: 34px;
+  min-height: 36px;
+  justify-content: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 650;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.stitchButtons label {
+  padding: 0 6px;
+  margin-left: 2px;
+}
+.stitchButtons .liveStitches {
+  min-width: 0;
+  white-space: normal;
+}
+.stitchBell:not([data-on]) {
+  color: var(--muted);
+}
+.stitchBell svg {
+  color: inherit;
+}
+.stitchButtons input,
+.modal .stitchReminder input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  accent-color: var(--green);
+  cursor: pointer;
+  margin: 0;
+}
+.stitchButtons label:hover,
+.stitchBell:hover {
+  background: var(--mint);
+}
+.stitchSince {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.countWrap:has(> .stitchCheck) {
+  flex-wrap: wrap;
+}
+.countWrap > .stitchCheck,
+.headStitches > .stitchCheck {
+  flex: 1 0 100%;
+  flex-direction: row;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.countWrap .stitchButtons,
+.headStitches .stitchButtons {
+  flex-shrink: 0;
+}
+.countWrap .stitchButtons .liveStitches {
+  font-size: 14px;
+}
+.headStitches:has(.stitchCheck) {
+  order: 1;
+  flex-basis: 100%;
+}
+.stitchCheck[data-due] label {
+  background: #ffebdd;
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.stitchCheck[data-due] {
+  color: #ae391c;
+}
+.modal .stitchReminder {
+  display: grid;
+  gap: 12px;
+}
+.modal .stitchReminder label {
+  cursor: pointer;
+  min-height: 38px;
+}
+.stitchReminder p {
+  font-size: 14px;
+  line-height: 1.55;
+  margin: 0;
+}
+.stitchReminder small {
+  color: var(--muted);
+}
+@media (max-width: 885px) {
+  .meter .countWrap > .stitchCheck {
+    display: none;
+  }
+  .stitchButtons label span {
+    display: none;
+  }
+  .headStitches .stitchButtons label span {
+    display: inline;
+  }
+  .stitchButtons .liveStitches svg {
+    display: none;
+  }
+}

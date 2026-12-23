@@ -584,6 +584,22 @@ async function tapPrinted(p: Page, n: number, touch = false) {
   else await p.mouse.click(x, y)
 }
 
+test('written PDF stitch check tracks increases on the completed line', async ({ page: p }) => {
+  await selectWrappedText(p)
+  await p.getByLabel('시작 코 수', { exact: true }).fill('40')
+  await tapPrinted(p, 1)
+  await btn(p, '1단 1코 늘림').click()
+  await btn(p, '뜨기 시작').click()
+  const check = p.getByRole('checkbox', { name: '코 수 확인', exact: true })
+  await check.check()
+  await btn(p, '1단 완료').click()
+  await expect(check).not.toBeChecked()
+  await expect(p.locator('.stitchSince:visible')).toHaveText('확인 후 1단 · +1코')
+  await p.setViewportSize({ width: 390, height: 844 })
+  await expect(check).toBeInViewport()
+  await expect(p.locator('.stitchSince:visible')).toHaveText('확인 후 1단 · +1코')
+})
+
 test('length goal keeps wrapped lines, follows the selected row and cycles until stopped', async ({
   page: p,
 }) => {

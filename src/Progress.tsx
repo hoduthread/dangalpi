@@ -55,6 +55,7 @@ import { useId, useState, type ReactNode } from 'react'
 import { type Base, Icon, Modal } from './ui'
 import { Counters } from './Counters'
 import { MotifProgress } from './MotifPanel'
+import { StitchCheck } from './StitchCheck'
 import { pathRun } from './chartPath'
 import { Resume } from './RegionSummary'
 import { hasPartial, repeatStep } from './repeats'
@@ -344,7 +345,7 @@ export function Progress(props: Props) {
             ? tr('{0}코 → {1}코', before, after)
             : before + tr('코 →') + ' ' + tr('확인 필요')
   const editable = !locked && !props.practiceStep && (free || !!r)
-  const stitchCount = editable ? (
+  const countLabel = editable ? (
     <button
       className="liveStitches"
       data-empty={!est || undefined}
@@ -357,6 +358,12 @@ export function Progress(props: Props) {
   ) : est ? (
     <span className="liveStitches">{est}</span>
   ) : null
+  const showCheck = before != null && before > 0 && !props.practiceStep
+  const stitchCount = showCheck ? (
+    <StitchCheck b={b} count={before} edit={edit} open={open} locked={locked}>
+      {countLabel}
+    </StitchCheck>
+  ) : countLabel
   const readingSection = !!r && !props.practiceStep && !props.full
   const editSection = () => r && open({ name: 'region', index: b.index, draft: r })
   const prevDisabled = p ? !step(p) : !b.index && !done
@@ -659,9 +666,10 @@ export function Progress(props: Props) {
                 <div className="sideLabel">
                   {side && <em>{side}</em>}
                   {readingSection && <ChartArrow r={r} />}
-                  {stitchCount}
+                  {!showCheck && stitchCount}
                 </div>
               )}
+              {!complete && showCheck && stitchCount}
             </div>
             {readingSection && (
               <div className="row mobileFace">

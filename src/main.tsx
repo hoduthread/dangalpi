@@ -83,6 +83,8 @@ import {
   type Region,
 } from './model'
 import { advanceLabel, Progress, TextReader, WorkManager } from './Progress'
+import { trimStitchChecks } from './stitchChecks'
+import { StitchReminderEditor } from './StitchCheck'
 import { RecentRows } from './RecentRows'
 import { repeatPress } from './rowHistory'
 import { Reader, type Tool } from './Reader'
@@ -134,6 +136,7 @@ import './style.css'
 import './saveStatus.css'
 import './header.css'
 import './readerLayout.css'
+import './stitchCheck.css'
 import { Welcome, Tour } from './Tour'
 import { BrowserHint, WorkHints } from './WorkHints'
 import { Modal, type Dialog, type Edit } from './ui'
@@ -344,6 +347,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
     const before = latest.current
     const copy = structuredClone(before)
     change(copy)
+    trimStitchChecks(copy)
     const entry = (copy.log?.length ?? 0) > (before.log?.length ?? 0) ? copy.log!.at(-1) : undefined
     if (entry && /^\d+단 완료$/.test(entry.action)) setEstimate(rowCompleted(copy, estimate, entry.at))
     else if (copy.workTime?.pausedEstimate) {
@@ -1542,6 +1546,8 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
         )
       case 'stitchCount':
         return <StitchCountEditor book={b} edit={edit} close={close} />
+      case 'stitchReminder':
+        return <StitchReminderEditor book={b} edit={edit} close={close} />
       case 'measure':
       case 'jump': {
         const measure = d.name === 'measure',

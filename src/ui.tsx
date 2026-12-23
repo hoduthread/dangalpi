@@ -20,6 +20,7 @@ export type Dialog =
         | 'measure'
         | 'sectionKind'
         | 'stitchCount'
+        | 'stitchReminder'
         | 'scan'
         | 'pattern'
         | 'projectInfo'

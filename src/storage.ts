@@ -10,6 +10,7 @@ import { cleanItem, tick, type KitRow } from './kitData.ts'
 import { digest } from './photos.ts'
 import { validSize } from './patternSize.ts'
 import { validStickies } from './stickies.ts'
+import { validChecks } from './stitchChecks.ts'
 import { openDB, type DBSchema } from 'idb'
 import {
   counterUnits,
@@ -546,6 +547,10 @@ export function checkBook(b: Book) {
   )
     wrong()
   if (b.kind === 'text' && !b.pieces[b.active]) wrong()
+  if (!validChecks(b.stitchChecks, b.freeRows ?? 0)) wrong()
+  const reminder = b.stitchReminder
+  if (reminder !== undefined && (!reminder || !Number.isInteger(reminder.interval) ||
+    reminder.interval < 0 || reminder.interval > 9999 || typeof reminder.shaping !== 'boolean')) wrong()
   if (b.stickies !== undefined && (b.kind === 'text' || !validStickies(b.stickies, b.pages))) wrong()
   if (b.hideStickies !== undefined && typeof b.hideStickies !== 'boolean') wrong()
   if (b.hideCounter !== undefined && typeof b.hideCounter !== 'boolean') wrong()
@@ -571,6 +576,7 @@ export function checkBook(b: Book) {
   }
   for (const p of b.pieces) {
     if (
+      !validChecks(p.stitchChecks, p.completed_rows) ||
       !p.name.trim() ||
       typeof p.source !== 'string' ||
       typeof p.notes !== 'string' ||
@@ -587,6 +593,7 @@ export function checkBook(b: Book) {
   if (!validPlaces(b)) wrong()
   b.regions.forEach((r, i) => {
     if (
+      !validChecks(r.stitchChecks, r.done) ||
       !page(r.page) ||
       (r.links?.partner && !page(r.links.partner.page)) ||
       !validBox(r.rect) ||

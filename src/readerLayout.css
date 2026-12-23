@@ -253,7 +253,7 @@
     font-size: 12px;
     padding: 5px 8px;
   }
-  .readerMain .activeSection .meter .counterHead .headStitches button svg {
+  .readerMain .activeSection .meter .counterHead .headStitches .liveStitches svg {
     display: none;
   }
   .readerMain dialog:has(.readerMenu, .turnOptions) {

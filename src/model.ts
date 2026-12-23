@@ -34,10 +34,12 @@ export type Task = {
   count?: number
 }
 export type StitchPart = { name: string; initial: number }
+export type StitchCheck = { done: number; count: number }
 export const modes = ['한 줄씩', '영역 고정', '구간 반복', '길이 도달', '수동 이동', '차트 ↑']
 export const faces = ['표시 안 함', '겉면 시작', '안면 시작', '원통뜨기']
 export const sizes = ['1줄', '3줄', '5줄', '전체']
 export type Region = {
+  stitchChecks?: StitchCheck[]
   title: string
   page: number
   rect: Box
@@ -79,6 +81,7 @@ export type Stroke = {
   checked?: boolean
 }
 export type Piece = {
+  stitchChecks?: StitchCheck[]
   name: string
   source: string
   method: string
@@ -104,6 +107,8 @@ export type IndependentCounter = {
 export const projectStates = ['knitting', 'paused', 'finished'] as const
 export type ProjectState = (typeof projectStates)[number]
 export type Book = {
+  stitchReminder?: { interval: number; shaping: boolean }
+  stitchChecks?: StitchCheck[] // Free counter, before the first section.
   materials?: import('./materials.ts').Materials
   gauge?: Gauge
   sizeChoice?: import('./patternSize.ts').SizeChoice
@@ -212,6 +217,7 @@ export function toggleReadingLine(b: Book, p: Point, bounds: Point) {
 }
 export function duplicateRegion(r: Region): Region {
   const copy = structuredClone(r)
+  delete copy.stitchChecks
   copy.title = tr('{0} 사본', r.title)
   copy.done = 0
   copy.cursor = 0

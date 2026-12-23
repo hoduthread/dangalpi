@@ -57,13 +57,16 @@ export function newWork(source: Book) {
   delete b.readingLine
   delete b.workTime
   delete b.log
+  delete b.stitchChecks
   b.ink = {}
   b.independent?.forEach((c) => (c.value = 0))
   b.regions.forEach((r) => {
+    delete r.stitchChecks
     r.done = r.cursor = 0
     r.counters.forEach((t) => delete t.count)
   })
   b.pieces.forEach((p) => {
+    delete p.stitchChecks
     p.setup_done = p.finished = false
     p.completed_rows = p.manual_done = 0
     p.corrections = []
