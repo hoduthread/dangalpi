@@ -358,9 +358,14 @@ function RegionModes({
   choose: (value: number) => void
 }) {
   return (
-    <div className="regionModes" role="group" aria-label={tr('구간 목표')}>
+    <div
+      className="regionModes"
+      data-passage={writtenMode(selected) || undefined}
+      role="group"
+      aria-label={tr('구간 목표')}
+    >
       {readingModes.map(([value, label, hint]) => {
-        if (value === 4 && !advanced) return null
+        if ((value === 4 && !advanced) || (value === 3 && writtenMode(selected))) return null
         const active = selected === value
         return (
           <button
@@ -386,6 +391,7 @@ function RegionModes({
 }
 
 function RepeatSetup({
+  goalControls,
   chartPath,
   sourceRowPicker,
   startCount,
@@ -406,6 +412,7 @@ function RepeatSetup({
   seek,
 }: {
   book: Book
+  goalControls: React.ComponentProps<typeof RepeatSettings>['goalControls']
   pending: (v: boolean) => void
   startCount: React.ReactNode
   chartPath?: 'fresh' | 'edit'
@@ -460,19 +467,6 @@ function RepeatSetup({
             </button>
           </div>
         )}
-        {lengthGoal && (
-          <div className="cycleSummary">
-            <span>{tr('한 바퀴 {0}단', limit(r))}</span>
-            <small>
-              {r.rows === 1
-                ? tr('같은 영역을 계속 표시해요.')
-                : validRepeat(r) &&
-                  Array.from({ length: Math.min(limit(r) + 1, 7) }, (_, i) => repeatStep(r, i).source).join(
-                    ' → ',
-                  ) + ' …'}
-            </small>
-          </div>
-        )}
         <div className="repeatCounts">
           {!r.links && !r.sourceBands && (
             <div className="countControl">
@@ -488,6 +482,23 @@ function RepeatSetup({
           <RowSuggestion book={book} r={r} apply={setRows} selectionSize={selectionSize} />
         )}
         <RepeatSettings
+          goalControls={{
+            ...goalControls,
+            summary: lengthGoal && (
+              <div className="cycleSummary">
+                <span>{tr('한 바퀴 {0}단', limit(r))}</span>
+                <small>
+                  {r.rows === 1
+                    ? tr('같은 영역을 계속 표시해요.')
+                    : validRepeat(r) &&
+                      Array.from(
+                        { length: Math.min(limit(r) + 1, 7) },
+                        (_, i) => repeatStep(r, i).source,
+                      ).join(' → ') + ' …'}
+                </small>
+              </div>
+            ),
+          }}
           renderRows={(pick, beginRepeat, range) => (
             <>
               {startCount}
@@ -1107,7 +1118,7 @@ export function RegionEditor({
     if (advanced) setStitchIndex(shapingIndex(r))
     showAdvanced(!advanced)
   }
-  const mode = (v: number) => {
+  const mode = (v: number, repeatAll?: boolean) => {
     if (v === goal) return
     seek(undefined)
     const { rows, bands, cursor, links, repeatRange, repeatRanges } = r
@@ -1127,7 +1138,9 @@ export function RegionEditor({
     if (writtenMode(goal)) {
       const other = goal === 3 ? 0 : 3
       const prior = layouts.current.get(other)
-      const times = other === 3 ? 1 : prior ? outerTimes(prior) : 1
+      const savedTimes = prior ? outerTimes(prior) : 1
+      const times =
+        other === 3 || repeatAll === false ? 1 : repeatAll ? Math.max(2, savedTimes) : savedTimes
       const ranges = partialRanges(r)
       const last = other === 0 && prior && !prior.repeatRange ? prior.links?.last : undefined
       layouts.current.set(other, {
@@ -1137,7 +1150,7 @@ export function RegionEditor({
         bands,
         sourceBands: r.sourceBands,
         cursor: 0,
-        links: links && { ...links, last: last && last <= rows ? last : undefined },
+        links: links && { ...links, last: times > 1 && last && last <= rows ? last : undefined },
         repeatRange: undefined,
         repeatRanges: ranges.length ? ranges : undefined,
       })
@@ -1335,36 +1348,40 @@ export function RegionEditor({
                 </div>
               </div>
             )}
-            {goal === 3 && (
-              <>
-                <div className="lengthGoal">
-                  <label>
-                    {tr('목표 길이 (cm)')}
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      placeholder={tr('선택')}
-                      value={length}
-                      onChange={(e) => setLength(e.target.value)}
-                    />
-                  </label>
-                </div>
-                <LengthFields
-                  gauge={book.gauge}
-                  r={draft}
-                  rowText={rowText}
-                  setRowText={setRowText}
-                  start={startCm}
-                  setStart={setStartCm}
-                />
-                <p className="info">
-                  {tr('원하는 길이까지 단을 세고, 직접 길이를 잰 뒤')} <b>{tr('구간 종료')}</b>
-                  {tr('를 누르세요.')}
-                </p>
-              </>
-            )}
             {rowBased && (
               <RepeatSetup
+                goalControls={{
+                  switchTo: mode,
+                  target: draft.targetCm,
+                  fields: goal === 3 && (
+                    <>
+                      <div className="lengthGoal">
+                        <label>
+                          {tr('목표 길이 (cm)')}
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            placeholder={tr('선택')}
+                            value={length}
+                            onChange={(e) => setLength(e.target.value)}
+                          />
+                        </label>
+                      </div>
+                      <LengthFields
+                        gauge={book.gauge}
+                        r={draft}
+                        rowText={rowText}
+                        setRowText={setRowText}
+                        start={startCm}
+                        setStart={setStartCm}
+                      />
+                      <p className="info">
+                        {tr('원하는 길이까지 단을 세고, 직접 길이를 잰 뒤')} <b>{tr('구간 종료')}</b>
+                        {tr('를 누르세요.')}
+                      </p>
+                    </>
+                  ),
+                }}
                 startCount={simple && startCount}
                 selected={selectedRow}
                 selectRow={(n) => {

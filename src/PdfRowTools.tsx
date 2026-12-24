@@ -2,11 +2,13 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { tr } from './i18n'
 import { canJoin } from './groupBands'
-import type { Point, Region } from './model'
+import { band, type Point, type Region } from './model'
+import { repeatPlan, type RepeatBlock } from './repeats'
 
 type Props = {
   children: ReactNode
   r: Region
+  preview?: RepeatBlock
   lines: Point[]
   numbers: number[]
   focus: number
@@ -15,7 +17,7 @@ type Props = {
 
 // The page can pan and zoom independently. Keep the hit targets at screen size,
 // and project each printed gap onto the reader rather than scaling the buttons.
-export function PdfRowTools({ children, r, lines, numbers, focus, toggle }: Props) {
+export function PdfRowTools({ children, r, lines, numbers, focus, toggle, preview }: Props) {
   const slot = useRef<HTMLDivElement>(null)
   const tools = useRef<HTMLDivElement>(null)
   const guides = useRef<HTMLDivElement>(null)
@@ -28,6 +30,8 @@ export function PdfRowTools({ children, r, lines, numbers, focus, toggle }: Prop
   const page = r.page
   const end = r.rect[0] + r.rect[2]
   const grouped = gaps.length > 0
+  // Linked instructions can point to the same line or run out of page order.
+  const marks = r.links ? [] : preview ? [{ ...preview, depth: 0 }] : repeatPlan(r).nodes
   useLayoutEffect(() => {
     const main = slot.current?.closest('main')
     setDesk(main?.querySelector<HTMLElement>('.workspace > .desk') ?? null)
@@ -73,6 +77,7 @@ export function PdfRowTools({ children, r, lines, numbers, focus, toggle }: Prop
       layer.style.setProperty('--gap-top', area.top - bounds.top + 'px')
       layer.style.setProperty('--gap-height', area.height + 'px')
       layer.style.setProperty('--gap-left', left + 'px')
+      layer.style.setProperty('--mark-left', Math.max(2, left - 10) + 'px')
       layer.style.setProperty('--gap-width', Math.max(0, right - left) + 'px')
     }
     const observer = new ResizeObserver(place)
@@ -131,6 +136,26 @@ export function PdfRowTools({ children, r, lines, numbers, focus, toggle }: Prop
                             {locked ? tr('부분 반복 경계') : joined ? tr('나누기') : tr('합치기')}
                           </span>
                         </button>
+                      </div>
+                    )
+                  })}
+                </div>
+                <div className="pdfBrackets" aria-hidden>
+                  {marks.map((b) => {
+                    const top = band(r, b.from - 1)[1]
+                    const [, bottom, , h] = band(r, b.to - 1)
+                    return (
+                      <div
+                        key={b.from + '-' + b.to}
+                        className="pdfBracket"
+                        data-preview={!!preview}
+                        style={{
+                          top: ((top - y) / height) * 100 + '%',
+                          height: ((bottom + h - top) / height) * 100 + '%',
+                          left: -Math.min(b.depth, 4) * 7,
+                        }}
+                      >
+                        <b>×{b.times}</b>
                       </div>
                     )
                   })}

@@ -18,7 +18,14 @@ import { PatternChart } from './PatternChart'
 import { PdfRowTools } from './PdfRowTools'
 import './lineGroups.css'
 
-export type RowPick = { first?: number; choose: (n: number) => void; blocked?: (n: number) => boolean }
+export type RowPick = {
+  first?: number
+  choose: (n: number) => void
+  blocked?: (n: number) => boolean
+  editor?: React.ReactNode
+  summary?: string
+  preview?: RepeatBlock
+}
 type Props = {
   book: Book
   r: Region
@@ -192,13 +199,14 @@ export function LineGroups({
       </button>
     </div>
   )
+  const prompt =
+    pick?.summary ??
+    (pick?.first ? tr('{0}단부터 어디까지 뜰까요?', pick.first) : tr('반복할 첫 단을 선택하세요'))
   return (
     <section className={flatOnly ? 'lineGroups flatOnly' : 'lineGroups'} aria-label={tr('도안에서 편집')}>
       <div className="sourceHeader">
         {pick ? (
-          <strong role="status">
-            {pick.first ? tr('{0}단부터 어디까지 뜰까요?', pick.first) : tr('반복할 첫 단을 선택하세요')}
-          </strong>
+          <strong role="status">{prompt}</strong>
         ) : (
           <>
             <b>{tr('코 증감')}</b>
@@ -303,6 +311,7 @@ export function LineGroups({
       {!chart && sourceRowPicker && (
         <PdfRowTools
           r={r}
+          preview={pick?.preview}
           lines={pick ? [] : lines}
           numbers={numbers}
           focus={focus}
@@ -311,62 +320,60 @@ export function LineGroups({
             setPrinted(i)
           }}
         >
-          <div className="pdfToolLine">
-            <div className="pdfStepRow">
-              <button
-                type="button"
-                aria-label={tr('이전 줄')}
-                disabled={groups && !pick ? focus <= 0 : row <= 1}
-                onClick={() => step(-1)}
-              >
-                <ChevronLeft size={16} />
-              </button>
-              <strong aria-live="polite">{tr('{0}단', row)}</strong>
-              <button
-                type="button"
-                aria-label={tr('다음 줄')}
-                disabled={groups && !pick ? focus >= lines.length - 1 : row >= r.rows}
-                onClick={() => step(1)}
-              >
-                <ChevronRight size={16} />
-              </button>
-            </div>
-            {pick ? (
-              <>
-                <b className="pdfPickPrompt">
-                  {pick.first
-                    ? tr('{0}단부터 어디까지 뜰까요?', pick.first)
-                    : tr('반복할 첫 단을 선택하세요')}
-                </b>
+          {pick?.editor ?? (
+            <div className="pdfToolLine">
+              <div className="pdfStepRow">
                 <button
                   type="button"
-                  className="pdfJoin"
-                  disabled={pick.blocked?.(row)}
-                  onClick={() => select(row)}
+                  aria-label={tr('이전 줄')}
+                  disabled={groups && !pick ? focus <= 0 : row <= 1}
+                  onClick={() => step(-1)}
                 >
-                  {tr('선택')}
+                  <ChevronLeft size={16} />
                 </button>
-              </>
-            ) : (
-              <>
-                <span className="pdfStepTitle">{tr('코 증감')}</span>
-                {adjust(row)}
-                {beginRepeat && (
+                <strong aria-live="polite">{tr('{0}단', row)}</strong>
+                <button
+                  type="button"
+                  aria-label={tr('다음 줄')}
+                  disabled={groups && !pick ? focus >= lines.length - 1 : row >= r.rows}
+                  onClick={() => step(1)}
+                >
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+              {pick ? (
+                <>
+                  <b className="pdfPickPrompt">{prompt}</b>
                   <button
                     type="button"
-                    className="pdfJoin pdfAddLoop"
-                    aria-label={tr('{0}단부터 반복', row)}
-                    title={tr('{0}단부터 반복', row)}
-                    onClick={() => beginRepeat(row)}
+                    className="pdfJoin"
+                    disabled={pick.blocked?.(row)}
+                    onClick={() => select(row)}
                   >
-                    <Repeat2 size={15} />
-                    <span>{tr('반복')}</span>
+                    {tr('선택')}
                   </button>
-                )}
-              </>
-            )}
-          </div>
-          {extra}
+                </>
+              ) : (
+                <>
+                  <span className="pdfStepTitle">{tr('코 증감')}</span>
+                  {adjust(row)}
+                  {beginRepeat && (
+                    <button
+                      type="button"
+                      className="pdfJoin pdfAddLoop"
+                      aria-label={tr('{0}단부터 부분 반복', row)}
+                      title={tr('{0}단부터 부분 반복', row)}
+                      onClick={() => beginRepeat(row)}
+                    >
+                      <Repeat2 size={15} />
+                      <span>{tr('부분 반복')}</span>
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+          {!pick && extra}
         </PdfRowTools>
       )}
       {!chart && !pick && !open && (
