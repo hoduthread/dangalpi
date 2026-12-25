@@ -4,6 +4,7 @@ import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist'
 import { pdfSizes, type SizeList } from './pdfSizes'
 import { hasSizeList } from './patternSize'
 import { markBoxes, type SizeRun } from './sizeHighlights'
+import { strokeLines, strokeSizes } from './strokeSizes'
 import { fileFor } from './storage'
 import { inspectPages, isPagePack, unpackPages } from './photoPages'
 import { applyScan, drawSource } from './photoScan'
@@ -53,10 +54,13 @@ export async function inspectFile(
     if (lookForSizes) {
       for (let page = 1; page <= Math.min(3, pages); page++) {
         try {
-          const content = await (await doc.getPage(page)).getTextContent()
-          const labels = pdfSizes(
-            content.items.map((t) => ('str' in t ? t.str + (t.hasEOL ? '\n' : ' ') : '')).join(''),
-          )
+          const p = await doc.getPage(page)
+          const content = await p.getTextContent()
+          const labels = !content.items.length
+            ? strokeSizes(await strokeLines(p))
+            : pdfSizes(
+                content.items.map((t) => ('str' in t ? t.str + (t.hasEOL ? '\n' : ' ') : '')).join(''),
+              )
           if (labels) return { pages, sizes: { page, labels } }
         } catch {
           // Missing or unreadable text must not prevent importing a viewable PDF.
@@ -131,34 +135,32 @@ export async function renderPage(
       signal.addEventListener('abort', cancel)
       try {
         await render.promise
+        const size = b.sizeChoice
+        if (!cover && !signal.aborted && hasSizeList(size) && size.highlight !== false) {
+          try {
+            const content = await p.getTextContent()
+            const runs: SizeRun[] = []
+            for (const t of content.items) {
+              if (!('str' in t) || !t.width || !t.height || !t.str.trim()) continue
+              const [a, b, , , x, y] = t.transform
+              const [left, baseline] = base.convertToViewportPoint(x, y)
+              const [right, end] = base.convertToViewportPoint(x + a, y + b)
+              if (right <= left || Math.abs(end - baseline) > 0.1) continue
+              runs.push({ text: t.str, x: left, y: baseline, width: t.width, height: t.height })
+            }
+            const ruler = document.createElement('canvas').getContext('2d')!
+            ruler.font = '100px Arial, Pretendard, sans-serif'
+            const groups = content.items.length ? [runs] : await strokeLines(p)
+            sizeMarks = groups
+              .flatMap((group) => markBoxes(group, size, (s) => ruler.measureText(s).width))
+              .map(([x, y, w, h]) => [x / base.width, y / base.height, w / base.width, h / base.height])
+          } catch {
+            // A missing text layer must not hide the original page.
+          }
+        }
       } finally {
         signal.removeEventListener('abort', cancel)
         if (shared) p.cleanup()
-      }
-      const size = b.sizeChoice
-      if (!cover && !signal.aborted && hasSizeList(size) && size.highlight !== false) {
-        try {
-          const content = await p.getTextContent()
-          const runs: SizeRun[] = []
-          for (const t of content.items) {
-            if (!('str' in t) || !t.width || !t.height || !t.str.trim()) continue
-            const [a, b, , , x, y] = t.transform
-            const [left, baseline] = base.convertToViewportPoint(x, y)
-            const [right, end] = base.convertToViewportPoint(x + a, y + b)
-            if (right <= left || Math.abs(end - baseline) > 0.1) continue
-            runs.push({ text: t.str, x: left, y: baseline, width: t.width, height: t.height })
-          }
-          const ruler = document.createElement('canvas').getContext('2d')!
-          ruler.font = '100px Arial, Pretendard, sans-serif'
-          sizeMarks = markBoxes(runs, size, (s) => ruler.measureText(s).width).map(([x, y, w, h]) => [
-            x / base.width,
-            y / base.height,
-            w / base.width,
-            h / base.height,
-          ])
-        } catch {
-          // A missing text layer must not hide the original page.
-        }
       }
     } else {
       const blob = await source()

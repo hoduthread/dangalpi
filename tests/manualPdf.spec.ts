@@ -6,6 +6,10 @@ function pdf(lines: string[]) {
   const text = lines
     .map((line, i) => 'BT /F 12 Tf 40 ' + (320 - i * 16) + ' Td (' + line + ') Tj ET')
     .join('\n')
+  return pdfStream(text)
+}
+
+function pdfStream(text: string) {
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
@@ -432,6 +436,45 @@ test('first import stages name and size, cancel discards, reopening preserves th
   await btn(p, '선택 해제').click()
   await expect(highlights).toHaveCount(0)
   await expect(p.locator('.marks rect')).toHaveCount(1)
+})
+
+test('plotted lettering without a text layer supports size selection and repeated values', async ({
+  page: p,
+}) => {
+  // Synthetic single-line lettering. Each stroke is a separate PDF path.
+  const strokes: Record<string, string> = {
+    X: '0 10 m 5 0 l S 5 10 m 0 0 l S',
+    S: '5 8 m 4 10 l 1 10 l 0 8 l 1 6 l 4 4 l 5 2 l 4 0 l 1 0 l 0 2 l S',
+    M: '0 0 m 0 10 l 3 0 l 6 10 l 6 0 l S',
+    L: '0 10 m 0 0 l 5 0 l S',
+    '(': '2 12 m 0 8 l 0 1 l 2 -3 l S',
+    ')': '0 12 m 2 8 l 2 1 l 0 -3 l S',
+    '1': '0 8 m 2 10 l 2 0 l S',
+    '4': '4 10 m 0 3 l 6 3 l S 4 10 m 4 0 l S',
+  }
+  const plot = (line: string, y: number) =>
+    [...line]
+      .map((char, i) => (char === ' ' ? '' : `q 1 0 0 1 ${40 + i * 8} ${y} cm ${strokes[char]} Q`))
+      .join('\n')
+  const buffer = pdfStream(
+    [plot('XS (S) M (L)', 320), plot('14 (14) 14 (14)', 290), plot('14 (14)', 260)].join('\n'),
+  )
+  await openWorkspace(p, '/')
+  await p.getByLabel('도안 파일').setInputFiles({
+    name: 'plain.pdf',
+    mimeType: 'application/pdf',
+    buffer: pdfStream(plot('S M L XL XXL', 320)),
+  })
+  await expect(p.locator('.sizeOptions b')).toHaveText(['S', 'M', 'L', 'XL', 'XXL'])
+  await p.getByRole('dialog').getByRole('button', { name: '취소' }).click()
+  await p.getByLabel('도안 파일').setInputFiles({ name: 'plot.pdf', mimeType: 'application/pdf', buffer })
+  await expect(p.locator('.sizeOptions b')).toHaveText(['XS', 'S', 'M', 'L'])
+  await p.locator('.sizeOptions button').nth(2).click()
+  await btn(p, '도안 열기').click()
+  const marks = p.locator('.page .sizeMark')
+  await expect(marks).toHaveCount(2)
+  const left = await marks.nth(1).evaluate((el) => parseFloat((el as HTMLElement).style.left))
+  expect(left).toBeCloseTo(25.74, 1)
 })
 
 test('a PDF without a list accepts manual size input at import', async ({ page: p }) => {
