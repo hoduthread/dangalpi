@@ -101,6 +101,8 @@ import {
 } from './model'
 import { detect, nearbyRow, useCanvas } from './render'
 import { PdfDetail } from './PdfDetail'
+import { PdfLinks, usePdfLinkGesture } from './PdfLinkLayer'
+import { pdfPoint, type PdfTarget } from './pdfLinks'
 import { Icon, Modal, type Base } from './ui'
 import { PageNote, StickyBar, updateSticky } from './StickyNotes'
 import { makeSticky } from './stickies'
@@ -462,6 +464,8 @@ export function Reader(props: Props) {
   const { continuous, spread, first, last: lastPage, side } = layout
   const pages = useReaderPages(b, layout, scroll)
   const { canvas, error, sideSheet } = pages
+  const pdfGesture = usePdfLinkGesture()
+  const pdfJump = useRef<PdfTarget | undefined>(undefined)
   const [browsing, setBrowsing] = useState(false)
   const [more, setMore] = useState(false)
   const shortLabels = ['en', 'es'].includes(language())
@@ -805,6 +809,12 @@ export function Reader(props: Props) {
     return () => observer.disconnect()
   }, [])
   const [locateEdit, locateAgain] = useState(0)
+  function followPdfLink(target: PdfTarget) {
+    passivePage.current = null
+    pdfJump.current = target
+    pageTo(target.page)
+    locateAgain((n) => n + 1)
+  }
   const last = useRef(''),
     lastJump = useRef(0),
     lastFollow = useRef(0)
@@ -905,7 +915,15 @@ export function Reader(props: Props) {
     }
     const destination = portalMove.current
     portalMove.current = undefined
-    if (destination && destination.link[destination.end].page === b.page && !editing && !focus) {
+    const jump = pdfJump.current
+    pdfJump.current = undefined
+    if (jump?.page === b.page && pages.pdfView && !editing && !focus) {
+      const [x, y] = pdfPoint(pages.pdfView, jump, turn)
+      view.scrollLeft += p.left + x * p.width - v.left - 16
+      view.scrollTop += p.top + y * p.height - v.top - 16
+      last.current = key
+      lastFollow.current = follow
+    } else if (destination && destination.link[destination.end].page === b.page && !editing && !focus) {
       const { link, end } = destination
       const prior = portalViews.current.get(link.id + end)
       if (prior) center(...turnPoint([prior.x, prior.y], turn - prior.turn))
@@ -1237,7 +1255,7 @@ export function Reader(props: Props) {
       dismissMenu()
       return
     }
-    e.currentTarget.setPointerCapture(e.pointerId)
+    pdfGesture.capture(e)
     const at: Point = [e.clientX, e.clientY]
     pointers.current.set(e.pointerId, at)
     if (pointers.current.size > 1) {
@@ -1406,6 +1424,7 @@ export function Reader(props: Props) {
       tap = !d.moved && Math.hypot(e.clientX - d.at[0], e.clientY - d.at[1]) < 5
     if (d.markerRow) paint(d, p)
     clearDrag()
+    if (pdfGesture.finish(e, tap)) return
     if (d.action === 'select')
       aim(e.currentTarget.getBoundingClientRect(), p, firstCorner?.point ?? p, b.page, true)
     if (d.action === 'select' || d.action === 'reference' || d.action === 'rotateSelection') {
@@ -2081,7 +2100,7 @@ export function Reader(props: Props) {
           >
             {layout.pages.map((n) => {
               const active = n === b.page
-              const { canvas, sizeMarks, error } = pages.sheet(n)
+              const { canvas, sizeMarks, error, links } = pages.sheet(n)
               const ratio = pages.ratio(n)
               const turn = focus ? focusTurn : (b.pageTurns?.[n] ?? 0)
               const sideways = turn % 2 === 1
@@ -2163,6 +2182,7 @@ export function Reader(props: Props) {
                       motion(e)
                     }}
                     onPointerUp={end}
+                    onClickCapture={pdfGesture.guard}
                     onLostPointerCapture={(e) => {
                       if (drag.current?.id === e.pointerId && drag.current.action === 'select') {
                         pointers.current.delete(e.pointerId)
@@ -2185,6 +2205,9 @@ export function Reader(props: Props) {
                     {canvas ? (
                       <>
                         <Surface image={canvas} sizeMarks={sizeMarks} book={b} page={n} turn={turn} />
+                        {!!links?.length && tool === 'pan' && !editing && !props.locked && !menu && !connecting && (
+                          <PdfLinks links={links} go={followPdfLink} />
+                        )}
                         <Marks
                           ratio={ratio}
                           items={(active && preview) || b.ink[n] || []}
@@ -2512,6 +2535,9 @@ export function Reader(props: Props) {
       {side !== undefined && (
         <PdfSide
           page={side}
+          turn={sideTurn}
+          pdfView={sideSheet.pdfView}
+          links={!editing && tool === 'pan' ? sideSheet.links : undefined}
           count={b.pages}
           locked={props.locked}
           ratio={

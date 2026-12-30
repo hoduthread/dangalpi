@@ -3,9 +3,14 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type R
 import { tr } from './i18n'
 import { box, clamp, type Box, type Point } from './model'
 import { Icon } from './ui'
+import { PdfLinks, usePdfLinkGesture } from './PdfLinkLayer'
+import { pdfPoint, type PdfTarget } from './pdfLinks'
+import { turnBox } from './chartGeometry'
+import type { Sheet } from './render'
 
-type Props = {
+type Props = Pick<Sheet, 'links' | 'pdfView'> & {
   page: number
+  turn: number
   count: number
   ratio?: number
   locked: boolean
@@ -21,13 +26,31 @@ function point(e: PointerEvent<HTMLDivElement>): Point {
   return [clamp((e.clientX - r.left) / r.width, 0, 1), clamp((e.clientY - r.top) / r.height, 0, 1)]
 }
 
-export function PdfSide({ page, count, ratio, locked, go, choose, close, pin, children }: Props) {
+export function PdfSide({
+  page,
+  count,
+  ratio,
+  locked,
+  go,
+  choose,
+  close,
+  pin,
+  children,
+  turn,
+  links,
+  pdfView,
+}: Props) {
   const view = useRef<HTMLDivElement>(null)
+  const paper = useRef<HTMLDivElement>(null)
+  const [jump, setJump] = useState<PdfTarget>()
   const [zoom, setZoom] = useState(100)
   const center = useRef<Point | undefined>(undefined)
   const [cropping, setCropping] = useState(false)
   const [selection, select] = useState<Box>()
-  const drag = useRef<{ id: number; start: Point; offset: Point } | undefined>(undefined)
+  const gesture = usePdfLinkGesture()
+  const drag = useRef<{ id: number; start: Point; offset: Point; at: Point; moved?: boolean } | undefined>(
+    undefined,
+  )
   const pointers = useRef(new Map<number, Point>()).current
   const pinch = useRef(0)
   function cancel() {
@@ -44,6 +67,14 @@ export function PdfSide({ page, count, ratio, locked, go, choose, close, pin, ch
     cancel()
     view.current!.scrollTo(0, 0)
   }, [page])
+  useLayoutEffect(() => {
+    if (!jump || !paper.current || !pdfView) return
+    if (jump.page === page) {
+      const [x, y] = pdfPoint(pdfView, jump, turn)
+      view.current!.scrollTo(x * paper.current.clientWidth - 16, y * paper.current.clientHeight - 16)
+    }
+    setJump(undefined)
+  }, [jump, page, pdfView, turn])
   function resize(value: number) {
     const next = clamp(Math.round(value), 100, 600)
     if (next === zoom) return
@@ -77,7 +108,7 @@ export function PdfSide({ page, count, ratio, locked, go, choose, close, pin, ch
   function start(e: PointerEvent<HTMLDivElement>) {
     if (e.button !== 0 || pointers.size >= 2) return
     const v = view.current!
-    e.currentTarget.setPointerCapture(e.pointerId)
+    gesture.capture(e)
     pointers.set(e.pointerId, [e.clientX, e.clientY])
     if (pointers.size === 2) {
       // A second finger switches to zoom without saving a partial crop.
@@ -88,6 +119,7 @@ export function PdfSide({ page, count, ratio, locked, go, choose, close, pin, ch
     }
     drag.current = {
       id: e.pointerId,
+      at: [e.clientX, e.clientY],
       start: point(e),
       offset: [e.clientX + v.scrollLeft, e.clientY + v.scrollTop],
     }
@@ -98,6 +130,7 @@ export function PdfSide({ page, count, ratio, locked, go, choose, close, pin, ch
     if (pointers.size === 2) return resize(distance() / pinch.current)
     const d = drag.current
     if (!d || d.id !== e.pointerId) return
+    if (Math.hypot(e.clientX - d.at[0], e.clientY - d.at[1]) >= 5) d.moved = true
     if (cropping) select(box(d.start, point(e)))
     else view.current!.scrollTo(d.offset[0] - e.clientX, d.offset[1] - e.clientY)
   }
@@ -107,6 +140,7 @@ export function PdfSide({ page, count, ratio, locked, go, choose, close, pin, ch
     if (!d || d.id !== e.pointerId) return
     drag.current = undefined
     select(undefined)
+    gesture.finish(e, !d.moved && e.type === 'pointerup')
     if (!cropping || !canPin || e.type !== 'pointerup') return
     const area = box(d.start, point(e))
     const r = e.currentTarget.getBoundingClientRect()
@@ -184,14 +218,26 @@ export function PdfSide({ page, count, ratio, locked, go, choose, close, pin, ch
         {ratio ? (
           <div
             className="sidePaper"
+            ref={paper}
             data-cropping={cropping}
             style={{ width: zoom + '%', aspectRatio: String(1 / ratio) }}
             onPointerDown={start}
+            onClickCapture={gesture.guard}
             onPointerMove={move}
             onPointerUp={end}
             onLostPointerCapture={end}
           >
             {children}
+            {!!links?.length && !cropping && !locked && (
+              <PdfLinks
+                key={page}
+                links={turn ? links.map((link) => ({ ...link, rect: turnBox(link.rect, turn) })) : links}
+                go={(target) => {
+                  setJump(target)
+                  go(target.page)
+                }}
+              />
+            )}
             {selection && (
               <span
                 className="selection"

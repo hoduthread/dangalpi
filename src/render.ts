@@ -2,6 +2,7 @@ import { tr, language } from './i18n.ts'
 import { useEffect, useState, type RefObject } from 'react'
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist'
 import { pdfSizes, type SizeList } from './pdfSizes'
+import { readPdfLinks, type PdfLink } from './pdfLinks'
 import { hasSizeList } from './patternSize'
 import { markBoxes, type SizeRun } from './sizeHighlights'
 import { strokeLines, strokeSizes } from './strokeSizes'
@@ -113,6 +114,8 @@ export async function renderPage(
     const canvas = document.createElement('canvas'),
       ctx = canvas.getContext('2d', { willReadFrequently: !cover })!
     let sizeMarks: Box[] = []
+    let links: PdfLink[] = []
+    let pdfView
     if (b.kind === 'pdf') {
       let doc = shared
       if (!doc) {
@@ -125,6 +128,7 @@ export async function renderPage(
       const p = await doc.getPage(page + 1)
       if (signal.aborted) return
       const base = p.getViewport({ scale: 1 })
+      pdfView = base
       const viewport = p.getViewport({
         scale: Math.min((cover ? 320 : maxWidth) / base.width, (cover ? 400 : 3400) / base.height),
       })
@@ -134,7 +138,9 @@ export async function renderPage(
       const cancel = () => render.cancel()
       signal.addEventListener('abort', cancel)
       try {
+        const annotations = cover ? [] : readPdfLinks(doc, p, base).catch(() => [])
         await render.promise
+        links = await annotations
         const size = b.sizeChoice
         if (!cover && !signal.aborted && hasSizeList(size) && size.highlight !== false) {
           try {
@@ -179,7 +185,7 @@ export async function renderPage(
         URL.revokeObjectURL(url)
       }
     }
-    if (!signal.aborted) return { canvas, sizeMarks }
+    if (!signal.aborted) return { canvas, sizeMarks, links, pdfView }
   } finally {
     await task?.destroy()
   }
@@ -280,6 +286,8 @@ export function useReaderSource(b: Book, canvas?: HTMLCanvasElement) {
     }
   }, [key, canvas])
 }
+export type Sheet = Partial<NonNullable<Awaited<ReturnType<typeof renderPage>>>> & { error?: string }
+
 export function useCanvas(
   b: Book,
   page: number,
@@ -297,13 +305,7 @@ export function useCanvas(
     b.kind === 'pdf' && hasSizeList(b.sizeChoice) && b.sizeChoice.highlight !== false
       ? JSON.stringify(b.sizeChoice)
       : ''
-  const [state, set] = useState<{
-    key: string
-    canvas?: HTMLCanvasElement
-    error?: string
-    sizeKey?: string
-    sizeMarks?: Box[]
-  }>({ key: '' })
+  const [state, set] = useState<Sheet & { key: string; sizeKey?: string }>({ key: '' })
   useEffect(() => {
     if (page < 0 || b.kind === 'text') return
     if (usage === 'crop' && readerSource?.key === key) {

@@ -1,10 +1,10 @@
 import { BookOpen, Check, File, PanelRight, Rows2 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { tr } from './i18n'
-import type { Book, Box } from './model'
+import type { Book } from './model'
 import { acquire } from './PdfDetail'
 import { PageBrowser } from './PageBrowser'
-import { renderPage, useCanvas, useReaderSource } from './render'
+import { renderPage, useCanvas, useReaderSource, type Sheet } from './render'
 import './pdfLayout.css'
 
 const modes = {
@@ -202,8 +202,6 @@ function LayoutPicker({
     </div>
   )
 }
-
-type Sheet = { canvas?: HTMLCanvasElement; sizeMarks?: Box[]; error?: string }
 
 // Keep geometry after releasing off-screen canvases. A shared PDF worker serves
 // the visible sheets, zoom detail and reference crops.

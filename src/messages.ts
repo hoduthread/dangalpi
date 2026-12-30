@@ -5100,6 +5100,8 @@ export const messages: Record<string, readonly [string, string, string, string]>
   '누적 {0}단 완료': ['{0} done', '累計 {0}段完了', '已完成 {0}行', '{0} completadas'],
   '{0}쪽': ['Page {0}', '{0}ページ', '第{0}页', 'Pág. {0}'],
   '{0}쪽으로 이동': ['Go to page {0}', '{0}ページへ', '前往第{0}页', 'Ir a la pág. {0}'],
+  '{0}쪽으로 이동합니다': ['Go to page {0}', '{0}ページに移動します', '前往第{0}页', 'Ir a la página {0}'],
+  '{0}으로 이동합니다': ['Go to {0}', '{0}に移動します', '前往{0}', 'Ir a {0}'],
   '{0}단 메모': ['Row {0} note', '{0}段のメモ', '第{0}行备注', 'Nota de la vuelta {0}'],
   '{0}단': ['Row {0}', '{0}段', '第{0}行', 'Vta. {0}'],
   '{0}단까지 완료': ['Through row {0}', '{0}段まで完了', '已完成第{0}行', 'Hasta la vuelta {0}'],
