@@ -71,6 +71,7 @@ dialog:has(.shelf) {
 }
 .shelfFolders button {
   width: 100%;
+  justify-content: flex-start;
   gap: 9px;
   min-height: 44px;
   padding: 8px 11px;
@@ -84,7 +85,7 @@ dialog:has(.shelf) {
   font-weight: 700;
   box-shadow: 0 1px 4px #38342115;
 }
-.shelfFolders button:nth-child(2) {
+.shelfFolders button[data-drop-folder=''] {
   margin-bottom: 16px;
 }
 .shelfFolders span,
@@ -158,6 +159,7 @@ dialog:has(.shelf) {
 }
 .shelfFilters {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   margin: 0 20px 10px;
@@ -351,6 +353,10 @@ dialog:has(.shelf) {
   height: 35px;
   white-space: nowrap;
 }
+.modal .shelfEntry [data-state='planned'] {
+  color: #345c80;
+  background: #e8f1fb;
+}
 .modal .shelfEntry [data-state='paused'] {
   background: #f3f0ea;
   color: #776042;
@@ -523,7 +529,7 @@ dialog:has(.shelf) {
   }
   .shelfFilters button {
     font-size: 13px;
-    padding: 4px 8px;
+    padding: 4px clamp(4px, 4vw - 9px, 8px);
   }
   .shelfFilters .favoritesOnly span {
     display: none;

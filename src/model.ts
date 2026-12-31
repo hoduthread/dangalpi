@@ -104,8 +104,14 @@ export type IndependentCounter = {
   value: number
   unit: (typeof counterUnits)[number]
 }
-export const projectStates = ['knitting', 'paused', 'finished'] as const
+export const projectStates = ['planned', 'knitting', 'paused', 'finished'] as const
 export type ProjectState = (typeof projectStates)[number]
+export const stateNames: Record<ProjectState, string> = {
+  planned: '뜰 예정',
+  knitting: '뜨는 중',
+  paused: '잠시 보류',
+  finished: '완성',
+}
 export type Book = {
   stitchReminder?: { interval: number; shaping: boolean }
   stitchChecks?: StitchCheck[] // Free counter, before the first section.

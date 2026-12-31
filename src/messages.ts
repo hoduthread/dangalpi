@@ -2581,7 +2581,7 @@ export const messages: Record<string, readonly [string, string, string, string]>
   ],
   '책갈피 지우기': ['Clear bookmark', 'しおり削除', '清除书签', 'Quitar marcador'],
   '도안 열기': ['Open a pattern', 'パターンを開く', '打开图解', 'Abrir un patrón'],
-  '내 도안에서 별을 누르면 최근 작업순 목록 위에 표시돼요. 표지 아래에서 뜨는 중, 잠시 보류, 완성을 고를 수 있어요. 작품 상태를 바꿔도 단수와 작업 기록은 그대로예요.':
+  '내 도안에서 별을 누르면 최근 작업순 목록 위에 표시돼요. 표지 아래에서 뜰 예정, 뜨는 중, 잠시 보류, 완성을 고를 수 있어요. 작품 상태를 바꿔도 단수와 작업 기록은 그대로예요.':
     [
       'Star patterns to pin them in Recent. Set a status below the cover without changing progress.',
       '星を付けると最近の一覧の先頭に表示されます。表紙下の状態を変えても進捗は変わりません。',
@@ -2775,12 +2775,12 @@ export const messages: Record<string, readonly [string, string, string, string]>
       '空格预览行和预计针数，8秒内再按确认。Esc 取消，退格撤销行，Ctrl + Z/Y 撤销或重做标注。',
       'Espacio muestra la vuelta y los puntos previstos. Pulsa otra vez en 8 segundos. Esc cancela, Retroceso deshace una vuelta y Ctrl + Z/Y deshace o rehace marcas.',
     ],
-  '도안은 이 브라우저에 자동 저장돼요. 설정 및 백업 → 백업 및 복원에서 파일을 내려받거나 자동 동기화에서 Google Drive를 연결하세요. 도안 자동 저장과 화면 설정 동기화는 따로 켤 수 있어요. 다른 기기에서는 같은 폴더에 연결한 뒤 내 도안에서 이어서 뜨기를 누르세요. 오프라인 사용은 첫 접속 후 저장이 끝나야 가능합니다.':
+  '도안은 이 브라우저에 자동 저장돼요. 설정 및 백업 → 백업 및 복원에서 파일을 내려받거나 자동 동기화에서 Google Drive를 연결하세요. 도안 자동 저장과 화면 설정 동기화는 따로 켤 수 있어요. 다른 기기에서는 같은 폴더에 연결한 뒤 내 도안 → 클라우드 백업에서 이어서 뜨기를 누르세요. 오프라인 사용은 첫 접속 후 저장이 끝나야 가능합니다.':
     [
-      'This browser saves automatically. Back up to a file or connect Drive in Settings. Enable pattern and display sync separately. On another device, connect to the same folder and choose Continue knitting in My patterns. Let the first download finish before going offline.',
-      'ブラウザに自動保存します。設定でファイル保存やDrive接続ができ、作品と表示の同期を別々に選べます。別の端末でも同じフォルダに接続し、マイパターンで「続きを編む」を選びます。オフライン利用は初回読込後に。',
-      '浏览器自动保存。在设置中备份文件或连接 Drive，分别开启图解和显示同步。在其他设备上连接同一文件夹，然后选择我的图解中的“继续编织”。首次加载完成后可离线。',
-      'Guardado local automático. En Ajustes, descarga una copia o conecta Drive. Activa por separado la sincronización de patrones y pantalla. En otro dispositivo, conecta la misma carpeta y elige Seguir tejiendo en Mis patrones. Espera la primera descarga antes de desconectarte.',
+      'This browser saves automatically. Back up to a file or connect Drive in Settings. Enable pattern and display sync separately. On another device, connect to the same folder and choose Continue knitting under My patterns → Cloud backups. Let the first download finish before going offline.',
+      'ブラウザに自動保存します。設定でファイル保存やDrive接続ができ、作品と表示の同期を別々に選べます。別の端末でも同じフォルダに接続し、マイパターン → クラウドバックアップで「続きを編む」を選びます。オフライン利用は初回読込後に。',
+      '浏览器自动保存。在设置中备份文件或连接 Drive，分别开启图解和显示同步。在其他设备上连接同一文件夹，然后在我的图解 → 云端备份中选择“继续编织”。首次加载完成后可离线。',
+      'Guardado local automático. En Ajustes, descarga una copia o conecta Drive. Activa por separado la sincronización de patrones y pantalla. En otro dispositivo, conecta la misma carpeta y elige Seguir tejiendo en Mis patrones → Copias en la nube. Espera la primera descarga antes de desconectarte.',
     ],
   '도안 파일': ['Pattern file', 'パターンファイル', '图解文件', 'Archivo de patrón'],
   '백업 파일': ['Backup file', 'バックアップファイル', '备份文件', 'Archivo de respaldo'],
@@ -2961,6 +2961,14 @@ export const messages: Record<string, readonly [string, string, string, string]>
     'Añade una copia y conserva el original. Para projects.json de Windows necesitarás también la foto o PDF original.',
   ],
   '뜨는 중': ['In progress', '制作中', '编织中', 'En curso'],
+  '뜰 예정': ['Planned', '編む予定', '计划编织', 'En cola'],
+  '클라우드 백업': ['Cloud backups', 'クラウドバックアップ', '云端备份', 'Copias en la nube'],
+  '자동 동기화에서 Google Drive에 연결하고 저장 폴더를 선택하세요.': [
+    'Connect to Google Drive and select a folder in Auto sync.',
+    '自動同期で Google Drive に接続し、保存先フォルダを選んでください。',
+    '请在自动同步中连接 Google Drive 并选择保存文件夹。',
+    'Conecta Google Drive y elige una carpeta en Sincronizar.',
+  ],
   '잠시 보류': ['On hold', '休止中', '暂停', 'En pausa'],
   완성: ['Finished', '完成', '已完成', 'Terminado'],
   '새 폴더': ['New folder', '新規フォルダ', '新文件夹', 'Nueva carpeta'],

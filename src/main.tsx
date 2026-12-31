@@ -911,6 +911,8 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             expired={session.expire}
             current={b}
             single={d.name === 'folder'}
+            initialCloud={d.name === 'library' && !!d.cloud}
+            drive={() => open({ name: 'settings', section: 'drive' })}
             close={close}
             add={(folder) => open({ name: 'add', folder })}
             choose={(item) => run(tr('도안을 여는 중…'), () => activate(item))}
@@ -996,7 +998,7 @@ function App({ initial, firstVisit }: { initial: Book; firstVisit: boolean }) {
             session={session}
             sync={sync}
             change={session.change}
-            library={libraryOpen}
+            library={() => open({ name: 'library', cloud: true })}
             download={() => run(tr('백업 만드는 중…'), () => backup(b))}
             restore={() => backupInput.current?.click()}
           >

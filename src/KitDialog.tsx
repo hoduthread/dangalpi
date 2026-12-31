@@ -17,7 +17,7 @@ import {
 } from './kit'
 import { compressPhoto } from './photos'
 import { Photo } from './WorkPhotos'
-import type { Book } from './model'
+import { stateNames, type Book } from './model'
 import './kit.css'
 
 function TipGrid({
@@ -562,14 +562,7 @@ export function KitDialog({ close, back, pick, choose, capacity = 100, drive, sy
                 {uses.length === 0 && <small>{tr('아직 연결한 작품이 없어요.')}</small>}
                 {uses.map((b) => (
                   <div key={b.id} className="kitUse">
-                    <b>{b.title}</b> ·{' '}
-                    {tr(
-                      b.projectState === 'finished'
-                        ? '완성'
-                        : b.projectState === 'paused'
-                          ? '잠시 보류'
-                          : '뜨는 중',
-                    )}
+                    <b>{b.title}</b> · {tr(stateNames[b.projectState ?? 'knitting'])}
                     <small>
                       {yarn
                         ? b.materials?.yarns

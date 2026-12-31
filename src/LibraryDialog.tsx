@@ -5,6 +5,7 @@ import {
   Check,
   Star,
   ChevronDown,
+  Cloud,
   FileText,
   Folder,
   FolderInput,
@@ -18,7 +19,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { rowProgress, projectStates, type ProjectState, type Book } from './model'
+import { rowProgress, projectStates, stateNames, type ProjectState, type Book } from './model'
 import { renderCover } from './render'
 import { matchesMaterials } from './materials'
 import {
@@ -40,6 +41,8 @@ type Form = 'create' | 'rename' | 'remove' | 'move'
 type Props = WorkProps & {
   current: Book
   single: boolean
+  initialCloud: boolean
+  drive: () => void
   close: () => void
   add: (folder?: string) => void
   choose: (book: Book) => void
@@ -47,7 +50,8 @@ type Props = WorkProps & {
   changed: (books: Book[]) => void
 }
 
-const stateNames = { knitting: '뜨는 중', paused: '잠시 보류', finished: '완성' }
+const cloudFolder = Symbol('cloud')
+type Category = string | null | typeof cloudFolder
 const stateOptions = () =>
   projectStates.map((state) => (
     <option key={state} value={state}>
@@ -107,6 +111,8 @@ function Cover({ book, cache }: { book: Book; cache: Map<string, Blob> }) {
 export function LibraryDialog({
   current,
   single,
+  initialCloud,
+  drive,
   close,
   add,
   choose,
@@ -117,7 +123,11 @@ export function LibraryDialog({
   const [details, showDetails] = useState<WorkChoice>()
   const { sync } = work
   const [data, setData] = useState<Shelf>()
-  const [filter, filterBy] = useState<string | null>(single ? (current.folder ?? '') : null)
+  const [category, filterBy] = useState<Category>(
+    single ? (current.folder ?? '') : initialCloud ? cloudFolder : null,
+  )
+  const cloud = category === cloudFolder
+  const filter = cloud ? null : category
   const [query, search] = useState('')
   const [stateFilter, setStateFilter] = useState<ProjectState | 'all'>('all')
   const [starredOnly, setStarredOnly] = useState(false)
@@ -148,7 +158,7 @@ export function LibraryDialog({
     counts.set(name, (counts.get(name) ?? 0) + 1)
   }
   const term = query.trim().toLocaleLowerCase()
-  const visible = books
+  const visible = (cloud ? [] : books)
     .filter(
       (book) =>
         (!starredOnly || book.favorite) &&
@@ -165,11 +175,12 @@ export function LibraryDialog({
   const all = !!matches.length && matches.every((id) => selected?.includes(id))
   useEffect(() => {
     grid.current?.scrollTo(0, 0)
-  }, [filter, query, order, stateFilter, starredOnly])
-  function changeFilter(name: string | null) {
+  }, [category, query, order, stateFilter, starredOnly])
+  function changeFilter(name: Category) {
     filterBy(name)
     search('')
     report('')
+    fail('')
   }
   function openForm(action: Form) {
     fail('')
@@ -480,9 +491,10 @@ export function LibraryDialog({
         </form>
       </Modal>
     )
-  const categories = [null, '', ...folders]
+  const categories: Category[] = selected ? [null, '', ...folders] : [null, cloudFolder, '', ...folders]
   if (details) return <WorkActions {...work} choice={details} back={() => showDetails(undefined)} />
-  const caption = (name: string | null) => (name === null ? tr('전체 도안') : name || tr('미분류'))
+  const caption = (name: Category) =>
+    name === cloudFolder ? tr('클라우드 백업') : name === null ? tr('전체 도안') : name || tr('미분류')
   const count = (name: string | null) => (name === null ? books.length : (counts.get(name) ?? 0))
   const folderActions = (
     <>
@@ -504,24 +516,26 @@ export function LibraryDialog({
         if (!waiting) close()
       }}
       actions={
-        <div className="shelfActions" inert={waiting}>
-          <button
-            className="soft"
-            aria-pressed={!!selected}
-            onClick={() => {
-              select(selected ? null : [])
-              report('')
-            }}
-          >
-            {selected ? tr('선택 취소') : tr('선택')}
-          </button>
-          {!selected && (
-            <button className="primary" onClick={() => add(filter || undefined)}>
-              <Plus size={17} />
-              {tr('도안 추가')}
+        !cloud && (
+          <div className="shelfActions" inert={waiting}>
+            <button
+              className="soft"
+              aria-pressed={!!selected}
+              onClick={() => {
+                select(selected ? null : [])
+                report('')
+              }}
+            >
+              {selected ? tr('선택 취소') : tr('선택')}
             </button>
-          )}
-        </div>
+            {!selected && (
+              <button className="primary" onClick={() => add(filter || undefined)}>
+                <Plus size={17} />
+                {tr('도안 추가')}
+              </button>
+            )}
+          </div>
+        )
       }
     >
       <div
@@ -549,87 +563,101 @@ export function LibraryDialog({
             <b>{tr('폴더')}</b>
             <select
               aria-label={tr('폴더 선택')}
-              value={categories.indexOf(filter)}
+              value={categories.indexOf(category)}
               onChange={(e) => changeFilter(categories[+e.target.value])}
             >
               {categories.map((name, i) => (
                 <option key={i} value={i}>
-                  {caption(name)} ({count(name)})
+                  {name === cloudFolder ? '☁ ' + caption(name) : caption(name) + ' (' + count(name) + ')'}
                 </option>
               ))}
             </select>
-            {folderActions}
+            {!cloud && folderActions}
           </div>
           <div className="shelfFolders">
             {categories.map((name) => (
               <button
-                key={JSON.stringify(name)}
-                data-drop-folder={name ?? undefined}
-                aria-pressed={filter === name}
+                key={name === cloudFolder ? 'cloud' : JSON.stringify(name)}
+                data-drop-folder={typeof name === 'string' ? name : undefined}
+                aria-pressed={category === name}
                 title={caption(name)}
                 onClick={() => changeFilter(name)}
               >
-                {name === null ? <Layers size={17} /> : name ? <Folder size={17} /> : <Inbox size={17} />}
+                {name === cloudFolder ? (
+                  <Cloud size={17} />
+                ) : name === null ? (
+                  <Layers size={17} />
+                ) : name ? (
+                  <Folder size={17} />
+                ) : (
+                  <Inbox size={17} />
+                )}
                 <span>{caption(name)}</span>
-                <small>{count(name)}</small>
+                {name !== cloudFolder && <small>{count(name)}</small>}
               </button>
             ))}
           </div>
         </div>
         <div className="shelfMain">
-          <div className="shelfSearch">
-            <div>
-              <Search size={17} />
-              <input
-                type="search"
-                aria-label={tr('도안 검색')}
-                placeholder={tr('도안 이름, 실, 바늘 검색')}
-                value={query}
-                onChange={(e) => {
-                  search(e.target.value)
-                  report('')
-                }}
-              />
+          {(!cloud || sync) && (
+            <div className="shelfSearch">
+              <div>
+                <Search size={17} />
+                <input
+                  type="search"
+                  aria-label={tr('도안 검색')}
+                  placeholder={cloud ? tr('도안 이름 검색') : tr('도안 이름, 실, 바늘 검색')}
+                  value={query}
+                  onChange={(e) => {
+                    search(e.target.value)
+                    report('')
+                  }}
+                />
+              </div>
+              {!cloud && (
+                <select
+                  aria-label={tr('도안 정렬')}
+                  value={order}
+                  onChange={(e) => {
+                    sort(e.target.value)
+                    saveLibrarySort(e.target.value).catch(() => report(tr('이번에만 정렬을 적용했어요.')))
+                  }}
+                >
+                  <option value="recent">{tr('최근 작업순')}</option>
+                  <option value="title">{tr('이름순')}</option>
+                </select>
+              )}
             </div>
-            <select
-              aria-label={tr('도안 정렬')}
-              value={order}
-              onChange={(e) => {
-                sort(e.target.value)
-                saveLibrarySort(e.target.value).catch(() => report(tr('이번에만 정렬을 적용했어요.')))
-              }}
-            >
-              <option value="recent">{tr('최근 작업순')}</option>
-              <option value="title">{tr('이름순')}</option>
-            </select>
-          </div>
-          <div className="shelfFilters" role="group" aria-label={tr('작품 상태 필터')}>
-            {(['all', ...projectStates] as const).map((state) => (
+          )}
+          {!cloud && (
+            <div className="shelfFilters" role="group" aria-label={tr('작품 상태 필터')}>
+              {(['all', ...projectStates] as const).map((state) => (
+                <button
+                  key={state}
+                  aria-pressed={stateFilter === state}
+                  onClick={() => {
+                    setStateFilter(state)
+                    report('')
+                  }}
+                >
+                  {state === 'all' ? tr('전체') : tr(stateNames[state])}
+                </button>
+              ))}
               <button
-                key={state}
-                aria-pressed={stateFilter === state}
+                className="favoritesOnly"
+                title={tr('즐겨찾기만 보기')}
+                aria-label={tr('즐겨찾기만 보기')}
+                aria-pressed={starredOnly}
                 onClick={() => {
-                  setStateFilter(state)
+                  setStarredOnly(!starredOnly)
                   report('')
                 }}
               >
-                {state === 'all' ? tr('전체') : tr(stateNames[state])}
+                <Star size={16} fill={starredOnly ? 'currentColor' : 'none'} />
+                <span>{tr('즐겨찾기')}</span>
               </button>
-            ))}
-            <button
-              className="favoritesOnly"
-              title={tr('즐겨찾기만 보기')}
-              aria-label={tr('즐겨찾기만 보기')}
-              aria-pressed={starredOnly}
-              onClick={() => {
-                setStarredOnly(!starredOnly)
-                report('')
-              }}
-            >
-              <Star size={16} fill={starredOnly ? 'currentColor' : 'none'} />
-              <span>{tr('즐겨찾기')}</span>
-            </button>
-          </div>
+            </div>
+          )}
           {selected ? (
             <div className="shelfSelection">
               <button
@@ -678,8 +706,17 @@ export function LibraryDialog({
             </p>
           )}
           <div className="shelfGrid" ref={grid}>
-            {!selected && data && sync && filter === null && !starredOnly && stateFilter === 'all' && (
-              <DriveWorks {...work} books={books} query={query} select={showDetails} />
+            {data && sync && (
+              <DriveWorks {...work} visible={cloud} books={books} query={query} select={showDetails} />
+            )}
+            {cloud && !sync && (
+              <div className="shelfEmpty">
+                <Cloud size={28} />
+                {tr('자동 동기화에서 Google Drive에 연결하고 저장 폴더를 선택하세요.')}
+                <button className="soft" onClick={drive}>
+                  {tr('자동 동기화')}
+                </button>
+              </div>
             )}
             {visible.map((book) => {
               const { project, review } = projectFor(book)
@@ -797,7 +834,7 @@ export function LibraryDialog({
                 </div>
               )
             })}
-            {!visible.length && !error && (
+            {!cloud && !visible.length && !error && (
               <div className="shelfEmpty">
                 <BookOpen size={28} />
                 {!data

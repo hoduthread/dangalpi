@@ -27,11 +27,12 @@ const message = (e: unknown) =>
 
 export function DriveWorks({
   sync,
+  visible,
   query,
   books,
   select,
   expired,
-}: WorkProps & { books: Book[]; query: string; select: (work: WorkChoice) => void }) {
+}: WorkProps & { visible: boolean; books: Book[]; query: string; select: (work: WorkChoice) => void }) {
   const [loading, setLoading] = useState(false),
     [error, setError] = useState('')
   async function reload() {
@@ -49,11 +50,11 @@ export function DriveWorks({
   useEffect(() => {
     void reload()
   }, [sync])
-  if (!sync) return null
+  // Local cards also need the refreshed list to flag changes from other devices.
+  if (!sync || !visible) return null
   const matches = (e: Entry) => title(e).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())
-  const remote = sync.projects.filter(
-    (p) => matches(p.heads[0]) && !books.some((b) => sync.projectId(b.id) === p.id),
-  )
+  const linked = new Map(books.map((b) => [sync.projectId(b.id), b]))
+  const remote = sync.projects.filter((p) => matches(p.heads[0]))
   const manual = sync.entries.filter((e) => !e.appProperties.auto && matches(e))
   return (
     <>
@@ -65,13 +66,26 @@ export function DriveWorks({
         {error && <small role="alert">{error}</small>}
       </div>
       {remote.map((p) => (
-        <button key={p.id} className="cloudWork" onClick={() => select({ project: p })}>
+        <button
+          key={p.id}
+          className="cloudWork"
+          onClick={() => select({ project: p, local: linked.get(p.id) })}
+        >
           <Cloud />
           <b>{title(p.heads[0])}</b>
           <small>{detail(p.heads[0])}</small>
           <span>{p.heads.length > 1 ? tr('두 기록 비교') : tr('이어서 뜨기')}</span>
         </button>
       ))}
+      {!remote.length && !manual.length && !error && (
+        <div className="shelfEmpty" role="status">
+          {loading
+            ? tr('도안을 불러오는 중…')
+            : query.trim()
+              ? tr('일치하는 도안이 없어요.')
+              : tr('아직 이곳에 도안이 없어요.')}
+        </div>
+      )}
       {manual.length > 0 && (
         <details className="workBackups">
           <summary>

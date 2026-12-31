@@ -6,10 +6,10 @@ import type { SizeList } from './pdfSizes'
 export type Edit = (change: (b: Book) => void) => void
 export type SettingsSection = 'screen' | 'backup' | 'drive'
 export type Dialog =
+  | { name: 'library'; cloud?: boolean }
   | { name: 'settings'; section?: SettingsSection }
   | {
       name:
-        | 'library'
         | 'folder'
         | 'help'
         | 'welcome'
