@@ -233,6 +233,35 @@ test('reverse swipes, taps and oversized highlights respect the visible paper', 
     [0.625, 0.4375],
   ])
 })
+test('focus fills the requested number of rows at both ends of charts and written sections', () => {
+  const b = makeBook('focus', 'A', 'pdf')
+  for (const mode of [0, 5]) {
+    for (const rows of [1, 2, 3, 4, 5, 24]) {
+      const r = region(0, [0, 0, 1, 1], 'A', rows, mode)
+      b.regions = [r]
+      for (r.done = 0; r.done < rows; r.done++) {
+        for (const [win, size] of [1, 3, 5, rows].entries()) {
+          b.window = win
+          const [, y, , h] = crop(b)
+          const count = Math.min(rows, size)
+          const first = Math.round(y * rows)
+          const end = Math.round((y + h) * rows)
+          assert.equal(end - first, count)
+          assert.ok(first >= 0 && end <= rows && first <= line(r) && line(r) < end)
+          if (first > 0 && end < rows) assert.equal(line(r) - first, win)
+        }
+      }
+    }
+  }
+})
+test('focus keeps the same span for reading lines at the page edges, including rotated pages', () => {
+  const b = makeBook('focus', 'A', 'pdf')
+  b.window = 2
+  b.readingLine = { page: 0, rect: [0, 0, 1, 0.125] }
+  assert.deepEqual(crop(b), [0, 0, 1, 0.625])
+  b.readingLine.rect = [0.875, 0, 0.125, 1]
+  assert.deepEqual(crop(b), [0.375, 0, 0.625, 1])
+})
 test('chart bottom to top, repeat, page crossing, manual finish and rollback', () => {
   const b = makeBook('a', 'A', 'pdf', 'a.pdf', 2)
   const r = region(0, [0, 0, 1, 1], 'A', 24, 5)

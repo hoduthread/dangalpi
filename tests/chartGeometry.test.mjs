@@ -57,13 +57,16 @@ test('chart window covers the outer ends of each visible row through bottom-up r
   for (const done of [0, 1, 11, 22, 23, 24, 47]) {
     r.done = done
     const i = 23 - (done % 24)
-    for (const win of [0, 1, 2, 3]) {
-      b.window = win
-      assert.deepEqual(
-        crop(b),
-        win === 3 ? gridBounds(r) : gridBounds(r, Math.max(0, i - win), Math.min(24, i + win + 1)),
-      )
-    }
+    b.window = 0
+    assert.deepEqual(crop(b), gridBounds(r, i, i + 1))
+    b.window = 1
+    const middle3 = Math.min(22, Math.max(1, i))
+    assert.deepEqual(crop(b), gridBounds(r, middle3 - 1, middle3 + 2))
+    b.window = 2
+    const middle5 = Math.min(21, Math.max(2, i))
+    assert.deepEqual(crop(b), gridBounds(r, middle5 - 2, middle5 + 3))
+    b.window = 3
+    assert.deepEqual(crop(b), gridBounds(r))
     const p = grid.at(0.33, (i + 0.5) / 24)
     const row = markedRow(b, p)
     near(row[0], grid.at(0.33, i / 24)[1])

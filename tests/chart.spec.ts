@@ -4,6 +4,23 @@ import { expect, test, type Page } from '@playwright/test'
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
 const click = (p: Page, name: string) => button(p, name).click()
 const count = (p: Page) => p.locator('.acrossStatus small')
+test('first and last chart rows keep the selected focus height', async ({ page: p }) => {
+  await openWorkspace(p, '/')
+  await p.locator('.page canvas').waitFor()
+  await click(p, '집중 모드')
+  for (const row of [1, 24]) {
+    await click(p, '현재 단 설정')
+    await p.locator('input[name=value]').fill(String(row))
+    await click(p, '적용')
+    for (const n of [1, 3, 5]) {
+      await click(p, n + '줄')
+      const frame = (await p.locator('.crop').boundingBox())!
+      const active = (await p.getByTestId('active-row').boundingBox())!
+      expect(frame.height / active.height).toBeCloseTo(n, 1)
+      expect((active.y - frame.y) / active.height).toBeCloseTo(row === 1 ? n - 1 : 0, 1)
+    }
+  }
+})
 test('a fixed 24-row area switches directly to a bottom-up chart, previews before save and advances one row', async ({
   page: p,
 }, info) => {

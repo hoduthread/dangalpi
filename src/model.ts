@@ -431,37 +431,39 @@ export function markerPoints(
     [Math.min(clip[0] + clip[2], Math.max(startX, x) + pad), Math.min(clip[1] + clip[3], center + half)],
   ]
 }
+// Shift the whole window at either edge instead of clipping its missing half.
+// Use row indices for sections, page coordinates for a standalone reading line.
+function focusSpan(at: number, radius: number, extent: number, unit = 1): Point {
+  const size = Math.min(extent, (2 * radius + 1) * unit)
+  return [clamp(at - radius * unit, 0, extent - size), size]
+}
 export function crop(b: Book): Box | undefined {
   const r = current(b)
+  const all = b.window === 3
   if (freeReading(b) && b.readingLine?.page === b.page) {
+    if (all) return [0, 0, 1, 1]
     const [x, y, w, h] = b.readingLine.rect
-    if (h === 1 && w < 1 && b.window !== 3) {
-      const left = Math.max(0, x - b.window * w)
-      return [left, 0, Math.min(1, x + (1 + b.window) * w) - left, 1]
+    if (h === 1 && w < 1) {
+      const [left, width] = focusSpan(x, b.window, 1, w)
+      return [left, 0, width, 1]
     }
-    if (b.window === 3) return [0, 0, 1, 1]
-    const top = Math.max(0, y - b.window * h)
-    return [0, top, 1, Math.min(1, y + (1 + b.window) * h) - top]
+    const [top, height] = focusSpan(y, b.window, 1, h)
+    return [0, top, 1, height]
   }
   if (!r || b.page !== r.page) return b.pin?.page === b.page ? b.pin.rect : undefined
-  if (fitted(r)) {
-    const i = line(r)
-    return b.window === 3
-      ? gridBounds(r)
-      : gridBounds(r, Math.max(0, i - b.window), Math.min(r.rows, i + b.window + 1))
-  }
-  if (fixedBand(r) || (b.window === 3 && r.mode === 5)) return r.rect
+  if (fixedBand(r)) return r.rect
+  if (all && r.mode === 5) return gridBounds(r)
   if (r.links) {
     // Keep the physical context around a reused instruction, even across columns.
-    if (b.window === 3) return r.rect
+    if (all) return r.rect
     const [x, y, w, h] = band(r)
-    const top = Math.max(r.rect[1], y - h * b.window)
-    return [x, top, w, Math.min(r.rect[1] + r.rect[3], y + h * (1 + b.window)) - top]
+    const [offset, height] = focusSpan(y - r.rect[1], b.window, r.rect[3], h)
+    return [x, r.rect[1] + offset, w, height]
   }
-  const i = line(r),
-    all = b.window === 3,
-    first = readingBand(r, all ? 0 : Math.max(0, i - b.window)),
-    last = readingBand(r, all ? r.rows - 1 : Math.min(r.rows - 1, i + b.window))
+  const [start, count] = all ? [0, r.rows] : focusSpan(line(r), b.window, r.rows)
+  if (fitted(r)) return gridBounds(r, start, start + count)
+  const first = readingBand(r, start)
+  const last = readingBand(r, start + count - 1)
   const top = all ? Math.min(first[1], r.rect[1]) : first[1]
   const bottom = all ? Math.max(last[1] + last[3], r.rect[1] + r.rect[3]) : last[1] + last[3]
   return [first[0], top, first[2], bottom - top]
