@@ -1494,8 +1494,7 @@ test('phone: a single tap on a stitch and a touch swipe in focus mode', async ({
   const swipe = (await marks.last().boundingBox())!
   expect(swipe.height).toBeCloseTo(row.height * 0.75, 1)
   expect(swipe.width).toBeGreaterThan(160)
-  await p.locator('.toolbox .barMore').tap()
-  await p.getByRole('dialog').getByRole('button', { name: '지우개', exact: true }).tap()
+  await button(p, '지우개').tap()
   await expect(button(p, '지우개')).toHaveAttribute('aria-pressed', 'true')
   await cdp.send('Input.dispatchTouchEvent', {
     type: 'touchStart',

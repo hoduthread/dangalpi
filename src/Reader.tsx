@@ -8,7 +8,6 @@ import { SelectionLens } from './ChartInspection'
 import { countFeature } from './visits'
 import { ScreenButton, type ReaderScreen } from './ReaderScreen'
 import { ChartOverlay, ChartPin, ChartOutline } from './ChartOverlay'
-import { ChartRulers, RulerOptions, useChartColumns } from './ChartRulers'
 import {
   fitted,
   gridBounds,
@@ -583,22 +582,18 @@ export function Reader(props: Props) {
   const ratio = pages.ratio(b.page)
   const mobile = window.matchMedia('(max-width:660px)').matches
   const mobileSplit = mobile && side !== undefined
-  const focusChart = focus && !editing && here?.mode === 5 ? here : undefined
-  const rulers = focusChart && !focusChart.hideChartGrid
-  const columns = useChartColumns(focusChart, canvas)
-  const gutter = rulers ? (mobile ? 56 : 68) : full ? (mobile ? 12 : 24) : mobile ? 18 : editing ? 24 : 50
+  const gutter = full ? (mobile ? 12 : 24) : mobile ? 18 : editing ? 24 : 50
   const focusTurn = fitted(here) ? (here.chartTurn ?? pageTurn) : pageTurn
   const turn = focus ? focusTurn : pageTurn
   const sideways = turn % 2 === 1
-  const focusGutter = rulers || (full && !sideways) ? gutter : mobile ? 16 : 102
   const base = focus
     ? sideways
       ? Math.min(
-          (space.w - focusGutter) / (strip[3] * ratio),
+          (space.w - (mobile ? 16 : 102)) / (strip[3] * ratio),
           Math.max((space.h - 55) / strip[2], (space.w * 0.75) / (strip[3] * ratio)),
         )
       : Math.min(
-          (space.w - focusGutter) / strip[2],
+          (space.w - (full ? gutter : mobile ? 16 : 102)) / strip[2],
           Math.max((space.h - 55) / (strip[3] * ratio), (space.w * 0.75) / strip[2]),
         )
     : spread
@@ -1479,7 +1474,6 @@ export function Reader(props: Props) {
             chartEdges: undefined,
             chartCurves: undefined,
             chartTurn: undefined,
-            chartColumns: undefined,
             path: undefined,
           }
         : {
@@ -2076,7 +2070,6 @@ export function Reader(props: Props) {
       </div>
       <div
         className="desk"
-        data-rulers={rulers || undefined}
         inert={props.locked}
         data-written={
           !!editing && tool === 'pan' && visibleRow && writtenMode(visibleRow.mode)
@@ -2383,9 +2376,6 @@ export function Reader(props: Props) {
             })}
           </div>
         </div>
-        {rulers && canvas && (
-          <ChartRulers r={focusChart} columns={columns} turn={turn} scroll={scroll} page={page} />
-        )}
         {lens && canvas && tool === 'rotateSelection' && (
           <SelectionLens turn={turn} canvas={canvas} width={width} crosshair={false} {...lens} />
         )}
@@ -2528,7 +2518,6 @@ export function Reader(props: Props) {
                 {tr(s)}
               </button>
             ))}
-            {focusChart && <RulerOptions r={focusChart} columns={columns} edit={edit} />}
           </div>
         )}
         {!editing &&
