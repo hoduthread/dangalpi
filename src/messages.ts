@@ -1,5 +1,10 @@
 // Korean UI strings mapped to English, Japanese, Simplified Chinese and Spanish.
 export const messages: Record<string, readonly [string, string, string, string]> = {
+  '차트 눈금': ['Chart rulers', '編み図の目盛り', '图表标尺', 'Reglas del gráfico'],
+  '눈금과 격자 표시': ['Show rulers and grid', '目盛りとグリッドを表示', '显示标尺和网格', 'Mostrar reglas y cuadrícula'],
+  '차트 가로 칸 수': ['Columns in the chart', '編み図の横のマス数', '图表列数', 'Columnas del gráfico'],
+  '차트에 그려진 가로 칸 수를 입력하세요. 비워 두면 자동으로 찾아요.': ['Enter the number of columns printed in the chart. Leave blank for automatic detection.', '編み図の横のマス数を入力してください。空欄にすると自動で検出します。', '请输入图表横向的格数。留空将自动检测。', 'Indica cuántas columnas tiene el gráfico impreso. Déjalo en blanco para detectarlas automáticamente.'],
+  '코 눈금을 보려면 가로 칸 수를 입력하세요.': ['Enter the column count to show stitch numbers.', '目数を表示するには横のマス数を入力してください。', '输入列数以显示针数。', 'Indica el número de columnas para ver la numeración de los puntos.'],
   '어떤 차트를 뜰까요?': ["Which chart will you knit?","どの編み図を使いますか？","要织哪张图表？","¿Qué gráfico vas a tejer?"],
   '최종 확인': ["Final check","最終確認","最终确认","Revisión final"],
   '조정한 끝점에 맞춰 곡선을 다시 그려요.': ["The curves will be refitted to your points.","調整した四隅に合わせて曲線を引き直します。","将根据调整后的端点重新拟合曲线。","Las curvas se ajustarán a los puntos que has movido."],

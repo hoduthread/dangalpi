@@ -2,7 +2,7 @@ import type { Run } from './chartPath.ts'
 
 // Estimate column pitch from long vertical strokes. Symbols alone are never
 // enough to establish a stitch: they must sit inside a ruled span.
-export function detectRuns(image: ImageData, rows: number): Run[][] | undefined {
+function lattice(image: ImageData, rows: number) {
   const { width: w, height: h, data } = image
   const step = h / rows
   if (!Number.isInteger(rows) || rows < 1 || rows > 500 || step < 4 || w < 14) return
@@ -133,6 +133,30 @@ export function detectRuns(image: ImageData, rows: number): Run[][] | undefined 
     }
     xs.push(Math.max(0, Math.min(w, best + 0.5)))
   }
+  return { xs, pitch, ink, walls, step, gap, tol }
+}
+
+// Count the entire chart, including unprinted gaps between separate runs.
+// Reject partial cells at the crop edges instead of numbering a shifted grid.
+export function detectColumns(image: ImageData, rows: number) {
+  const grid = lattice(image, rows)
+  if (!grid) return
+  const { xs, pitch, tol } = grid
+  const count = xs.length - 1
+  if (
+    count >= 2 &&
+    xs[0] <= tol &&
+    image.width - xs[count] <= tol &&
+    Math.abs(image.width / pitch - count) < 0.45
+  )
+    return count
+}
+
+export function detectRuns(image: ImageData, rows: number): Run[][] | undefined {
+  const grid = lattice(image, rows)
+  if (!grid) return
+  const { xs, pitch, ink, walls, step, gap, tol } = grid
+  const { width: w, height: h } = image
   // Search around each expected boundary separately. A photographed grid
   // may bend by several pixels across a row, even after perspective fitting.
   function rail(a: number, b: number, edge: number) {

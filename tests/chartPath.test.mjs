@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { region, validateRegion } from '../src/model.ts'
 import { pathRun, pathRange, pickPath, cellAt } from '../src/chartPath.ts'
 import { chartDirection } from '../src/chart.ts'
-import { detectRuns } from '../src/gridRuns.ts'
+import { detectColumns, detectRuns } from '../src/gridRuns.ts'
 
 function sample() {
   const r = region(0, [0, 0, 1, 1], 'Branch', 5, 5)
@@ -85,10 +85,12 @@ test('blank cells and dash symbols count as grid, separated areas stay separate'
         }
     }
   const runs = detectRuns({ data, width, height }, 8)
+  assert.equal(detectColumns({ data, width, height }, 8), 12)
   assert.deepEqual(
     runs.map((row) => row.map((r) => r.cells)),
     [[4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [4, 4], [12], [12]],
   )
   data.fill(255)
+  assert.equal(detectColumns({ data, width, height }, 8), undefined)
   assert.equal(detectRuns({ data, width, height }, 8), undefined)
 })

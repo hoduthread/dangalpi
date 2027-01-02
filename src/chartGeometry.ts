@@ -53,6 +53,12 @@ export function validGrid(points: Point[]) {
   return b[0] - a[0] > 0.12 && c[0] - d[0] > 0.12 && d[1] - a[1] > 0.12 && c[1] - b[1] > 0.12
 }
 export function validChartCorners(r: Region) {
+  if (
+    r.chartColumns !== undefined &&
+    (!Number.isInteger(r.chartColumns) || r.chartColumns < 1 || r.chartColumns > 99999)
+  )
+    return false
+  if (r.hideChartGrid !== undefined && typeof r.hideChartGrid !== 'boolean') return false
   const p = r.chartCorners
   if (r.chartTurn !== undefined && (!p || ![0, 1, 2, 3].includes(r.chartTurn))) return false
   if (r.chartEdges !== undefined && (!p || !validEdges(r.chartEdges, r.rows))) return false

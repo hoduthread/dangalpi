@@ -651,6 +651,7 @@ function RepeatSetup({
               chartEdges,
               chartTurn,
               chartCurves,
+              chartColumns: (chartTurn ?? 0) % 2 === (r.chartTurn ?? 0) % 2 ? r.chartColumns : undefined,
               path: unchanged ? r.path : undefined,
             })
             aligning(false)
@@ -1026,6 +1027,7 @@ export function RegionEditor({
         page: initial.page,
         rect: initial.rect,
         ...chartOrientation(initial.page, initial.rect),
+        chartColumns: undefined,
         chartEdges: undefined,
         chartCurves: undefined,
         path: undefined,
@@ -1077,6 +1079,8 @@ export function RegionEditor({
     chartEdges: r.mode === 5 ? r.chartEdges : undefined,
     chartCurves: r.mode === 5 ? r.chartCurves : undefined,
     chartTurn: r.mode === 5 ? r.chartTurn : undefined,
+    chartColumns: r.mode === 5 ? r.chartColumns : undefined,
+    hideChartGrid: r.mode === 5 ? r.hideChartGrid : undefined,
     cursor: r.mode === 5 ? (gridChanged || initial.mode !== 5 ? 0 : initial.cursor) : r.cursor,
     targetCm: r.mode === 3 ? decimal(length) : undefined,
     startCm: r.mode === 3 ? decimal(startCm) : undefined,

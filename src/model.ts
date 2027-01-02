@@ -59,6 +59,8 @@ export type Region = {
   reverseChart?: boolean
   chartCorners?: Point[]
   chartTurn?: number // Clockwise quarter turns in focus. Corners are in reading order.
+  chartColumns?: number // Manual width of the printed grid, independent of live stitch counts.
+  hideChartGrid?: boolean
   chartEdges?: number[] // Top to bottom, normalized in the rectified chart.
   chartCurves?: number[][] // One list of row boundaries per horizontal sample.
   path?: ChartPath
